@@ -47,9 +47,8 @@ import {
 import {
   installAudioUnlock,
   isSoundEnabled,
-  playCelebrateSound,
-  playDoneSound,
-  playSwipeSound,
+  playSoftConfirm,
+  playSoftTick,
   setSoundEnabled,
 } from './utils/sound';
 import { parseVoiceCommand } from './utils/voiceParser';
@@ -135,40 +134,6 @@ export function App() {
       return next;
     });
   }, []);
-
-  const handleChangeTab = useCallback(
-    (nextTab: AppTab) => {
-      if (nextTab === activeTab) return;
-      playSwipeSound();
-      setActiveTab(nextTab);
-    },
-    [activeTab]
-  );
-
-  // Subtle swipe sound on main bottom sheet open/close transitions
-  const prevSheetStateRef = useRef({
-    logger: loggerOpen,
-    voice: voiceOpen,
-    exercise: exerciseModalOpen,
-    reward: rewardModalOpen,
-  });
-  useEffect(() => {
-    const prev = prevSheetStateRef.current;
-    if (
-      prev.logger !== loggerOpen ||
-      prev.voice !== voiceOpen ||
-      prev.exercise !== exerciseModalOpen ||
-      prev.reward !== rewardModalOpen
-    ) {
-      prevSheetStateRef.current = {
-        logger: loggerOpen,
-        voice: voiceOpen,
-        exercise: exerciseModalOpen,
-        reward: rewardModalOpen,
-      };
-      playSwipeSound();
-    }
-  }, [loggerOpen, voiceOpen, exerciseModalOpen, rewardModalOpen]);
 
   // Hydrate from IndexedDB if localStorage was evicted
   useEffect(() => {
@@ -420,9 +385,9 @@ export function App() {
       });
 
       if (isPR) {
-        playCelebrateSound();
+        playSoftConfirm();
       } else {
-        playDoneSound();
+        playSoftTick();
       }
 
       const weightLabel =
@@ -774,7 +739,7 @@ export function App() {
       {(appRevealed || !introMounted) && (
         <BottomNav
           activeTab={activeTab}
-          onChange={handleChangeTab}
+          onChange={setActiveTab}
           showBackupReminder={showBackupReminder}
           hasActiveSession={Boolean(activeDraft)}
         />

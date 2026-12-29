@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowDown,
@@ -31,7 +31,7 @@ import {
   formatTimeDisplay,
 } from '../utils/haptics';
 import { scoreExerciseMatch, smartSortScore } from '../utils/search';
-import { playCelebrateSound, playDoneSound, playSwipeSound } from '../utils/sound';
+import { playSoftConfirm, playSoftTick } from '../utils/sound';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 
 interface SessionTabProps {
@@ -146,31 +146,6 @@ export function SessionTab({
     [sessions, selectedSessionId]
   );
 
-  // Subtle swipe sound when opening or dismissing Session sheets
-  const prevPickerRef = useRef(pickerOpen);
-  const prevSummaryRef = useRef(Boolean(completedSummary));
-  const prevDetailRef = useRef(Boolean(selectedSessionId));
-  useEffect(() => {
-    if (prevPickerRef.current !== pickerOpen) {
-      prevPickerRef.current = pickerOpen;
-      playSwipeSound();
-    }
-  }, [pickerOpen]);
-  useEffect(() => {
-    const isOpen = Boolean(completedSummary);
-    if (prevSummaryRef.current !== isOpen) {
-      prevSummaryRef.current = isOpen;
-      if (!isOpen) playSwipeSound(); // On open, playCelebrateSound plays from finalizeSession
-    }
-  }, [completedSummary]);
-  useEffect(() => {
-    const isOpen = Boolean(selectedSessionId);
-    if (prevDetailRef.current !== isOpen) {
-      prevDetailRef.current = isOpen;
-      playSwipeSound();
-    }
-  }, [selectedSessionId]);
-
   // Rest timer ticking
   useEffect(() => {
     if (!restActive) return;
@@ -276,7 +251,7 @@ export function SessionTab({
 
   const toggleSetDone = (exRowId: string, setRow: SessionSet) => {
     const nextDone = !setRow.completed;
-    if (nextDone) playDoneSound();
+    if (nextDone) playSoftTick();
     updateSetField(exRowId, setRow.id, {
       completed: nextDone,
       completedAt: nextDone ? new Date().toISOString() : null,
@@ -368,7 +343,7 @@ export function SessionTab({
       note: activeDraft.note,
       summary,
     };
-    playCelebrateSound();
+    playSoftConfirm();
     onSaveSession(saved);
     onUpdateDraft(null, true);
     setRestActive(false);

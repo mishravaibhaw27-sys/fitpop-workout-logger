@@ -334,7 +334,7 @@ export function BackupTab({
             <div>
               <p className="text-[13px] font-semibold">Sound Effects</p>
               <p className="text-[11.5px]" style={{ color: 'var(--text-secondary)' }}>
-                {soundEnabled ? 'Subtle tones ON (intro, swipe, done, PR)' : 'All sounds muted'}
+                {soundEnabled ? 'Whisper-soft taps ON (done & PR)' : 'All sounds muted'}
               </p>
             </div>
             <button
