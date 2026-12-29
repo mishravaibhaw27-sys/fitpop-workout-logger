@@ -1,13 +1,13 @@
 {
-  "name": "FitPop — Workout Logger",
-  "short_name": "FitPop",
-  "description": "Fast, offline-first colorful workout logger with animated cartoon exercises and Hindi/Hinglish voice logging.",
+  "name": "Grow Day By Day",
+  "short_name": "Grow Day By Day",
+  "description": "Fast, offline-first Workout Logger PWA with live gym sessions, animated exercises, progress charts, and Hindi/Hinglish voice logging.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#FAF9FF",
-  "theme_color": "#FF6B4A",
+  "background_color": "#F3F4F8",
+  "theme_color": "#F3F4F8",
   "categories": ["health", "fitness", "sports"],
   "icons": [
     {

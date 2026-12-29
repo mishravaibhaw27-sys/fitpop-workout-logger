@@ -1,14 +1,25 @@
 import type {
+  ActiveWorkoutSession,
   AppSettings,
   Exercise,
   ExerciseOverride,
   WorkoutLog,
+  WorkoutSession,
 } from '../types/workout';
 
+// Keep legacy keys so zero previously saved workouts are lost!
 const STORAGE_KEY = 'fitpop_pwa_state_v1';
+const SESSIONS_STORAGE_KEY = 'grow_day_workout_sessions_v1';
+const ACTIVE_SESSION_KEY = 'grow_day_active_session_v1';
+
 const IDB_NAME = 'fitpop_pwa_db';
+const IDB_VERSION = 2; // v2 adds separate 'sessions' store without touching 'state'
 const IDB_STORE = 'state';
+const IDB_SESSIONS_STORE = 'sessions';
 const IDB_KEY = 'main';
+const IDB_SESSIONS_KEY = 'all_sessions';
+
+const CURRENT_THEME_VERSION = 2; // One-time default switch to Apple Soft Light
 
 export interface PersistedState {
   exerciseOverrides: Record<string, ExerciseOverride>;
@@ -19,6 +30,7 @@ export interface PersistedState {
 
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
+  themeVersion: CURRENT_THEME_VERSION,
   voiceLang: 'hi-IN',
   defaultUnit: 'kg',
   weightStep: 2.5,
@@ -38,13 +50,22 @@ export function createEmptyState(): PersistedState {
 
 function normalizeState(raw: Partial<PersistedState> | null | undefined): PersistedState {
   if (!raw || typeof raw !== 'object') return createEmptyState();
+  const rawSettings: Partial<AppSettings> =
+    raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
+  const needsSoftLightBump = (rawSettings.themeVersion ?? 1) < CURRENT_THEME_VERSION;
+
   return {
-    exerciseOverrides: raw.exerciseOverrides && typeof raw.exerciseOverrides === 'object' ? raw.exerciseOverrides : {},
+    exerciseOverrides:
+      raw.exerciseOverrides && typeof raw.exerciseOverrides === 'object'
+        ? raw.exerciseOverrides
+        : {},
     customExercises: Array.isArray(raw.customExercises) ? raw.customExercises : [],
     logs: Array.isArray(raw.logs) ? raw.logs : [],
     settings: {
       ...DEFAULT_SETTINGS,
-      ...(raw.settings && typeof raw.settings === 'object' ? raw.settings : {}),
+      ...rawSettings,
+      theme: needsSoftLightBump ? 'light' : (rawSettings.theme ?? 'light'),
+      themeVersion: CURRENT_THEME_VERSION,
     },
   };
 }
@@ -63,9 +84,58 @@ export function saveStateSync(state: PersistedState): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch {
-    // Quota reached — IndexedDB backup below still preserves full data
+    // IndexedDB fallback below preserves full data
   }
   void writeStateToIDB(state);
+}
+
+/* =========================================================
+   Strictly Separate Live Workout Sessions Storage
+   ========================================================= */
+export function loadSessionsSync(): WorkoutSession[] {
+  try {
+    const raw = localStorage.getItem(SESSIONS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveSessionsSync(sessions: WorkoutSession[]): void {
+  try {
+    localStorage.setItem(SESSIONS_STORAGE_KEY, JSON.stringify(sessions));
+  } catch {
+    // IndexedDB fallback preserves full history
+  }
+  void writeSessionsToIDB(sessions);
+}
+
+export function loadActiveSessionDraft(): ActiveWorkoutSession | null {
+  try {
+    const raw = localStorage.getItem(ACTIVE_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as ActiveWorkoutSession;
+    if (parsed && typeof parsed.id === 'string' && Array.isArray(parsed.exercises)) {
+      return parsed;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveActiveSessionDraft(draft: ActiveWorkoutSession | null): void {
+  try {
+    if (!draft) {
+      localStorage.removeItem(ACTIVE_SESSION_KEY);
+    } else {
+      localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(draft));
+    }
+  } catch {
+    // ignore storage errors
+  }
 }
 
 function openDB(): Promise<IDBDatabase | null> {
@@ -75,11 +145,14 @@ function openDB(): Promise<IDBDatabase | null> {
       return;
     }
     try {
-      const req = indexedDB.open(IDB_NAME, 1);
+      const req = indexedDB.open(IDB_NAME, IDB_VERSION);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(IDB_STORE)) {
           db.createObjectStore(IDB_STORE);
+        }
+        if (!db.objectStoreNames.contains(IDB_SESSIONS_STORE)) {
+          db.createObjectStore(IDB_SESSIONS_STORE);
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -116,6 +189,40 @@ export async function writeStateToIDB(state: PersistedState): Promise<void> {
       const tx = db.transaction(IDB_STORE, 'readwrite');
       const store = tx.objectStore(IDB_STORE);
       store.put(state, IDB_KEY);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch {
+      resolve();
+    }
+  });
+}
+
+export async function readSessionsFromIDB(): Promise<WorkoutSession[] | null> {
+  const db = await openDB();
+  if (!db) return null;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_SESSIONS_STORE, 'readonly');
+      const store = tx.objectStore(IDB_SESSIONS_STORE);
+      const req = store.get(IDB_SESSIONS_KEY);
+      req.onsuccess = () => {
+        resolve(Array.isArray(req.result) ? (req.result as WorkoutSession[]) : null);
+      };
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export async function writeSessionsToIDB(sessions: WorkoutSession[]): Promise<void> {
+  const db = await openDB();
+  if (!db) return;
+  return new Promise((resolve) => {
+    try {
+      const tx = db.transaction(IDB_SESSIONS_STORE, 'readwrite');
+      const store = tx.objectStore(IDB_SESSIONS_STORE);
+      store.put(sessions, IDB_SESSIONS_KEY);
       tx.oncomplete = () => resolve();
       tx.onerror = () => resolve();
     } catch {

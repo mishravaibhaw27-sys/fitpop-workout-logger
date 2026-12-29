@@ -1,4 +1,4 @@
-const CACHE_NAME = 'fitpop-pwa-v3';
+const CACHE_NAME = 'grow-day-by-day-v4';
 const APP_SHELL = [
   './',
   './index.html',
@@ -13,9 +13,7 @@ const APP_SHELL = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(APP_SHELL).catch(() => {
-        // Ignore individual precache failures during initial dev or subpath install
-      });
+      return cache.addAll(APP_SHELL).catch(() => {});
     })
   );
   self.skipWaiting();
@@ -39,10 +37,8 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Skip non-http schemes (chrome-extension, etc.)
   if (!url.protocol.startsWith('http')) return;
 
-  // Navigation requests: network first with offline cache fallback to ./index.html
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
@@ -56,8 +52,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Same-origin assets & fonts: stale-while-revalidate
-  if (url.origin === self.location.origin || url.hostname.includes('fonts.googleapis.com') || url.hostname.includes('fonts.gstatic.com')) {
+  if (
+    url.origin === self.location.origin ||
+    url.hostname.includes('fonts.googleapis.com') ||
+    url.hostname.includes('fonts.gstatic.com')
+  ) {
     event.respondWith(
       caches.match(request).then((cached) => {
         const networkFetch = fetch(request)

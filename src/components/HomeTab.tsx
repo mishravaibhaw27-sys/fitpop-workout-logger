@@ -1,19 +1,21 @@
 import { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   Flame,
   Mic,
   Moon,
+  Pencil,
   Plus,
   Search,
   Sparkles,
   Sun,
   Trophy,
   X,
-  Pencil,
 } from 'lucide-react';
 import { MUSCLE_ORDER, getMuscleTheme } from '../data/muscleThemes';
 import type { Exercise, MuscleGroup, ThemeMode, VoiceLang, WorkoutLog } from '../types/workout';
 import { getTodayStr } from '../utils/date';
+import { triggerHaptic } from '../utils/haptics';
 import { scoreExerciseMatch, smartSortScore } from '../utils/search';
 import { ExerciseCartoon } from './ExerciseCartoon';
 
@@ -29,6 +31,8 @@ interface HomeTabProps {
   onOpenVoice: () => void;
   onQuickLog: (exercise: Exercise) => void;
   onOpenExerciseModal: (exercise?: Exercise) => void;
+  onJumpToCalendar: () => void;
+  onJumpToProgress: () => void;
 }
 
 export function HomeTab({
@@ -41,6 +45,8 @@ export function HomeTab({
   onOpenVoice,
   onQuickLog,
   onOpenExerciseModal,
+  onJumpToCalendar,
+  onJumpToProgress,
 }: HomeTabProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedChip, setSelectedChip] = useState<ChipFilter>('Top Used');
@@ -68,10 +74,25 @@ export function HomeTab({
     return map;
   }, [logs]);
 
-  const todaySetsCount = useMemo(
-    () => logs.filter((l) => l.date === todayStr).length,
-    [logs, todayStr]
-  );
+  const exerciseMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
+
+  const glance = useMemo(() => {
+    const todaySets = logs.filter((l) => l.date === todayStr).length;
+    const weekStart = new Date();
+    weekStart.setDate(weekStart.getDate() - 6);
+    const weekCutoff = `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, '0')}-${String(weekStart.getDate()).padStart(2, '0')}`;
+    const weekDays = new Set(logs.filter((l) => l.date >= weekCutoff).map((l) => l.date)).size;
+    const latestPR = [...logs]
+      .filter((l) => l.isPR && !l.isBodyweight && l.weight > 0)
+      .sort((a, b) => b.timestamp.localeCompare(a.timestamp))[0];
+    return {
+      todaySets,
+      weekDays,
+      latestPRLabel: latestPR
+        ? `${exerciseMap.get(latestPR.exerciseId)?.name.split(' ')[0] ?? 'PR'} ${latestPR.weight}${latestPR.unit}`
+        : '—',
+    };
+  }, [logs, todayStr, exerciseMap]);
 
   const filteredExercises = useMemo(() => {
     const q = searchQuery.trim();
@@ -96,15 +117,11 @@ export function HomeTab({
       return list;
     }
 
-    const scored = list
-      .map((ex) => ({
-        ex,
-        score: scoreExerciseMatch(q, ex),
-      }))
+    return list
+      .map((ex) => ({ ex, score: scoreExerciseMatch(q, ex) }))
       .filter(({ score }) => score >= 40)
-      .sort((a, b) => b.score - a.score || smartSortScore(b.ex) - smartSortScore(a.ex));
-
-    return scored.map((item) => item.ex);
+      .sort((a, b) => b.score - a.score || smartSortScore(b.ex) - smartSortScore(a.ex))
+      .map((item) => item.ex);
   }, [exercises, searchQuery, selectedChip]);
 
   const chips: Array<{ id: ChipFilter; label: string; color: string; gradient: string }> = [
@@ -118,7 +135,7 @@ export function HomeTab({
       id: 'All',
       label: 'All',
       color: '#6366F1',
-      gradient: 'linear-gradient(135deg, #4F46E5 0%, #38BDF8 100%)',
+      gradient: 'linear-gradient(135deg, #6366F1 0%, #38BDF8 100%)',
     },
     ...MUSCLE_ORDER.map((m) => {
       const t = getMuscleTheme(m);
@@ -127,204 +144,251 @@ export function HomeTab({
   ];
 
   return (
-    <div className="pb-24">
-      {/* Simplified, Lively Animated Gradient Header */}
-      <header
-        className="pt-safe px-4 pb-4 rounded-b-[30px] text-white relative overflow-hidden"
-        style={{
-          background: isDark
-            ? 'linear-gradient(135deg, #1E2542 0%, #2B1F47 55%, #1D3549 100%)'
-            : 'linear-gradient(135deg, #FF6B4A 0%, #EC4899 54%, #7C5CFF 100%)',
-        }}
-      >
-        <div
-          className="absolute -top-8 -right-6 w-36 h-36 rounded-full opacity-25 pointer-events-none animate-float-orb"
-          style={{ background: 'radial-gradient(circle, #FFFFFF 0%, transparent 70%)' }}
-        />
-        <div
-          className="absolute -bottom-6 left-1/4 w-24 h-24 rounded-full opacity-20 pointer-events-none animate-float-orb-alt"
-          style={{ background: '#FACC15' }}
-        />
+    <div className="pb-28">
+      {/* Sticky Apple-Inspired Soft Light Frosted Header */}
+      <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-2.5">
+        <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
+          {/* Brand Row */}
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0">
+              <h1 className="font-display text-[23px] font-bold leading-none tracking-tight flex items-center gap-1.5">
+                <span className="truncate">Grow Day By Day</span>
+              </h1>
+            </div>
 
-        <div className="relative flex items-center justify-between pt-3 max-w-lg mx-auto gap-2">
-          <div className="min-w-0">
-            <h1 className="font-display text-[30px] font-bold leading-none tracking-tight flex items-center gap-2.5">
-              FitPop
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/22 text-[12px] font-sans font-extrabold tracking-wide animate-badge-bounce">
-                <Flame className="w-3.5 h-3.5 text-yellow-300" fill="currentColor" />
-                {todaySetsCount} today
-              </span>
-            </h1>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <motion.button
+                type="button"
+                id="header-lang-toggle"
+                whileTap={{ scale: 0.9 }}
+                onClick={() => {
+                  triggerHaptic('tap');
+                  onToggleVoiceLang();
+                }}
+                className="h-10 px-2.5 rounded-2xl surface-soft text-[12px] font-extrabold"
+                style={{ color: '#FF6B4A' }}
+                title="Voice language"
+                aria-label="Toggle voice language"
+              >
+                {voiceLang === 'hi-IN' ? 'HI' : 'EN'}
+              </motion.button>
+              <motion.button
+                type="button"
+                id="add-custom-exercise-btn"
+                whileTap={{ scale: 0.9 }}
+                onClick={() => {
+                  triggerHaptic('tap');
+                  onOpenExerciseModal();
+                }}
+                className="w-10 h-10 rounded-2xl surface-soft flex items-center justify-center"
+                title="Add custom exercise"
+                aria-label="Add custom exercise"
+              >
+                <Plus className="w-5 h-5" strokeWidth={2.5} />
+              </motion.button>
+              <motion.button
+                type="button"
+                id="theme-toggle-btn"
+                whileTap={{ scale: 0.9 }}
+                onClick={() => {
+                  triggerHaptic('tap');
+                  onToggleTheme();
+                }}
+                className="w-10 h-10 rounded-2xl surface-soft flex items-center justify-center"
+                title={isDark ? 'Switch to Soft Light mode' : 'Switch to Dark mode'}
+                aria-label="Toggle color theme"
+              >
+                {isDark ? <Sun className="w-4.5 h-4.5 text-amber-300" /> : <Moon className="w-4.5 h-4.5 text-slate-600" />}
+              </motion.button>
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              type="button"
-              id="header-lang-toggle"
-              onClick={onToggleVoiceLang}
-              className="h-11 px-3 rounded-2xl bg-white/20 hover:bg-white/30 text-[12.5px] font-extrabold backdrop-blur-sm tap-bounce"
-              title="Voice language"
-              aria-label="Toggle voice language"
-            >
-              {voiceLang === 'hi-IN' ? 'HI' : 'EN'}
-            </button>
-            <button
-              type="button"
-              id="add-custom-exercise-btn"
-              onClick={() => onOpenExerciseModal()}
-              className="w-11 h-11 rounded-2xl bg-white/20 hover:bg-white/30 flex items-center justify-center backdrop-blur-sm tap-bounce"
-              title="Add custom exercise"
-              aria-label="Add custom exercise"
-            >
-              <Plus className="w-5 h-5" strokeWidth={2.8} />
-            </button>
-            <button
-              type="button"
-              id="theme-toggle-btn"
-              onClick={onToggleTheme}
-              className="w-11 h-11 rounded-2xl bg-white/20 hover:bg-white/30 flex items-center justify-center backdrop-blur-sm tap-bounce"
-              title={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-              aria-label="Toggle color theme"
-            >
-              {isDark ? <Sun className="w-5 h-5 text-yellow-300" /> : <Moon className="w-5 h-5" />}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      {/* Sticky Search Bar + Cleanly Placed Voice Mic Button + Muscle Chips */}
-      <div
-        className="sticky top-0 z-30 pt-3 pb-2 px-4 backdrop-blur-md"
-        style={{
-          backgroundColor: isDark ? 'rgba(15, 19, 32, 0.9)' : 'rgba(247, 248, 252, 0.9)',
-        }}
-      >
-        <div className="max-w-lg mx-auto space-y-2.5">
-          <div className="flex items-center gap-2.5">
-            <div
-              className="surface-card rounded-2xl flex items-center gap-2.5 px-3.5 h-[54px] flex-1 min-w-0 focus-within:ring-2"
-              style={{
-                ['--tw-ring-color' as string]: '#FF6B4A',
-              }}
-            >
-              <Search className="w-5 h-5 shrink-0" style={{ color: 'var(--text-muted)' }} />
+          {/* Search Bar + Clean Non-Overlapping Voice Mic */}
+          <div className="flex items-center gap-2">
+            <div className="surface-card rounded-2xl flex items-center gap-2.5 px-3.5 h-[48px] flex-1 min-w-0">
+              <Search className="w-4.5 h-4.5 shrink-0" style={{ color: 'var(--text-muted)' }} />
               <input
                 id="exercise-search-input"
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search bench, बेंच, squat..."
-                className="flex-1 bg-transparent outline-none text-[16.5px] font-semibold placeholder:font-medium min-w-0"
+                className="flex-1 bg-transparent outline-none font-semibold placeholder:font-medium min-w-0"
                 style={{ color: 'var(--text-primary)' }}
               />
               {searchQuery && (
                 <button
                   type="button"
                   onClick={() => setSearchQuery('')}
-                  className="w-8 h-8 rounded-full surface-soft flex items-center justify-center shrink-0 tap-bounce"
+                  className="w-7 h-7 rounded-full surface-soft flex items-center justify-center shrink-0"
                   aria-label="Clear search"
                 >
-                  <X className="w-4 h-4" />
+                  <X className="w-3.5 h-3.5" />
                 </button>
               )}
             </div>
 
-            {/* Clean, Non-Overlapping Voice Mic Button right beside Search */}
-            <button
+            <motion.button
               type="button"
               id="search-voice-mic-btn"
-              onClick={onOpenVoice}
-              className="w-[54px] h-[54px] rounded-2xl text-white flex items-center justify-center shrink-0 tap-bounce animate-mic-glow"
+              whileTap={{ scale: 0.9 }}
+              onClick={() => {
+                triggerHaptic('tap');
+                onOpenVoice();
+              }}
+              className="w-[48px] h-[48px] rounded-2xl text-white flex items-center justify-center shrink-0 shadow-md"
               style={{
-                background: 'linear-gradient(135deg, #FF6B4A 0%, #EC4899 58%, #7C5CFF 100%)',
+                background: 'linear-gradient(135deg, #FF6B4A 0%, #EC4899 60%, #7C5CFF 100%)',
               }}
               title="Voice log workout"
               aria-label="Open voice workout logger"
             >
-              <Mic className="w-6 h-6" strokeWidth={2.5} />
-            </button>
+              <Mic className="w-5.5 h-5.5" strokeWidth={2.4} />
+            </motion.button>
           </div>
 
-          {/* Horizontal Scrollable Muscle Chips */}
-          <div className="flex gap-2 overflow-x-auto no-scrollbar pb-1 -mx-4 px-4">
+          {/* Muscle Filter Chips */}
+          <div className="flex gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-4 px-4">
             {chips.map((chip) => {
               const active = selectedChip === chip.id && !searchQuery.trim();
               return (
-                <button
+                <motion.button
                   key={chip.id}
                   type="button"
+                  whileTap={{ scale: 0.94 }}
                   id={`chip-${chip.id.toLowerCase().replace(/\s+/g, '-')}`}
                   onClick={() => {
+                    triggerHaptic('tap');
                     setSelectedChip(chip.id);
                     if (searchQuery) setSearchQuery('');
                   }}
-                  className={`shrink-0 min-h-[42px] px-4 rounded-full text-[13.5px] font-extrabold tracking-tight tap-bounce flex items-center gap-1.5 ${
-                    active ? 'animate-chip-pop' : ''
-                  }`}
+                  className="shrink-0 min-h-[38px] px-3.5 rounded-full text-[13px] font-bold flex items-center gap-1.5 transition-colors"
                   style={
                     active
                       ? {
                           background: chip.gradient,
                           color: '#FFFFFF',
-                          boxShadow: `0 6px 16px -4px ${chip.color}75`,
+                          boxShadow: `0 6px 14px -5px ${chip.color}70`,
                         }
                       : {
-                          backgroundColor: isDark ? '#181E32' : '#FFFFFF',
+                          backgroundColor: isDark ? 'rgba(26,31,46,0.9)' : 'rgba(255,255,255,0.88)',
                           color: 'var(--text-secondary)',
-                          border: '1.5px solid var(--border-subtle)',
+                          border: '1px solid var(--border-subtle)',
                         }
                   }
                 >
-                  {chip.id === 'Top Used' && <Sparkles className="w-4 h-4" />}
+                  {chip.id === 'Top Used' && <Sparkles className="w-3.5 h-3.5" />}
                   {chip.label}
-                </button>
+                </motion.button>
               );
             })}
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Simplified, Larger-Font Animated Exercise Cards Grid */}
-      <main className="px-4 pt-2 max-w-lg mx-auto">
+      <main className="px-4 pt-3 max-w-lg mx-auto space-y-3">
+        {/* Compact Quick Glance Strip */}
+        <div className="grid grid-cols-3 gap-2">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.95 }}
+            onClick={() => {
+              triggerHaptic('tap');
+              onJumpToProgress();
+            }}
+            className="surface-card rounded-2xl px-2.5 py-2 text-left"
+          >
+            <p className="text-[10.5px] font-bold uppercase tracking-wide flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+              <Flame className="w-3 h-3 text-orange-500" /> Today
+            </p>
+            <p className="font-display text-[15px] font-bold tabular-nums mt-0.5 truncate">
+              {glance.todaySets} set{glance.todaySets === 1 ? '' : 's'}
+            </p>
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.95 }}
+            onClick={() => {
+              triggerHaptic('tap');
+              onJumpToCalendar();
+            }}
+            className="surface-card rounded-2xl px-2.5 py-2 text-left"
+          >
+            <p className="text-[10.5px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
+              7-Day Active
+            </p>
+            <p className="font-display text-[15px] font-bold tabular-nums mt-0.5 truncate">
+              {glance.weekDays} day{glance.weekDays === 1 ? '' : 's'}
+            </p>
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.95 }}
+            onClick={() => {
+              triggerHaptic('tap');
+              onJumpToProgress();
+            }}
+            className="surface-card rounded-2xl px-2.5 py-2 text-left"
+          >
+            <p className="text-[10.5px] font-bold uppercase tracking-wide flex items-center gap-1" style={{ color: 'var(--text-muted)' }}>
+              <Trophy className="w-3 h-3 text-amber-500" /> Latest PR
+            </p>
+            <p className="font-display text-[14.5px] font-bold tabular-nums mt-0.5 truncate">
+              {glance.latestPRLabel}
+            </p>
+          </motion.button>
+        </div>
+
         {searchQuery.trim() && (
-          <p className="text-[13px] font-bold mb-2.5 px-1 animate-pop-in" style={{ color: 'var(--text-muted)' }}>
+          <p className="text-[12.5px] font-bold px-1" style={{ color: 'var(--text-muted)' }}>
             {filteredExercises.length} result{filteredExercises.length === 1 ? '' : 's'} for “{searchQuery.trim()}”
           </p>
         )}
 
+        {/* Animated Exercise Grid with Smooth layout Reordering */}
         {filteredExercises.length === 0 ? (
-          <div className="surface-card rounded-3xl p-8 text-center mt-4 animate-modal-pop">
-            <p className="font-display text-xl font-bold mb-1.5">No matching exercise</p>
-            <p className="text-[14px] mb-5" style={{ color: 'var(--text-secondary)' }}>
-              Search in English, Hinglish, or Hindi — or add it yourself!
+          <div className="surface-card rounded-3xl p-8 text-center mt-2">
+            <p className="font-display text-lg font-bold mb-1">No matching exercise</p>
+            <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>
+              Try English, Hinglish, or Hindi — or add a custom exercise.
             </p>
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               onClick={() => onOpenExerciseModal()}
-              className="inline-flex items-center gap-2 px-5 py-3 min-h-[48px] rounded-2xl text-white font-extrabold text-[15px] tap-bounce"
+              className="inline-flex items-center gap-2 px-5 py-3 min-h-[46px] rounded-2xl text-white font-bold text-sm"
               style={{ background: 'linear-gradient(135deg, #FF6B4A 0%, #EC4899 100%)' }}
             >
-              <Plus className="w-5 h-5" strokeWidth={3} />
+              <Plus className="w-4 h-4" strokeWidth={3} />
               Add Exercise
-            </button>
+            </motion.button>
           </div>
         ) : (
-          <div
-            key={`${selectedChip}-${searchQuery.trim() ? 's' : 'b'}`}
-            className="grid grid-cols-2 gap-3.5"
-          >
+          <motion.div layout className="grid grid-cols-2 gap-3">
             {filteredExercises.map((ex, idx) => {
               const mTheme = getMuscleTheme(ex.muscleGroup);
               const lastLog = lastLogByExercise.get(ex.id);
               const bestWeight = bestWeightByExercise.get(ex.id) ?? 0;
 
               return (
-                <div
+                <motion.div
                   key={ex.id}
                   id={`exercise-card-${ex.id}`}
-                  className="surface-card rounded-[26px] p-2.5 flex flex-col justify-between card-lift animate-card-enter relative"
-                  style={{ ['--stagger' as string]: Math.min(idx, 10) }}
-                  onClick={() => onQuickLog(ex)}
+                  layout
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    layout: { type: 'spring', stiffness: 360, damping: 32 },
+                    opacity: { duration: 0.25, delay: Math.min(idx * 0.02, 0.22) },
+                    y: { duration: 0.28, delay: Math.min(idx * 0.02, 0.22) },
+                  }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => {
+                    triggerHaptic('tap');
+                    onQuickLog(ex);
+                  }}
                   role="button"
                   tabIndex={0}
                   onKeyDown={(e) => {
@@ -333,13 +397,14 @@ export function HomeTab({
                       onQuickLog(ex);
                     }
                   }}
+                  className="surface-card rounded-[26px] p-2.5 flex flex-col justify-between cursor-pointer"
                 >
-                  {/* Animated Cartoon Preview Stage */}
+                  {/* Soft-Tinted Showcase Stage */}
                   <div
-                    className="relative rounded-[20px] h-[116px] overflow-hidden flex items-center justify-center p-1.5"
+                    className="relative rounded-[20px] h-[112px] overflow-hidden flex items-center justify-center p-1.5 shadow-inner"
                     style={{
                       backgroundColor: isDark ? mTheme.softDark : mTheme.softLight,
-                      border: `1.5px solid ${isDark ? mTheme.borderDark : mTheme.borderLight}`,
+                      border: `1px solid ${isDark ? mTheme.borderDark : mTheme.borderLight}`,
                     }}
                   >
                     <ExerciseCartoon
@@ -349,67 +414,65 @@ export function HomeTab({
                       alt={`${ex.name} animation`}
                     />
 
-                    {/* Subtle Edit / GIF override button */}
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         onOpenExerciseModal(ex);
                       }}
-                      className="absolute top-1.5 left-1.5 w-7 h-7 rounded-full flex items-center justify-center opacity-70 hover:opacity-100 tap-bounce"
+                      className="absolute top-1.5 left-1.5 w-7 h-7 rounded-full flex items-center justify-center opacity-65 hover:opacity-100"
                       style={{
-                        backgroundColor: isDark ? 'rgba(15,19,32,0.72)' : 'rgba(255,255,255,0.88)',
+                        backgroundColor: isDark ? 'rgba(16,19,28,0.68)' : 'rgba(255,255,255,0.85)',
                         color: 'var(--text-secondary)',
                       }}
-                      title="Edit exercise or custom GIF"
+                      title="Edit exercise or GIF"
                       aria-label={`Edit ${ex.name}`}
                     >
                       <Pencil className="w-3.5 h-3.5" />
                     </button>
 
-                    {/* Muscle Badge */}
                     <span
-                      className="absolute top-1.5 right-1.5 px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold text-white tracking-wide shadow-sm"
+                      className="absolute top-1.5 right-1.5 px-2 py-0.5 rounded-full text-[10px] font-extrabold text-white tracking-wide shadow-sm"
                       style={{ background: mTheme.gradient }}
                     >
                       {ex.muscleGroup}
                     </span>
                   </div>
 
-                  {/* Simplified Card Body */}
-                  <div className="pt-2.5 px-0.5 flex flex-col gap-2 flex-1">
+                  {/* Card Body */}
+                  <div className="pt-2.5 px-0.5 flex flex-col gap-1.5 flex-1">
                     <div className="flex items-start justify-between gap-1.5">
-                      <h2 className="font-display text-[17px] font-bold leading-tight line-clamp-2">
+                      <h2 className="font-display text-[16px] font-bold leading-tight line-clamp-2">
                         {ex.name}
                       </h2>
-
-                      <button
+                      <motion.button
                         type="button"
                         id={`quick-add-${ex.id}`}
+                        whileTap={{ scale: 0.86 }}
                         onClick={(e) => {
                           e.stopPropagation();
+                          triggerHaptic('tap');
                           onQuickLog(ex);
                         }}
-                        className="w-10 h-10 rounded-2xl text-white flex items-center justify-center shrink-0 shadow-md tap-bounce"
+                        className="w-9 h-9 rounded-2xl text-white flex items-center justify-center shrink-0 shadow-sm"
                         style={{ background: mTheme.gradient }}
                         aria-label={`Log ${ex.name}`}
                       >
-                        <Plus className="w-5 h-5" strokeWidth={3} />
-                      </button>
+                        <Plus className="w-4.5 h-4.5" strokeWidth={2.8} />
+                      </motion.button>
                     </div>
 
-                    {/* Clean Last Logged Pill */}
                     <div className="mt-auto">
                       {lastLog ? (
                         <div
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[12px] font-extrabold max-w-full truncate"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11.5px] font-bold tabular-nums max-w-full truncate"
                           style={{
                             backgroundColor: isDark ? mTheme.softDark : mTheme.softLight,
                             color: isDark ? mTheme.textDark : mTheme.textLight,
                           }}
                         >
                           {bestWeight > 0 && lastLog.weight === bestWeight && !lastLog.isBodyweight && (
-                            <Trophy className="w-3.5 h-3.5 shrink-0" />
+                            <Trophy className="w-3 h-3 shrink-0" />
                           )}
                           <span className="truncate">
                             {lastLog.isBodyweight || lastLog.weight === 0
@@ -419,7 +482,7 @@ export function HomeTab({
                         </div>
                       ) : (
                         <span
-                          className="inline-block px-2.5 py-1 rounded-full text-[12px] font-bold surface-soft"
+                          className="inline-block px-2.5 py-1 rounded-full text-[11.5px] font-semibold surface-soft"
                           style={{ color: 'var(--text-muted)' }}
                         >
                           {ex.isBodyweight ? 'Bodyweight' : 'Tap to log'}
@@ -427,10 +490,10 @@ export function HomeTab({
                       )}
                     </div>
                   </div>
-                </div>
+                </motion.div>
               );
             })}
-          </div>
+          </motion.div>
         )}
       </main>
     </div>

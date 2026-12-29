@@ -119,66 +119,57 @@ export function CalendarTab({
 
   return (
     <div className="pb-24">
-      {/* Vibrant Blue Animated Header */}
-      <header
-        className="pt-safe px-4 pb-5 rounded-b-[32px] text-white relative overflow-hidden"
-        style={{
-          background: isDark
-            ? 'linear-gradient(135deg, #16253A 0%, #1E2542 100%)'
-            : 'linear-gradient(135deg, #2563EB 0%, #38BDF8 100%)',
-        }}
-      >
-        <div
-          className="absolute -top-8 -right-8 w-36 h-36 rounded-full opacity-20 pointer-events-none animate-float-orb"
-          style={{ background: 'radial-gradient(circle, #FFFFFF 0%, transparent 70%)' }}
-        />
+      {/* Airy Soft Light Frosted Glass Header */}
+      <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-3">
+        <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="font-display text-[26px] font-bold leading-none flex items-center gap-2">
+              <CalendarDays className="w-6 h-6 text-blue-600 dark:text-blue-400" />
+              Calendar
+            </h1>
 
-        <div className="relative max-w-lg mx-auto pt-3 flex items-center justify-between gap-2">
-          <h1 className="font-display text-[28px] font-bold leading-none flex items-center gap-2">
-            <CalendarDays className="w-6 h-6" />
-            Calendar
-          </h1>
-
-          <div className="flex items-center gap-2">
-            {selectedDate !== todayStr && (
+            <div className="flex items-center gap-1.5">
+              {selectedDate !== todayStr && (
+                <button
+                  type="button"
+                  onClick={jumpToToday}
+                  className="px-3.5 h-10 rounded-full surface-soft text-[12.5px] font-bold text-blue-600 dark:text-blue-300 tap-bounce"
+                >
+                  Today
+                </button>
+              )}
               <button
                 type="button"
-                onClick={jumpToToday}
-                className="px-3.5 py-2 min-h-[42px] rounded-full bg-white/25 hover:bg-white/35 text-[13px] font-extrabold tap-bounce"
+                id="calendar-voice-mic-btn"
+                onClick={onOpenVoice}
+                className="w-10 h-10 rounded-2xl text-white flex items-center justify-center tap-bounce shadow-sm"
+                style={{ background: 'linear-gradient(135deg, #FF6B4A 0%, #EC4899 100%)' }}
+                aria-label="Open voice workout logger"
+                title="Voice log"
               >
-                Today
+                <Mic className="w-4.5 h-4.5" />
               </button>
-            )}
-            <button
-              type="button"
-              id="calendar-voice-mic-btn"
-              onClick={onOpenVoice}
-              className="w-11 h-11 rounded-2xl bg-white/22 hover:bg-white/32 flex items-center justify-center tap-bounce"
-              aria-label="Open voice workout logger"
-              title="Voice log"
-            >
-              <Mic className="w-5 h-5" />
-            </button>
+            </div>
           </div>
-        </div>
 
-        {/* Monthly Stats Strip */}
-        <div className="relative max-w-lg mx-auto grid grid-cols-3 gap-2.5 mt-4">
-          <div className="rounded-2xl bg-white/18 backdrop-blur-sm py-2.5 px-3 text-center">
-            <p className="font-display text-[22px] font-bold leading-tight">{monthStats.workouts}</p>
-            <p className="text-[12px] font-bold text-white/90">Days</p>
-          </div>
-          <div className="rounded-2xl bg-white/18 backdrop-blur-sm py-2.5 px-3 text-center">
-            <p className="font-display text-[22px] font-bold leading-tight">{monthStats.sets}</p>
-            <p className="text-[12px] font-bold text-white/90">Sets</p>
-          </div>
-          <div className="rounded-2xl bg-white/18 backdrop-blur-sm py-2.5 px-3 text-center">
-            <p className="font-display text-[22px] font-bold leading-tight">
-              {monthStats.volume >= 1000
-                ? `${(monthStats.volume / 1000).toFixed(1)}k`
-                : monthStats.volume}
-            </p>
-            <p className="text-[12px] font-bold text-white/90">Volume</p>
+          {/* Monthly Stats Strip */}
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-2xl surface-soft py-2 px-3 text-center">
+              <p className="font-display text-[19px] font-bold leading-tight tabular-nums">{monthStats.workouts}</p>
+              <p className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>Days</p>
+            </div>
+            <div className="rounded-2xl surface-soft py-2 px-3 text-center">
+              <p className="font-display text-[19px] font-bold leading-tight tabular-nums">{monthStats.sets}</p>
+              <p className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>Sets</p>
+            </div>
+            <div className="rounded-2xl surface-soft py-2 px-3 text-center">
+              <p className="font-display text-[19px] font-bold leading-tight tabular-nums">
+                {monthStats.volume >= 1000
+                  ? `${(monthStats.volume / 1000).toFixed(1)}k`
+                  : monthStats.volume}
+              </p>
+              <p className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>Volume</p>
+            </div>
           </div>
         </div>
       </header>

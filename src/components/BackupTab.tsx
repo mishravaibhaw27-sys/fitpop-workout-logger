@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   AlertTriangle,
   Check,
@@ -12,7 +13,13 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { BackupPayload, Exercise, ThemeMode, WorkoutLog } from '../types/workout';
+import type {
+  BackupPayload,
+  Exercise,
+  ThemeMode,
+  WorkoutLog,
+  WorkoutSession,
+} from '../types/workout';
 import {
   buildBackupPayload,
   buildBackupPreview,
@@ -22,11 +29,13 @@ import {
   triggerFileDownload,
   type BackupPreview,
 } from '../utils/backup';
-import { daysSince, getTodayStr } from '../utils/date';
+import { daysSince, formatFriendlyDate, getTodayStr } from '../utils/date';
+import { triggerHaptic } from '../utils/haptics';
 import type { PersistedState } from '../utils/storage';
 
 interface BackupTabProps {
   state: PersistedState;
+  workoutSessions: WorkoutSession[];
   allExercises: Exercise[];
   theme: ThemeMode;
   showReminder: boolean;
@@ -40,6 +49,7 @@ interface BackupTabProps {
 
 export function BackupTab({
   state,
+  workoutSessions,
   allExercises,
   theme,
   showReminder,
@@ -62,35 +72,50 @@ export function BackupTab({
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState('');
 
+  const exMap = new Map(allExercises.map((e) => [e.id, e]));
   const lastBackupDays = daysSince(state.settings.lastBackupAt);
-  const totalExercisesTracked = new Set(state.logs.map((l: WorkoutLog) => l.exerciseId)).size;
+  const trackedExercises = new Set(state.logs.map((l: WorkoutLog) => l.exerciseId)).size;
+
+  const allDates = [
+    ...state.logs.map((l) => l.date),
+    ...workoutSessions.map((s) => s.date),
+  ]
+    .filter(Boolean)
+    .sort();
+  const dataDateRange =
+    allDates.length === 0
+      ? 'No entries yet'
+      : allDates.length === 1
+      ? allDates[0]
+      : `${allDates[0]} → ${allDates[allDates.length - 1]}`;
+
+  const lastThreeEntries = [...state.logs]
+    .sort((a, b) => b.timestamp.localeCompare(a.timestamp))
+    .slice(0, 3);
 
   const handleCopyAll = async () => {
+    triggerHaptic('done');
     setErrorMsg(null);
-    const code = encodeTransferCode(state);
+    const code = encodeTransferCode(state, workoutSessions);
     setGeneratedCode(code);
     try {
       await navigator.clipboard.writeText(code);
       setCopiedFlag(true);
       onMarkBackupDone();
       onNotify(
-        `Copied ${allExercises.length} exercises, ${state.logs.length} sets`,
-        'Paste in WhatsApp or Notes to save or send to another phone!',
+        `Copied ${state.logs.length} logs & ${workoutSessions.length} sessions`,
+        'Paste in WhatsApp or Notes to move phones!',
         'success'
       );
       setTimeout(() => setCopiedFlag(false), 3000);
     } catch {
-      // Fallback: leave code visible & ask user to tap & copy
       onMarkBackupDone();
-      onNotify(
-        'Transfer code ready below',
-        'Long-press the code box to copy manually.',
-        'info'
-      );
+      onNotify('Transfer code ready below', 'Long-press the code box to copy.', 'info');
     }
   };
 
   const handlePreviewPaste = () => {
+    triggerHaptic('tap');
     setErrorMsg(null);
     const { payload, error } = parseBackupInput(pasteInput);
     if (error || !payload) {
@@ -98,7 +123,7 @@ export function BackupTab({
       setErrorMsg(error ?? 'Invalid backup code.');
       return;
     }
-    setPreview(buildBackupPreview(payload, state.logs));
+    setPreview(buildBackupPreview(payload, state.logs, workoutSessions));
     setPreviewSource('paste');
   };
 
@@ -112,10 +137,10 @@ export function BackupTab({
       const { payload, error } = parseBackupInput(content);
       if (error || !payload) {
         setPreview(null);
-        setErrorMsg(error ?? 'Selected file is not a valid FitPop backup.');
+        setErrorMsg(error ?? 'Selected file is not a valid Grow Day By Day backup.');
         return;
       }
-      setPreview(buildBackupPreview(payload, state.logs));
+      setPreview(buildBackupPreview(payload, state.logs, workoutSessions));
       setPreviewSource('file');
     };
     reader.onerror = () => {
@@ -126,43 +151,47 @@ export function BackupTab({
   };
 
   const handleDownloadJson = () => {
-    const payload = buildBackupPayload(state);
-    const filename = `workout-backup-${getTodayStr()}.json`;
+    triggerHaptic('done');
+    const payload = buildBackupPayload(state, workoutSessions);
+    const filename = `grow-day-by-day-backup-${getTodayStr()}.json`;
     triggerFileDownload(filename, JSON.stringify(payload, null, 2), 'application/json');
     onMarkBackupDone();
     onNotify('Backup file downloaded', filename, 'success');
   };
 
   const handleDownloadCsv = () => {
+    triggerHaptic('done');
     const csv = exportLogsToCSV(state.logs, allExercises);
-    const filename = `workout-logs-${getTodayStr()}.csv`;
+    const filename = `grow-day-by-day-logs-${getTodayStr()}.csv`;
     triggerFileDownload(filename, csv, 'text/csv;charset=utf-8');
     onNotify('Spreadsheet exported', filename, 'success');
   };
 
   const confirmMerge = () => {
     if (!preview) return;
+    triggerHaptic('done');
     onRestoreMerge(preview.payload);
     setPreview(null);
     setPreviewSource(null);
     setPasteInput('');
     onNotify(
-      `Merged ${preview.newLogsCount} new set${preview.newLogsCount === 1 ? '' : 's'}`,
-      preview.duplicateLogsCount > 0
-        ? `Skipped ${preview.duplicateLogsCount} duplicate entries automatically.`
-        : 'All custom exercises & history updated!',
+      `Merged ${preview.newLogsCount} logs & ${preview.newSessionsCount} sessions`,
+      preview.duplicateLogsCount + preview.duplicateSessionsCount > 0
+        ? `Skipped ${preview.duplicateLogsCount + preview.duplicateSessionsCount} duplicates.`
+        : 'All data merged cleanly!',
       'success'
     );
   };
 
   const confirmReplace = () => {
     if (!preview) return;
+    triggerHaptic('done');
     onRestoreReplace(preview.payload);
     setPreview(null);
     setPreviewSource(null);
     setPasteInput('');
     onNotify(
-      `Restored exact copy (${preview.logCount} sets)`,
+      `Restored ${preview.logCount} logs & ${preview.sessionCount} sessions`,
       'Device data now matches your backup.',
       'success'
     );
@@ -170,48 +199,24 @@ export function BackupTab({
 
   return (
     <div className="pb-28">
-      {/* Vibrant Emerald Header */}
-      <header
-        className="pt-safe px-4 pb-5 rounded-b-[32px] text-white"
-        style={{
-          background: isDark
-            ? 'linear-gradient(135deg, #122A22 0%, #16253A 100%)'
-            : 'linear-gradient(135deg, #059669 0%, #34D399 100%)',
-        }}
-      >
-        <div className="max-w-lg mx-auto pt-3">
+      {/* Soft Light Frosted Glass Header */}
+      <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-3">
+        <div className="max-w-lg mx-auto pt-2.5">
           <h1 className="font-display text-[26px] font-bold leading-none flex items-center gap-2">
-            <ShieldCheck className="w-6 h-6" />
+            <ShieldCheck className="w-6 h-6 text-emerald-500" />
             Backup & Transfer
           </h1>
-          <p className="text-[12.5px] font-semibold text-white/90 mt-1">
-            Move all workouts between phones in under 1 minute — no login!
+          <p className="text-[12.5px] font-medium mt-0.5" style={{ color: 'var(--text-muted)' }}>
+            Move all logs & sessions between phones in 1 minute
           </p>
-
-          <div className="grid grid-cols-3 gap-2.5 mt-4">
-            <div className="rounded-2xl bg-white/18 backdrop-blur-sm py-2.5 px-2 text-center">
-              <p className="font-display text-xl font-bold leading-tight">{state.logs.length}</p>
-              <p className="text-[11px] font-bold text-white/85">Sets Saved</p>
-            </div>
-            <div className="rounded-2xl bg-white/18 backdrop-blur-sm py-2.5 px-2 text-center">
-              <p className="font-display text-xl font-bold leading-tight">{state.customExercises.length}</p>
-              <p className="text-[11px] font-bold text-white/85">Custom Ex.</p>
-            </div>
-            <div className="rounded-2xl bg-white/18 backdrop-blur-sm py-2.5 px-2 text-center">
-              <p className="font-display text-xl font-bold leading-tight">
-                {lastBackupDays === null ? 'Never' : lastBackupDays === 0 ? 'Today' : `${lastBackupDays}d`}
-              </p>
-              <p className="text-[11px] font-bold text-white/85">Last Backup</p>
-            </div>
-          </div>
         </div>
       </header>
 
-      <main className="px-4 -mt-3 max-w-lg mx-auto space-y-4">
-        {/* 7+ day Backup Reminder Banner */}
+      <main className="px-4 pt-3.5 max-w-lg mx-auto space-y-4">
+        {/* Reminder Banner */}
         {showReminder && (
           <div
-            className="rounded-3xl p-3.5 flex items-start gap-3 border-2 animate-pop-in"
+            className="rounded-3xl p-3.5 flex items-start gap-3 border"
             style={{
               backgroundColor: isDark ? '#2E2511' : '#FFF8E5',
               borderColor: isDark ? '#785A1D' : '#FDE68A',
@@ -224,40 +229,92 @@ export function BackupTab({
               </p>
               <p className="text-xs font-semibold" style={{ color: isDark ? '#FDE68A' : '#B45309' }}>
                 {lastBackupDays === null
-                  ? `You have ${state.logs.length} sets across ${totalExercisesTracked} exercises not backed up yet.`
+                  ? `You have ${state.logs.length} quick logs and ${workoutSessions.length} sessions not backed up yet.`
                   : `It’s been ${lastBackupDays} days since your last backup.`}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={onDismissReminder}
-              className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 active:scale-90"
-              aria-label="Dismiss backup reminder"
-            >
+            <button type="button" onClick={onDismissReminder} aria-label="Dismiss reminder">
               <X className="w-4 h-4" />
             </button>
           </div>
         )}
 
+        {/* LIVE DATA SNAPSHOT */}
+        <section className="surface-card rounded-[28px] p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="font-display text-[17px] font-bold">Live Data Snapshot</h2>
+            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
+              {lastBackupDays === null ? 'Not backed up' : lastBackupDays === 0 ? 'Backed up today' : `Last: ${lastBackupDays}d ago`}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <div className="surface-soft rounded-2xl p-2.5 text-center">
+              <p className="font-display text-xl font-bold tabular-nums">{trackedExercises}</p>
+              <p className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>Exercises</p>
+            </div>
+            <div className="surface-soft rounded-2xl p-2.5 text-center">
+              <p className="font-display text-xl font-bold tabular-nums">{state.logs.length}</p>
+              <p className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>Quick Logs</p>
+            </div>
+            <div className="surface-soft rounded-2xl p-2.5 text-center">
+              <p className="font-display text-xl font-bold tabular-nums">{workoutSessions.length}</p>
+              <p className="text-[11px] font-semibold" style={{ color: 'var(--text-muted)' }}>Sessions</p>
+            </div>
+          </div>
+
+          <p className="text-xs font-semibold tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+            Date range: <strong>{dataDateRange}</strong>
+          </p>
+
+          {lastThreeEntries.length > 0 && (
+            <div className="space-y-1 pt-1">
+              <p className="text-[10.5px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
+                Last 3 Saved Entries
+              </p>
+              {lastThreeEntries.map((entry) => (
+                <div
+                  key={entry.id}
+                  className="flex items-center justify-between text-xs font-semibold surface-soft rounded-xl px-3 py-1.5"
+                >
+                  <span className="truncate font-bold">
+                    {exMap.get(entry.exerciseId)?.name ?? 'Exercise'}
+                  </span>
+                  <span className="tabular-nums shrink-0 ml-2" style={{ color: 'var(--text-secondary)' }}>
+                    {entry.isBodyweight || entry.weight === 0
+                      ? `BW × ${entry.reps}`
+                      : `${entry.weight} ${entry.unit} × ${entry.reps}`}{' '}
+                    · {formatFriendlyDate(entry.date)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
         {/* PRIMARY: Copy / Paste Transfer Code */}
         <section className="surface-card rounded-[28px] p-4 space-y-3.5">
           <div>
-            <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider text-white mb-1.5" style={{ background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)' }}>
+            <span
+              className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider text-white mb-1.5"
+              style={{ background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)' }}
+            >
               Fastest • Primary
             </span>
             <h2 className="font-display text-lg font-bold leading-snug">
               Copy / Paste Transfer Code
             </h2>
             <p className="text-xs font-medium mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-              Save your compact <code className="font-bold">WLK1:</code> code in WhatsApp, Notes, or send it straight to your other phone.
+              Uses backward-compatible <code className="font-bold">WLK1:</code> format — includes all quick logs & live sessions.
             </p>
           </div>
 
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.96 }}
             id="copy-all-data-btn"
             onClick={handleCopyAll}
-            className="w-full min-h-[52px] rounded-2xl text-white font-display text-[17px] font-bold flex items-center justify-center gap-2 shadow-lg active:scale-[0.98] transition-transform"
+            className="w-full min-h-[52px] rounded-2xl text-white font-display text-[17px] font-bold flex items-center justify-center gap-2 shadow-lg"
             style={{
               background: copiedFlag
                 ? 'linear-gradient(135deg, #047857 0%, #059669 100%)'
@@ -267,7 +324,7 @@ export function BackupTab({
             {copiedFlag ? (
               <>
                 <Check className="w-5 h-5" strokeWidth={3} />
-                Copied {state.logs.length} Sets!
+                Copied All Data!
               </>
             ) : (
               <>
@@ -275,7 +332,7 @@ export function BackupTab({
                 Copy All Data
               </>
             )}
-          </button>
+          </motion.button>
 
           {generatedCode && (
             <div className="space-y-1.5">
@@ -288,15 +345,14 @@ export function BackupTab({
                 style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
                 aria-label="Generated backup transfer code"
               />
-              <p className="text-[11px] font-bold text-center" style={{ color: 'var(--text-muted)' }}>
-                Tip: Paste in WhatsApp / Notes to save or transfer to another phone!
+              <p className="text-[11px] font-semibold text-center" style={{ color: 'var(--text-muted)' }}>
+                Tip: Paste in WhatsApp / Notes to save or transfer to another phone.
               </p>
             </div>
           )}
 
           <div className="h-px my-1" style={{ backgroundColor: 'var(--border-subtle)' }} />
 
-          {/* Paste & Restore */}
           <div className="space-y-2.5">
             <label htmlFor="paste-restore-input" className="font-display text-[15px] font-bold block">
               Paste & Restore Data
@@ -310,36 +366,32 @@ export function BackupTab({
               }}
               placeholder="Paste WLK1:... transfer code or JSON backup here"
               rows={3}
-              className="w-full rounded-2xl surface-soft px-3.5 py-2.5 font-mono outline-none border focus:ring-2"
-              style={{
-                borderColor: 'var(--border-subtle)',
-                color: 'var(--text-primary)',
-                ['--tw-ring-color' as string]: '#10B981',
-              }}
+              className="w-full rounded-2xl surface-soft px-3.5 py-2.5 font-mono outline-none border"
+              style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
             />
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               id="preview-paste-btn"
               onClick={handlePreviewPaste}
               disabled={!pasteInput.trim()}
-              className="w-full min-h-[46px] rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] disabled:opacity-45"
+              className="w-full min-h-[46px] rounded-2xl font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-45"
               style={{
                 backgroundColor: isDark ? '#122A22' : '#E7FAF2',
                 color: isDark ? '#6EE7B7' : '#047857',
-                border: `1.5px solid ${isDark ? '#1E5240' : '#A7F3D0'}`,
+                border: `1px solid ${isDark ? '#1E5240' : '#A7F3D0'}`,
               }}
             >
               <Layers className="w-4 h-4" />
               Preview Backup Data
-            </button>
+            </motion.button>
           </div>
         </section>
 
-        {/* Error Box */}
         {errorMsg && (
           <div
             role="alert"
-            className="rounded-3xl p-4 flex items-start gap-2.5 border-2 animate-pop-in"
+            className="rounded-3xl p-4 flex items-start gap-2.5 border"
             style={{
               backgroundColor: isDark ? '#331A22' : '#FFF1F2',
               borderColor: isDark ? '#7F1D1D' : '#FECDD3',
@@ -354,11 +406,10 @@ export function BackupTab({
           </div>
         )}
 
-        {/* Live Restore Preview Card */}
         {preview && (
           <section
             id="backup-preview-card"
-            className="surface-card rounded-[28px] p-4 space-y-3 border-2 animate-pop-in"
+            className="surface-card rounded-[28px] p-4 space-y-3 border-2"
             style={{ borderColor: '#10B981' }}
           >
             <div className="flex items-start justify-between">
@@ -366,7 +417,7 @@ export function BackupTab({
                 <h3 className="font-display text-lg font-bold text-emerald-600 dark:text-emerald-400">
                   Backup Ready to Restore
                 </h3>
-                <p className="text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
+                <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
                   Source: {previewSource === 'file' ? 'Uploaded File' : 'Pasted Transfer Code'}
                 </p>
               </div>
@@ -377,79 +428,76 @@ export function BackupTab({
                   setPreviewSource(null);
                 }}
                 className="w-8 h-8 rounded-full surface-soft flex items-center justify-center"
-                aria-label="Cancel preview"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="surface-soft rounded-2xl p-3 text-sm font-semibold space-y-1">
+            <div className="surface-soft rounded-2xl p-3 text-sm font-semibold space-y-1 tabular-nums">
               <p>
-                Found <strong>{preview.customExerciseCount}</strong> custom exercise
-                {preview.customExerciseCount === 1 ? '' : 's'} &{' '}
-                <strong>{preview.logCount}</strong> workout set
-                {preview.logCount === 1 ? '' : 's'}
+                Found <strong>{preview.customExerciseCount}</strong> custom ex.,{' '}
+                <strong>{preview.logCount}</strong> quick logs &{' '}
+                <strong>{preview.sessionCount}</strong> workout sessions
               </p>
               <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                 Date range: {preview.dateRange}
               </p>
               <p className="text-xs text-emerald-600 dark:text-emerald-400 font-bold">
-                New sets: {preview.newLogsCount} • Already on device (deduped): {preview.duplicateLogsCount}
+                New: {preview.newLogsCount} logs, {preview.newSessionsCount} sessions · Dupes skipped: {preview.duplicateLogsCount + preview.duplicateSessionsCount}
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.95 }}
                 id="restore-merge-btn"
                 onClick={confirmMerge}
-                className="min-h-[48px] rounded-2xl text-white font-extrabold text-sm flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                className="min-h-[48px] rounded-2xl text-white font-bold text-sm flex items-center justify-center gap-1.5"
                 style={{ background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)' }}
               >
                 <Layers className="w-4 h-4" />
                 Merge
-              </button>
-              <button
+              </motion.button>
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.95 }}
                 id="restore-replace-btn"
                 onClick={confirmReplace}
-                className="min-h-[48px] rounded-2xl text-white font-extrabold text-sm flex items-center justify-center gap-1.5 active:scale-95 transition-transform"
+                className="min-h-[48px] rounded-2xl text-white font-bold text-sm flex items-center justify-center gap-1.5"
                 style={{ background: 'linear-gradient(135deg, #EA580C 0%, #F59E0B 100%)' }}
               >
                 <RefreshCw className="w-4 h-4" />
                 Replace All
-              </button>
+              </motion.button>
             </div>
-            <p className="text-[11px] font-medium text-center" style={{ color: 'var(--text-muted)' }}>
-              <strong>Merge</strong> keeps existing data & adds new sets only. <strong>Replace All</strong> makes an exact copy.
-            </p>
           </section>
         )}
 
-        {/* File Backup (.json) & CSV Export */}
+        {/* File Backup (.json) & CSV */}
         <section className="surface-card rounded-[28px] p-4 space-y-3">
           <h2 className="font-display text-lg font-bold">File Backup & Spreadsheet</h2>
           <div className="grid grid-cols-2 gap-2.5">
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               id="download-json-btn"
               onClick={handleDownloadJson}
-              className="min-h-[52px] rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2 surface-soft active:scale-95 transition-transform"
-              style={{ color: 'var(--text-primary)' }}
+              className="min-h-[52px] rounded-2xl font-bold text-sm flex items-center justify-center gap-2 surface-soft"
             >
               <Download className="w-4 h-4 text-blue-500" />
               Download .json
-            </button>
-            <button
+            </motion.button>
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               id="upload-json-btn"
               onClick={() => fileInputRef.current?.click()}
-              className="min-h-[52px] rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2 surface-soft active:scale-95 transition-transform"
-              style={{ color: 'var(--text-primary)' }}
+              className="min-h-[52px] rounded-2xl font-bold text-sm flex items-center justify-center gap-2 surface-soft"
             >
               <Upload className="w-4 h-4 text-emerald-500" />
               Upload .json
-            </button>
+            </motion.button>
           </div>
           <input
             ref={fileInputRef}
@@ -458,58 +506,52 @@ export function BackupTab({
             className="hidden"
             onChange={handleFileChange}
           />
-
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.96 }}
             id="download-csv-btn"
             onClick={handleDownloadCsv}
             disabled={state.logs.length === 0}
-            className="w-full min-h-[46px] rounded-2xl font-bold text-sm flex items-center justify-center gap-2 border active:scale-[0.98] transition-transform disabled:opacity-45"
-            style={{
-              borderColor: 'var(--border-subtle)',
-              color: 'var(--text-secondary)',
-            }}
+            className="w-full min-h-[46px] rounded-2xl font-bold text-sm flex items-center justify-center gap-2 border disabled:opacity-45"
+            style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
           >
             <FileSpreadsheet className="w-4 h-4 text-amber-500" />
-            Export Logs as Spreadsheet (.csv)
-          </button>
+            Export Quick Logs as CSV
+          </motion.button>
         </section>
 
-        {/* Danger Zone: Reset All Data */}
-        <section className="surface-card rounded-[28px] p-4 space-y-2.5">
-          <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="font-display text-base font-bold text-rose-600 dark:text-rose-400">
-                Reset All Data
-              </h2>
-              <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                Deletes all workout logs and custom exercises from this device.
-              </p>
-            </div>
-            <button
-              type="button"
-              id="reset-all-open-btn"
-              onClick={() => {
-                setConfirmReset(true);
-                setResetConfirmText('');
-              }}
-              className="px-4 min-h-[44px] rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400 font-extrabold text-xs shrink-0 flex items-center gap-1.5 active:scale-95 transition-transform"
-            >
-              <Trash2 className="w-4 h-4" />
-              Reset
-            </button>
+        {/* Danger Zone */}
+        <section className="surface-card rounded-[28px] p-4 flex items-center justify-between gap-3">
+          <div>
+            <h2 className="font-display text-base font-bold text-rose-600 dark:text-rose-400">
+              Reset All Data
+            </h2>
+            <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+              Erases all quick logs, sessions & custom exercises.
+            </p>
           </div>
+          <button
+            type="button"
+            id="reset-all-open-btn"
+            onClick={() => {
+              setConfirmReset(true);
+              setResetConfirmText('');
+            }}
+            className="px-4 min-h-[44px] rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400 font-bold text-xs shrink-0 flex items-center gap-1.5"
+          >
+            <Trash2 className="w-4 h-4" />
+            Reset
+          </button>
         </section>
       </main>
 
-      {/* Guarded Reset Confirmation Modal */}
       {confirmReset && (
         <div
-          className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
           onClick={() => setConfirmReset(false)}
         >
           <div
-            className="surface-card rounded-[28px] p-5 w-full max-w-sm space-y-4 animate-pop-in"
+            className="surface-solid rounded-[28px] p-5 w-full max-w-sm space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-3">
@@ -529,7 +571,7 @@ export function BackupTab({
               value={resetConfirmText}
               onChange={(e) => setResetConfirmText(e.target.value)}
               placeholder="Type RESET"
-              className="w-full h-[46px] rounded-2xl surface-soft px-3.5 font-extrabold outline-none border"
+              className="w-full h-[46px] rounded-2xl surface-soft px-3.5 font-bold outline-none border"
               style={{ borderColor: 'var(--border-subtle)' }}
             />
 
@@ -537,7 +579,7 @@ export function BackupTab({
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
-                className="min-h-[46px] rounded-2xl surface-soft font-extrabold text-sm"
+                className="min-h-[46px] rounded-2xl surface-soft font-bold text-sm"
               >
                 Cancel
               </button>
@@ -551,7 +593,7 @@ export function BackupTab({
                   setGeneratedCode('');
                   onNotify('All data cleared', 'Your app is fresh and ready.', 'info');
                 }}
-                className="min-h-[46px] rounded-2xl bg-rose-600 text-white font-extrabold text-sm disabled:opacity-40"
+                className="min-h-[46px] rounded-2xl bg-rose-600 text-white font-bold text-sm disabled:opacity-40"
               >
                 Delete All
               </button>

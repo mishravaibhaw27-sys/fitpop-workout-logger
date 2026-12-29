@@ -8,6 +8,8 @@ interface ExerciseCartoonProps {
   gifUrl?: string;
   alt?: string;
   className?: string;
+  paused?: boolean;
+  speed?: 0.5 | 1;
 }
 
 const SKIN = '#F6C7A3';
@@ -873,12 +875,45 @@ function renderScene(key: AnimationKey, primary: string, secondary: string) {
   }
 }
 
+const TARGET_GLOW_SPOT: Record<AnimationKey, { cx: number; cy: number; rx: number; ry: number }> = {
+  bench_press: { cx: 70, cy: 62, rx: 18, ry: 12 },
+  incline_bench: { cx: 66, cy: 56, rx: 17, ry: 12 },
+  pushup: { cx: 94, cy: 68, rx: 17, ry: 11 },
+  cable_fly: { cx: 80, cy: 50, rx: 19, ry: 12 },
+  db_fly: { cx: 80, cy: 64, rx: 19, ry: 11 },
+  pullup: { cx: 80, cy: 58, rx: 20, ry: 14 },
+  lat_pulldown: { cx: 80, cy: 54, rx: 20, ry: 14 },
+  bent_row: { cx: 78, cy: 48, rx: 19, ry: 12 },
+  seated_row: { cx: 52, cy: 52, rx: 15, ry: 13 },
+  single_arm_row: { cx: 76, cy: 48, rx: 17, ry: 11 },
+  squat: { cx: 80, cy: 76, rx: 22, ry: 15 },
+  leg_press: { cx: 78, cy: 64, rx: 21, ry: 14 },
+  rdl: { cx: 70, cy: 78, rx: 14, ry: 16 },
+  deadlift: { cx: 80, cy: 74, rx: 21, ry: 15 },
+  lunges: { cx: 88, cy: 76, rx: 18, ry: 14 },
+  leg_curl: { cx: 108, cy: 60, rx: 18, ry: 11 },
+  ohp: { cx: 80, cy: 42, rx: 21, ry: 11 },
+  lateral_raise: { cx: 80, cy: 44, rx: 24, ry: 10 },
+  rear_delt_fly: { cx: 80, cy: 49, rx: 23, ry: 11 },
+  front_raise: { cx: 78, cy: 44, rx: 16, ry: 11 },
+  bicep_curl: { cx: 80, cy: 50, rx: 13, ry: 13 },
+  hammer_curl: { cx: 80, cy: 52, rx: 24, ry: 12 },
+  tricep_pushdown: { cx: 72, cy: 52, rx: 13, ry: 13 },
+  skull_crusher: { cx: 68, cy: 50, rx: 13, ry: 13 },
+  concentration_curl: { cx: 82, cy: 58, rx: 13, ry: 13 },
+  plank: { cx: 78, cy: 78, rx: 24, ry: 12 },
+  crunches: { cx: 66, cy: 84, rx: 20, ry: 11 },
+  hanging_leg_raise: { cx: 80, cy: 66, rx: 18, ry: 13 },
+};
+
 export function ExerciseCartoon({
   animationKey,
   muscleGroup,
   gifUrl,
   alt = 'Exercise animation',
   className = '',
+  paused = false,
+  speed = 1,
 }: ExerciseCartoonProps) {
   const theme = getMuscleTheme(muscleGroup);
   const [imgFailed, setImgFailed] = useState(false);
@@ -901,18 +936,42 @@ export function ExerciseCartoon({
     );
   }
 
+  const glow = TARGET_GLOW_SPOT[animationKey] ?? TARGET_GLOW_SPOT.bench_press;
+  const tempoScale = speed === 0.5 ? 2 : 1;
+
   return (
     <svg
       viewBox="0 0 160 118"
       className={`cartoon-svg w-full h-full select-none ${className}`}
       role="img"
       aria-label={alt}
+      data-paused={paused ? 'true' : 'false'}
+      style={{ ['--tempo-scale' as string]: tempoScale }}
     >
+      <defs>
+        <radialGradient id={`glow-${animationKey}`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor={theme.primary} stopOpacity="0.65" />
+          <stop offset="100%" stopColor={theme.secondary} stopOpacity="0" />
+        </radialGradient>
+      </defs>
       {/* Subtle decorative playful background dots */}
-      <circle cx={20} cy={22} r={5} fill={theme.secondary} opacity={0.28} />
-      <circle cx={142} cy={26} r={7} fill={theme.primary} opacity={0.18} />
-      <circle cx={144} cy={88} r={4} fill={theme.secondary} opacity={0.28} />
+      <circle cx={20} cy={22} r={4.5} fill={theme.secondary} opacity={0.25} />
+      <circle cx={142} cy={26} r={6} fill={theme.primary} opacity={0.14} />
+      <circle cx={144} cy={88} r={3.5} fill={theme.secondary} opacity={0.22} />
+
+      {/* Synchronized peak-contraction target muscle highlight pulse */}
+      <ellipse
+        cx={glow.cx}
+        cy={glow.cy}
+        rx={glow.rx}
+        ry={glow.ry}
+        fill={`url(#glow-${animationKey})`}
+        className="muscle-glow"
+        style={{ transformOrigin: `${glow.cx}px ${glow.cy}px` }}
+      />
+
       {renderScene(animationKey, theme.primary, theme.secondary)}
     </svg>
   );
 }
+

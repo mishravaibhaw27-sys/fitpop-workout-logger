@@ -1,29 +1,44 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import { BackupTab } from './components/BackupTab';
 import { BottomNav } from './components/BottomNav';
 import { CalendarTab } from './components/CalendarTab';
 import { ExerciseModal } from './components/ExerciseModal';
 import { HomeTab } from './components/HomeTab';
 import { MonthlyRewardModal } from './components/MonthlyRewardModal';
+import { ProgressTab } from './components/ProgressTab';
 import { QuickLoggerSheet } from './components/QuickLoggerSheet';
+import { SessionTab } from './components/SessionTab';
 import { Toast } from './components/Toast';
 import { VoiceOverlay } from './components/VoiceOverlay';
 import { SEEDED_EXERCISES } from './data/exercises';
 import type {
+  ActiveWorkoutSession,
   AppTab,
   BackupPayload,
   Exercise,
   ToastData,
   WeightUnit,
   WorkoutLog,
+  WorkoutSession,
 } from './types/workout';
-import { applyBackupMerge, applyBackupReplace } from './utils/backup';
+import {
+  applyBackupMerge,
+  applyBackupReplace,
+  mergeWorkoutSessions,
+} from './utils/backup';
 import { createId, daysSince, formatFriendlyDate, getTodayStr } from './utils/date';
+import { triggerHaptic } from './utils/haptics';
 import { buildMonthlyRecap, getMonthKey } from './utils/monthlyRecap';
 import {
   createEmptyState,
+  loadActiveSessionDraft,
+  loadSessionsSync,
   loadStateSync,
+  readSessionsFromIDB,
   readStateFromIDB,
+  saveActiveSessionDraft,
+  saveSessionsSync,
   saveStateSync,
   type PersistedState,
 } from './utils/storage';
@@ -45,13 +60,19 @@ function computeUsageMap(logs: WorkoutLog[]): Map<string, { count: number; last:
 
 export function App() {
   const [state, setState] = useState<PersistedState>(() => loadStateSync());
+  const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>(() => loadSessionsSync());
+  const [activeDraft, setActiveDraft] = useState<ActiveWorkoutSession | null>(() =>
+    loadActiveSessionDraft()
+  );
+
   const [activeTab, setActiveTab] = useState<AppTab>('workouts');
   const [selectedDate, setSelectedDate] = useState<string>(() => getTodayStr());
 
-  // Quick Logger sheet state
+  // Exercise Detail / Quick Logger sheet state
   const [loggerOpen, setLoggerOpen] = useState(false);
   const [loggerExerciseId, setLoggerExerciseId] = useState<string | null>(null);
   const [loggerDate, setLoggerDate] = useState<string>(() => getTodayStr());
+  const [loggerMode, setLoggerMode] = useState<'log' | 'history'>('log');
   const [loggerPrefill, setLoggerPrefill] = useState<{
     weight?: number | null;
     unit?: WeightUnit;
@@ -61,22 +82,16 @@ export function App() {
   }>({});
   const [editingLog, setEditingLog] = useState<WorkoutLog | null>(null);
 
-  // Voice overlay state
   const [voiceOpen, setVoiceOpen] = useState(false);
-
-  // Monthly reward modal state
   const [rewardModalOpen, setRewardModalOpen] = useState(false);
   const autoRewardCheckedRef = useRef(false);
-
-  // Custom exercise / GIF override modal state
   const [exerciseModalOpen, setExerciseModalOpen] = useState(false);
   const [editingExercise, setEditingExercise] = useState<Exercise | null>(null);
 
-  // Toast notification state
   const [toast, setToast] = useState<ToastData | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  // Hydrate from IndexedDB if localStorage was empty/evicted
+  // Hydrate from IndexedDB if localStorage was evicted
   useEffect(() => {
     let active = true;
     void readStateFromIDB().then((idbState) => {
@@ -89,30 +104,43 @@ export function App() {
         return prev;
       });
     });
+    void readSessionsFromIDB().then((idbSessions) => {
+      if (!active || !idbSessions) return;
+      setWorkoutSessions((prev) => {
+        if (prev.length === 0 && idbSessions.length > 0) {
+          saveSessionsSync(idbSessions);
+          return idbSessions;
+        }
+        return prev;
+      });
+    });
     return () => {
       active = false;
     };
   }, []);
 
-  // Persist every state change immediately to localStorage + IndexedDB
+  // Persist quick logs/settings, live sessions, and active draft separately
   useEffect(() => {
     saveStateSync(state);
   }, [state]);
 
-  // Apply light/dark theme class on <html>
+  useEffect(() => {
+    saveSessionsSync(workoutSessions);
+  }, [workoutSessions]);
+
+  useEffect(() => {
+    saveActiveSessionDraft(activeDraft);
+  }, [activeDraft]);
+
+  // Apply Soft Light / Dark theme class
   useEffect(() => {
     const root = document.documentElement;
-    if (state.settings.theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    if (state.settings.theme === 'dark') root.classList.add('dark');
+    else root.classList.remove('dark');
   }, [state.settings.theme]);
 
   const showToast = useCallback((next: Omit<ToastData, 'id'>, durationMs = 4200) => {
-    if (toastTimerRef.current) {
-      window.clearTimeout(toastTimerRef.current);
-    }
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     setToast({ ...next, id: createId() });
     toastTimerRef.current = window.setTimeout(() => {
       setToast(null);
@@ -120,7 +148,6 @@ export function App() {
     }, durationMs);
   }, []);
 
-  // Merge seeded + custom exercises + overrides + computed usageCount/lastLoggedAt
   const allExercises = useMemo(() => {
     const usageMap = computeUsageMap(state.logs);
     const combine = (ex: Exercise): Exercise => {
@@ -133,33 +160,23 @@ export function App() {
         lastLoggedAt: u?.last ?? ov?.lastLoggedAt ?? null,
       };
     };
-    return [
-      ...SEEDED_EXERCISES.map(combine),
-      ...state.customExercises.map(combine),
-    ];
+    return [...SEEDED_EXERCISES.map(combine), ...state.customExercises.map(combine)];
   }, [state.customExercises, state.exerciseOverrides, state.logs]);
 
-  const exerciseMap = useMemo(
-    () => new Map(allExercises.map((e) => [e.id, e])),
-    [allExercises]
-  );
+  const exerciseMap = useMemo(() => new Map(allExercises.map((e) => [e.id, e])), [allExercises]);
 
-  // Build Monthly Reward Recap comparing last month vs current month
   const currentMonthKey = useMemo(() => getMonthKey(new Date()), []);
   const monthlyRecap = useMemo(
     () => buildMonthlyRecap(currentMonthKey, state.logs, allExercises),
     [currentMonthKey, state.logs, allExercises]
   );
 
-  // Automatically show the Monthly Reward modal once when a new month starts & previous month had workouts
   useEffect(() => {
     if (autoRewardCheckedRef.current) return;
     const prevKey = monthlyRecap.prevMonth.monthKey;
     if (monthlyRecap.prevMonth.sets > 0 && state.settings.lastSeenRewardMonth !== prevKey) {
       autoRewardCheckedRef.current = true;
-      const t = window.setTimeout(() => {
-        setRewardModalOpen(true);
-      }, 650);
+      const t = window.setTimeout(() => setRewardModalOpen(true), 700);
       return () => window.clearTimeout(t);
     }
   }, [monthlyRecap.prevMonth.monthKey, monthlyRecap.prevMonth.sets, state.settings.lastSeenRewardMonth]);
@@ -170,28 +187,23 @@ export function App() {
     if (monthlyRecap.prevMonth.sets > 0 && state.settings.lastSeenRewardMonth !== prevKey) {
       setState((prev) => ({
         ...prev,
-        settings: {
-          ...prev.settings,
-          lastSeenRewardMonth: prevKey,
-        },
+        settings: { ...prev.settings, lastSeenRewardMonth: prevKey },
       }));
     }
   };
 
-  // Backup reminder: 7+ days since lastBackupAt and there are sets logged after backup
   const showBackupReminder = useMemo(() => {
-    if (state.logs.length === 0) return false;
+    if (state.logs.length === 0 && workoutSessions.length === 0) return false;
     const dismissedDays = daysSince(state.settings.backupReminderDismissedAt);
     if (dismissedDays !== null && dismissedDays < 3) return false;
-
     const lastBackup = state.settings.lastBackupAt;
-    if (!lastBackup) {
-      return state.logs.length >= 3;
-    }
+    if (!lastBackup) return state.logs.length + workoutSessions.length >= 3;
     const elapsedDays = daysSince(lastBackup) ?? 0;
-    const hasNewSetsAfterBackup = state.logs.some((l) => l.timestamp > lastBackup);
-    return elapsedDays >= 7 && hasNewSetsAfterBackup;
-  }, [state.logs, state.settings.lastBackupAt, state.settings.backupReminderDismissedAt]);
+    const hasNew =
+      state.logs.some((l) => l.timestamp > lastBackup) ||
+      workoutSessions.some((s) => s.endTime > lastBackup);
+    return elapsedDays >= 7 && hasNew;
+  }, [state.logs, workoutSessions, state.settings.lastBackupAt, state.settings.backupReminderDismissedAt]);
 
   const saveWorkoutSet = useCallback(
     (data: {
@@ -206,7 +218,6 @@ export function App() {
     }) => {
       const ex = exerciseMap.get(data.exerciseId);
       const nowIso = new Date().toISOString();
-
       const createdLogId = data.editingLogId ?? createId();
       let isPR = false;
 
@@ -228,48 +239,42 @@ export function App() {
                 : l.weight * 2.20462
             )
           );
-          if (data.weight > prevBest + 0.01) {
-            isPR = true;
-          }
+          if (data.weight > prevBest + 0.01) isPR = true;
         }
 
-        let nextLogs: WorkoutLog[];
-        if (data.editingLogId) {
-          nextLogs = prev.logs.map((l) =>
-            l.id === data.editingLogId
-              ? {
-                  ...l,
-                  exerciseId: data.exerciseId,
-                  date: data.date,
-                  weight: data.isBodyweight ? 0 : data.weight,
-                  unit: data.unit,
-                  reps: data.reps,
-                  isBodyweight: data.isBodyweight,
-                  isPR,
-                }
-              : l
-          );
-        } else {
-          const newLog: WorkoutLog = {
-            id: createdLogId,
-            exerciseId: data.exerciseId,
-            date: data.date,
-            timestamp: nowIso,
-            weight: data.isBodyweight ? 0 : data.weight,
-            unit: data.unit,
-            reps: data.reps,
-            isBodyweight: data.isBodyweight,
-            isPR,
-          };
-          nextLogs = [newLog, ...prev.logs];
-        }
+        const nextLogs = data.editingLogId
+          ? prev.logs.map((l) =>
+              l.id === data.editingLogId
+                ? {
+                    ...l,
+                    exerciseId: data.exerciseId,
+                    date: data.date,
+                    weight: data.isBodyweight ? 0 : data.weight,
+                    unit: data.unit,
+                    reps: data.reps,
+                    isBodyweight: data.isBodyweight,
+                    isPR,
+                  }
+                : l
+            )
+          : [
+              {
+                id: createdLogId,
+                exerciseId: data.exerciseId,
+                date: data.date,
+                timestamp: nowIso,
+                weight: data.isBodyweight ? 0 : data.weight,
+                unit: data.unit,
+                reps: data.reps,
+                isBodyweight: data.isBodyweight,
+                isPR,
+              },
+              ...prev.logs,
+            ];
 
         const usageMap = computeUsageMap(nextLogs);
         const info = usageMap.get(data.exerciseId);
-        const prevOv = prev.exerciseOverrides[data.exerciseId] ?? {
-          usageCount: 0,
-          lastLoggedAt: null,
-        };
+        const prevOv = prev.exerciseOverrides[data.exerciseId] ?? { usageCount: 0, lastLoggedAt: null };
 
         return {
           ...prev,
@@ -282,23 +287,20 @@ export function App() {
               lastLoggedAt: info?.last ?? nowIso,
             },
           },
-          settings: {
-            ...prev.settings,
-            defaultUnit: data.unit,
-          },
+          settings: { ...prev.settings, defaultUnit: data.unit },
         };
       });
 
+      triggerHaptic(isPR ? 'pr' : 'done');
+
       const weightLabel =
-        data.isBodyweight || data.weight === 0
-          ? 'Bodyweight'
-          : `${data.weight} ${data.unit}`;
+        data.isBodyweight || data.weight === 0 ? 'Bodyweight' : `${data.weight} ${data.unit}`;
 
       showToast({
         title: data.editingLogId
           ? `Updated: ${ex?.name ?? 'Set'}`
-          : `Added: ${ex?.name ?? 'Set'} — ${weightLabel} × ${data.reps} reps (${formatFriendlyDate(data.date)})`,
-        subtitle: isPR ? 'Personal record beaten!' : undefined,
+          : `${ex?.name ?? 'Set'} — ${weightLabel} × ${data.reps}`,
+        subtitle: isPR ? 'Personal record beaten!' : formatFriendlyDate(data.date),
         tone: 'success',
         isPR,
         logId: createdLogId,
@@ -334,14 +336,7 @@ export function App() {
       });
       setToast(null);
       if (removed) {
-        showToast(
-          {
-            title: 'Set removed',
-            subtitle: exerciseMap.get(removed.exerciseId)?.name,
-            tone: 'info',
-          },
-          2500
-        );
+        showToast({ title: 'Set removed', subtitle: exerciseMap.get(removed.exerciseId)?.name, tone: 'info' }, 2400);
       }
     },
     [state.logs, exerciseMap, showToast]
@@ -370,6 +365,7 @@ export function App() {
       setEditingLog(target);
       setLoggerExerciseId(target.exerciseId);
       setLoggerDate(target.date);
+      setLoggerMode('log');
       setLoggerPrefill({});
       setLoggerOpen(true);
     },
@@ -380,7 +376,6 @@ export function App() {
     (transcript: string) => {
       setVoiceOpen(false);
       const parsed = parseVoiceCommand(transcript, allExercises, state.settings.defaultUnit);
-
       if (parsed.confidence === 'high' && parsed.matchedExercise && parsed.reps !== null && parsed.weight !== null) {
         saveWorkoutSet({
           exerciseId: parsed.matchedExercise.id,
@@ -393,10 +388,10 @@ export function App() {
         });
         return;
       }
-
       setEditingLog(null);
       setLoggerExerciseId(parsed.matchedExercise?.id ?? allExercises[0]?.id ?? null);
       setLoggerDate(getTodayStr());
+      setLoggerMode('log');
       setLoggerPrefill({
         weight: parsed.weight,
         unit: parsed.unit,
@@ -409,10 +404,11 @@ export function App() {
     [allExercises, state.settings.defaultUnit, saveWorkoutSet]
   );
 
-  const openQuickLoggerForExercise = (exercise: Exercise) => {
+  const openQuickLoggerForExercise = (exercise: Exercise, mode: 'log' | 'history' = 'log') => {
     setEditingLog(null);
     setLoggerExerciseId(exercise.id);
     setLoggerDate(getTodayStr());
+    setLoggerMode(mode);
     setLoggerPrefill({});
     setLoggerOpen(true);
   };
@@ -421,16 +417,25 @@ export function App() {
     setEditingLog(null);
     setLoggerExerciseId(null);
     setLoggerDate(dateStr);
+    setLoggerMode('log');
     setLoggerPrefill({});
     setLoggerOpen(true);
   };
 
   const handleRestoreMerge = (payload: BackupPayload) => {
     setState((prev) => applyBackupMerge(prev, payload));
+    if (payload.workoutSessions && payload.workoutSessions.length > 0) {
+      setWorkoutSessions((prev) => mergeWorkoutSessions(prev, payload.workoutSessions));
+    }
   };
 
   const handleRestoreReplace = (payload: BackupPayload) => {
     setState(applyBackupReplace(payload));
+    if (Array.isArray(payload.workoutSessions)) {
+      setWorkoutSessions(
+        [...payload.workoutSessions].sort((a, b) => b.startTime.localeCompare(a.startTime))
+      );
+    }
   };
 
   const toggleVoiceLang = () =>
@@ -442,215 +447,280 @@ export function App() {
       },
     }));
 
+  const anyOverlayOpen = loggerOpen || voiceOpen || rewardModalOpen || exerciseModalOpen;
+
   return (
-    <div className="app-shell">
-      <div key={activeTab} className="animate-tab-in">
-        {activeTab === 'workouts' && (
-          <HomeTab
-            exercises={allExercises}
-            logs={state.logs}
-            theme={state.settings.theme}
-            voiceLang={state.settings.voiceLang}
-            onToggleTheme={() =>
-              setState((prev) => ({
-                ...prev,
-                settings: {
-                  ...prev.settings,
-                  theme: prev.settings.theme === 'dark' ? 'light' : 'dark',
-                },
-              }))
-            }
-            onToggleVoiceLang={toggleVoiceLang}
-            onOpenVoice={() => setVoiceOpen(true)}
-            onQuickLog={openQuickLoggerForExercise}
-            onOpenExerciseModal={(ex) => {
-              setEditingExercise(ex ?? null);
-              setExerciseModalOpen(true);
-            }}
-          />
-        )}
+    <MotionConfig reducedMotion="user">
+      <div className="app-shell overflow-x-clip">
+        {/* Background depth scaling while bottom sheets/modals are open */}
+        <motion.div
+          animate={
+            anyOverlayOpen
+              ? { scale: 0.97, opacity: 0.92, borderRadius: 24 }
+              : { scale: 1, opacity: 1, borderRadius: 0 }
+          }
+          transition={{ type: 'spring', stiffness: 380, damping: 34 }}
+          style={{ transformOrigin: 'center top' }}
+          className="min-h-[100dvh]"
+        >
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={activeTab}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.2, ease: 'easeOut' }}
+            >
+              {activeTab === 'workouts' && (
+                <HomeTab
+                  exercises={allExercises}
+                  logs={state.logs}
+                  theme={state.settings.theme}
+                  voiceLang={state.settings.voiceLang}
+                  onToggleTheme={() =>
+                    setState((prev) => ({
+                      ...prev,
+                      settings: {
+                        ...prev.settings,
+                        theme: prev.settings.theme === 'dark' ? 'light' : 'dark',
+                      },
+                    }))
+                  }
+                  onToggleVoiceLang={toggleVoiceLang}
+                  onOpenVoice={() => setVoiceOpen(true)}
+                  onQuickLog={(ex) => openQuickLoggerForExercise(ex, 'log')}
+                  onOpenExerciseModal={(ex) => {
+                    setEditingExercise(ex ?? null);
+                    setExerciseModalOpen(true);
+                  }}
+                  onJumpToCalendar={() => setActiveTab('calendar')}
+                  onJumpToProgress={() => setActiveTab('progress')}
+                />
+              )}
 
-        {activeTab === 'calendar' && (
-          <CalendarTab
-            exercises={allExercises}
-            logs={state.logs}
-            theme={state.settings.theme}
-            selectedDate={selectedDate}
-            monthlyRecap={monthlyRecap}
-            onSelectDate={setSelectedDate}
-            onAddWorkoutForDate={openQuickLoggerForDate}
-            onOpenVoice={() => setVoiceOpen(true)}
-            onOpenMonthlyReward={() => setRewardModalOpen(true)}
-            onEditLog={(log) => {
-              setEditingLog(log);
-              setLoggerExerciseId(log.exerciseId);
-              setLoggerDate(log.date);
-              setLoggerPrefill({});
-              setLoggerOpen(true);
-            }}
-            onDuplicateLog={handleDuplicateLog}
-            onDeleteLog={handleDeleteLog}
-          />
-        )}
+              {activeTab === 'session' && (
+                <SessionTab
+                  exercises={allExercises}
+                  sessions={workoutSessions}
+                  activeDraft={activeDraft}
+                  theme={state.settings.theme}
+                  defaultUnit={state.settings.defaultUnit}
+                  onUpdateDraft={setActiveDraft}
+                  onSaveSession={(session) => {
+                    setWorkoutSessions((prev) =>
+                      [session, ...prev.filter((s) => s.id !== session.id)].sort((a, b) =>
+                        b.startTime.localeCompare(a.startTime)
+                      )
+                    );
+                    showToast({
+                      title: `Session saved: ${session.title}`,
+                      subtitle: `${session.summary.completedSets} sets done`,
+                      tone: 'success',
+                    });
+                  }}
+                  onUpdateSavedSession={(updated) => {
+                    setWorkoutSessions((prev) =>
+                      prev
+                        .map((s) => (s.id === updated.id ? updated : s))
+                        .sort((a, b) => b.startTime.localeCompare(a.startTime))
+                    );
+                  }}
+                  onDeleteSavedSession={(sessionId) => {
+                    setWorkoutSessions((prev) => prev.filter((s) => s.id !== sessionId));
+                    showToast({ title: 'Session deleted', tone: 'info' }, 2400);
+                  }}
+                  onOpenCustomExercise={() => {
+                    setEditingExercise(null);
+                    setExerciseModalOpen(true);
+                  }}
+                />
+              )}
 
-        {activeTab === 'backup' && (
-          <BackupTab
-            state={state}
-            allExercises={allExercises}
-            theme={state.settings.theme}
-            showReminder={showBackupReminder}
-            onDismissReminder={() =>
-              setState((prev) => ({
+              {activeTab === 'progress' && (
+                <ProgressTab
+                  exercises={allExercises}
+                  logs={state.logs}
+                  theme={state.settings.theme}
+                  onOpenExerciseHistory={(ex) => openQuickLoggerForExercise(ex, 'history')}
+                  onEditLog={(log) => {
+                    setEditingLog(log);
+                    setLoggerExerciseId(log.exerciseId);
+                    setLoggerDate(log.date);
+                    setLoggerMode('log');
+                    setLoggerPrefill({});
+                    setLoggerOpen(true);
+                  }}
+                  onDeleteLog={handleDeleteLog}
+                />
+              )}
+
+              {activeTab === 'calendar' && (
+                <CalendarTab
+                  exercises={allExercises}
+                  logs={state.logs}
+                  theme={state.settings.theme}
+                  selectedDate={selectedDate}
+                  monthlyRecap={monthlyRecap}
+                  onSelectDate={setSelectedDate}
+                  onAddWorkoutForDate={openQuickLoggerForDate}
+                  onOpenVoice={() => setVoiceOpen(true)}
+                  onOpenMonthlyReward={() => setRewardModalOpen(true)}
+                  onEditLog={(log) => {
+                    setEditingLog(log);
+                    setLoggerExerciseId(log.exerciseId);
+                    setLoggerDate(log.date);
+                    setLoggerMode('log');
+                    setLoggerPrefill({});
+                    setLoggerOpen(true);
+                  }}
+                  onDuplicateLog={handleDuplicateLog}
+                  onDeleteLog={handleDeleteLog}
+                />
+              )}
+
+              {activeTab === 'backup' && (
+                <BackupTab
+                  state={state}
+                  workoutSessions={workoutSessions}
+                  allExercises={allExercises}
+                  theme={state.settings.theme}
+                  showReminder={showBackupReminder}
+                  onDismissReminder={() =>
+                    setState((prev) => ({
+                      ...prev,
+                      settings: { ...prev.settings, backupReminderDismissedAt: new Date().toISOString() },
+                    }))
+                  }
+                  onMarkBackupDone={() =>
+                    setState((prev) => ({
+                      ...prev,
+                      settings: { ...prev.settings, lastBackupAt: new Date().toISOString() },
+                    }))
+                  }
+                  onRestoreMerge={handleRestoreMerge}
+                  onRestoreReplace={handleRestoreReplace}
+                  onResetAll={() => {
+                    setState(createEmptyState());
+                    setWorkoutSessions([]);
+                    setActiveDraft(null);
+                  }}
+                  onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone })}
+                />
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </motion.div>
+
+        {/* Top Dynamic Island Floating Confirmation Toast */}
+        <Toast
+          toast={toast}
+          onUndo={handleDeleteLog}
+          onEdit={handleEditLogById}
+          onDismiss={() => setToast(null)}
+        />
+
+        {/* Floating Glass Pill 5-Tab Bottom Nav */}
+        <BottomNav
+          activeTab={activeTab}
+          onChange={setActiveTab}
+          showBackupReminder={showBackupReminder}
+          hasActiveSession={Boolean(activeDraft)}
+        />
+
+        <MonthlyRewardModal
+          isOpen={rewardModalOpen}
+          recap={monthlyRecap}
+          theme={state.settings.theme}
+          onClose={closeRewardModal}
+        />
+
+        <QuickLoggerSheet
+          isOpen={loggerOpen}
+          onClose={() => {
+            setLoggerOpen(false);
+            setEditingLog(null);
+            setLoggerPrefill({});
+          }}
+          exercises={allExercises}
+          logs={state.logs}
+          theme={state.settings.theme}
+          initialExerciseId={loggerExerciseId}
+          initialDate={loggerDate}
+          initialMode={loggerMode}
+          initialWeight={loggerPrefill.weight}
+          initialUnit={loggerPrefill.unit}
+          initialReps={loggerPrefill.reps}
+          initialBodyweight={loggerPrefill.isBodyweight}
+          editingLog={editingLog}
+          voiceNote={loggerPrefill.voiceNote}
+          defaultUnit={state.settings.defaultUnit}
+          weightStep={state.settings.weightStep}
+          onChangeWeightStep={(step) =>
+            setState((prev) => ({ ...prev, settings: { ...prev.settings, weightStep: step } }))
+          }
+          onSaveSet={saveWorkoutSet}
+        />
+
+        <VoiceOverlay
+          isOpen={voiceOpen}
+          voiceLang={state.settings.voiceLang}
+          theme={state.settings.theme}
+          onChangeLang={(lang) =>
+            setState((prev) => ({ ...prev, settings: { ...prev.settings, voiceLang: lang } }))
+          }
+          onClose={() => setVoiceOpen(false)}
+          onSubmitTranscript={handleVoiceTranscript}
+        />
+
+        <ExerciseModal
+          isOpen={exerciseModalOpen}
+          editingExercise={editingExercise}
+          theme={state.settings.theme}
+          onClose={() => {
+            setExerciseModalOpen(false);
+            setEditingExercise(null);
+          }}
+          onSaveCustom={(ex) => {
+            setState((prev) => {
+              const exists = prev.customExercises.some((c) => c.id === ex.id);
+              return {
                 ...prev,
-                settings: {
-                  ...prev.settings,
-                  backupReminderDismissedAt: new Date().toISOString(),
-                },
-              }))
-            }
-            onMarkBackupDone={() =>
-              setState((prev) => ({
+                customExercises: exists
+                  ? prev.customExercises.map((c) => (c.id === ex.id ? ex : c))
+                  : [...prev.customExercises, ex],
+              };
+            });
+            showToast(
+              { title: editingExercise ? 'Exercise updated' : `Added ${ex.name}!`, tone: 'success' },
+              2500
+            );
+          }}
+          onSaveBuiltInOverride={(exerciseId, gifUrl) => {
+            setState((prev) => {
+              const cur = prev.exerciseOverrides[exerciseId] ?? { usageCount: 0, lastLoggedAt: null };
+              return {
                 ...prev,
-                settings: {
-                  ...prev.settings,
-                  lastBackupAt: new Date().toISOString(),
+                exerciseOverrides: {
+                  ...prev.exerciseOverrides,
+                  [exerciseId]: { ...cur, gifUrl: gifUrl || undefined },
                 },
-              }))
-            }
-            onRestoreMerge={handleRestoreMerge}
-            onRestoreReplace={handleRestoreReplace}
-            onResetAll={() => setState(createEmptyState())}
-            onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone })}
-          />
-        )}
+              };
+            });
+            showToast(
+              { title: gifUrl ? 'Custom GIF saved!' : 'Reverted to cartoon SVG', tone: 'info' },
+              2500
+            );
+          }}
+          onDeleteCustom={(exerciseId) => {
+            setState((prev) => ({
+              ...prev,
+              customExercises: prev.customExercises.filter((c) => c.id !== exerciseId),
+            }));
+            showToast({ title: 'Custom exercise deleted', tone: 'info' }, 2500);
+          }}
+        />
       </div>
-
-      {/* Toast Notification */}
-      <Toast
-        toast={toast}
-        onUndo={handleDeleteLog}
-        onEdit={handleEditLogById}
-        onDismiss={() => setToast(null)}
-      />
-
-      {/* 3-Tab Bottom Navigation */}
-      <BottomNav
-        activeTab={activeTab}
-        onChange={setActiveTab}
-        showBackupReminder={showBackupReminder}
-      />
-
-      {/* Monthly Reward Recap Modal */}
-      <MonthlyRewardModal
-        isOpen={rewardModalOpen}
-        recap={monthlyRecap}
-        theme={state.settings.theme}
-        onClose={closeRewardModal}
-      />
-
-      {/* Tactile Quick Logger Bottom Sheet */}
-      <QuickLoggerSheet
-        isOpen={loggerOpen}
-        onClose={() => {
-          setLoggerOpen(false);
-          setEditingLog(null);
-          setLoggerPrefill({});
-        }}
-        exercises={allExercises}
-        logs={state.logs}
-        theme={state.settings.theme}
-        initialExerciseId={loggerExerciseId}
-        initialDate={loggerDate}
-        initialWeight={loggerPrefill.weight}
-        initialUnit={loggerPrefill.unit}
-        initialReps={loggerPrefill.reps}
-        initialBodyweight={loggerPrefill.isBodyweight}
-        editingLog={editingLog}
-        voiceNote={loggerPrefill.voiceNote}
-        defaultUnit={state.settings.defaultUnit}
-        weightStep={state.settings.weightStep}
-        onChangeWeightStep={(step) =>
-          setState((prev) => ({
-            ...prev,
-            settings: { ...prev.settings, weightStep: step },
-          }))
-        }
-        onSaveSet={saveWorkoutSet}
-      />
-
-      {/* Voice Overlay */}
-      <VoiceOverlay
-        isOpen={voiceOpen}
-        voiceLang={state.settings.voiceLang}
-        theme={state.settings.theme}
-        onChangeLang={(lang) =>
-          setState((prev) => ({
-            ...prev,
-            settings: { ...prev.settings, voiceLang: lang },
-          }))
-        }
-        onClose={() => setVoiceOpen(false)}
-        onSubmitTranscript={handleVoiceTranscript}
-      />
-
-      {/* Custom Exercise / GIF Override Modal */}
-      <ExerciseModal
-        isOpen={exerciseModalOpen}
-        editingExercise={editingExercise}
-        theme={state.settings.theme}
-        onClose={() => {
-          setExerciseModalOpen(false);
-          setEditingExercise(null);
-        }}
-        onSaveCustom={(ex) => {
-          setState((prev) => {
-            const exists = prev.customExercises.some((c) => c.id === ex.id);
-            return {
-              ...prev,
-              customExercises: exists
-                ? prev.customExercises.map((c) => (c.id === ex.id ? ex : c))
-                : [...prev.customExercises, ex],
-            };
-          });
-          showToast(
-            {
-              title: editingExercise ? 'Exercise updated' : `Added ${ex.name}!`,
-              tone: 'success',
-            },
-            2500
-          );
-        }}
-        onSaveBuiltInOverride={(exerciseId, gifUrl) => {
-          setState((prev) => {
-            const cur = prev.exerciseOverrides[exerciseId] ?? {
-              usageCount: 0,
-              lastLoggedAt: null,
-            };
-            return {
-              ...prev,
-              exerciseOverrides: {
-                ...prev.exerciseOverrides,
-                [exerciseId]: { ...cur, gifUrl: gifUrl || undefined },
-              },
-            };
-          });
-          showToast(
-            {
-              title: gifUrl ? 'Custom GIF saved!' : 'Reverted to cartoon SVG',
-              tone: 'info',
-            },
-            2500
-          );
-        }}
-        onDeleteCustom={(exerciseId) => {
-          setState((prev) => ({
-            ...prev,
-            customExercises: prev.customExercises.filter((c) => c.id !== exerciseId),
-          }));
-          showToast({ title: 'Custom exercise deleted', tone: 'info' }, 2500);
-        }}
-      />
-    </div>
+    </MotionConfig>
   );
 }
 

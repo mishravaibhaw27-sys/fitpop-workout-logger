@@ -39,7 +39,7 @@ export type AnimationKey =
 export type WeightUnit = 'kg' | 'lbs';
 export type VoiceLang = 'hi-IN' | 'en-IN';
 export type ThemeMode = 'light' | 'dark';
-export type AppTab = 'workouts' | 'calendar' | 'backup';
+export type AppTab = 'workouts' | 'session' | 'progress' | 'calendar' | 'backup';
 
 export interface Exercise {
   id: string;
@@ -75,8 +75,63 @@ export interface WorkoutLog {
   note?: string;
 }
 
+/* =========================================================
+   Live Workout Sessions (Strictly Separate from Quick Logs)
+   ========================================================= */
+export interface SessionSet {
+  id: string;
+  setNumber: number;
+  reps: number | null;
+  weight: number | null; // Optional / nullable for reps-only sets
+  weightUnit: WeightUnit;
+  completed: boolean;
+  completedAt: string | null;
+}
+
+export interface SessionExercise {
+  id: string; // unique row instance inside the session
+  exerciseId: string;
+  name: string;
+  muscleGroup: MuscleGroup;
+  animationKey: AnimationKey;
+  gifUrl?: string;
+  sets: SessionSet[];
+}
+
+export interface SessionSummary {
+  totalExercises: number;
+  completedSets: number;
+  totalReps: number;
+  totalVolume: number; // sum of weight * reps where weight is entered
+}
+
+export interface WorkoutSession {
+  id: string;
+  title: string;
+  date: string; // YYYY-MM-DD (local date)
+  startTime: string; // ISO timestamp
+  startTimeDisplay: string; // e.g. "07:15 AM"
+  endTime: string; // ISO timestamp
+  endTimeDisplay: string; // e.g. "08:12 AM"
+  durationSeconds: number;
+  exercises: SessionExercise[];
+  note?: string;
+  summary: SessionSummary;
+}
+
+export interface ActiveWorkoutSession {
+  id: string;
+  title: string;
+  date: string;
+  startTime: string; // ISO timestamp
+  startTimeDisplay: string;
+  exercises: SessionExercise[];
+  note?: string;
+}
+
 export interface AppSettings {
   theme: ThemeMode;
+  themeVersion?: number;
   voiceLang: VoiceLang;
   defaultUnit: WeightUnit;
   weightStep: 1 | 2.5 | 5;
@@ -87,11 +142,12 @@ export interface AppSettings {
 
 export interface BackupPayload {
   schemaVersion: 1;
-  app: 'FitPop';
+  app: string; // 'Grow Day By Day' or legacy 'FitPop'
   exportedAt: string;
   exercises: Record<string, ExerciseOverride>;
   customExercises: Exercise[];
   logs: WorkoutLog[];
+  workoutSessions?: WorkoutSession[];
   settings: AppSettings;
 }
 

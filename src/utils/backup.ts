@@ -3,9 +3,11 @@ import type {
   Exercise,
   ExerciseOverride,
   WorkoutLog,
+  WorkoutSession,
 } from '../types/workout';
 import { createEmptyState, type PersistedState } from './storage';
 
+// Keep WLK1: prefix for 100% backward compatibility with older backups!
 const TRANSFER_PREFIX = 'WLK1:';
 
 export interface BackupPreview {
@@ -14,6 +16,9 @@ export interface BackupPreview {
   logCount: number;
   newLogsCount: number;
   duplicateLogsCount: number;
+  sessionCount: number;
+  newSessionsCount: number;
+  duplicateSessionsCount: number;
   dateRange: string;
 }
 
@@ -36,20 +41,27 @@ function base64ToUtf8(b64: string): string {
   return new TextDecoder().decode(bytes);
 }
 
-export function buildBackupPayload(state: PersistedState): BackupPayload {
+export function buildBackupPayload(
+  state: PersistedState,
+  workoutSessions: WorkoutSession[] = []
+): BackupPayload {
   return {
     schemaVersion: 1,
-    app: 'FitPop',
+    app: 'Grow Day By Day',
     exportedAt: new Date().toISOString(),
     exercises: state.exerciseOverrides,
     customExercises: state.customExercises,
     logs: state.logs,
+    workoutSessions,
     settings: state.settings,
   };
 }
 
-export function encodeTransferCode(state: PersistedState): string {
-  const payload = buildBackupPayload(state);
+export function encodeTransferCode(
+  state: PersistedState,
+  workoutSessions: WorkoutSession[] = []
+): string {
+  const payload = buildBackupPayload(state, workoutSessions);
   const json = JSON.stringify(payload);
   return `${TRANSFER_PREFIX}${utf8ToBase64(json)}`;
 }
@@ -60,7 +72,10 @@ export function parseBackupInput(rawInput: string): {
 } {
   const trimmed = rawInput.trim();
   if (!trimmed) {
-    return { payload: null, error: 'Please paste a transfer code or select a backup file first.' };
+    return {
+      payload: null,
+      error: 'Please paste a transfer code or select a backup file first.',
+    };
   }
 
   let jsonString = trimmed;
@@ -74,7 +89,8 @@ export function parseBackupInput(rawInput: string): {
     } catch {
       return {
         payload: null,
-        error: 'Transfer code looks corrupted or cut off. Please copy the complete WLK1: code again.',
+        error:
+          'Transfer code looks corrupted or cut off. Please copy the complete WLK1: code again.',
       };
     }
   }
@@ -85,7 +101,8 @@ export function parseBackupInput(rawInput: string): {
   } catch {
     return {
       payload: null,
-      error: 'Invalid backup format. Expected a WLK1: transfer code or a valid FitPop .json file.',
+      error:
+        'Invalid backup format. Expected a WLK1: transfer code or a valid Grow Day By Day .json file.',
     };
   }
 
@@ -105,7 +122,6 @@ export function parseBackupInput(rawInput: string): {
     return { payload: null, error: 'Backup is missing workout logs data.' };
   }
 
-  // Validate individual log entries strictly enough to prevent crashes
   const validLogs: WorkoutLog[] = [];
   for (const item of obj.logs) {
     if (
@@ -121,10 +137,29 @@ export function parseBackupInput(rawInput: string): {
     }
   }
 
+  // Backward-compatible: older backups without workoutSessions still restore cleanly
+  const validSessions: WorkoutSession[] = Array.isArray(obj.workoutSessions)
+    ? obj.workoutSessions.filter(
+        (s): s is WorkoutSession =>
+          Boolean(
+            s &&
+              typeof s === 'object' &&
+              typeof s.id === 'string' &&
+              typeof s.date === 'string' &&
+              Array.isArray(s.exercises)
+          )
+      )
+    : [];
+
   const validCustom: Exercise[] = Array.isArray(obj.customExercises)
     ? obj.customExercises.filter(
         (ex): ex is Exercise =>
-          Boolean(ex && typeof ex.id === 'string' && typeof ex.name === 'string' && typeof ex.muscleGroup === 'string')
+          Boolean(
+            ex &&
+              typeof ex.id === 'string' &&
+              typeof ex.name === 'string' &&
+              typeof ex.muscleGroup === 'string'
+          )
       )
     : [];
 
@@ -134,11 +169,12 @@ export function parseBackupInput(rawInput: string): {
   const fallback = createEmptyState().settings;
   const payload: BackupPayload = {
     schemaVersion: 1,
-    app: 'FitPop',
+    app: typeof obj.app === 'string' ? obj.app : 'Grow Day By Day',
     exportedAt: typeof obj.exportedAt === 'string' ? obj.exportedAt : new Date().toISOString(),
     exercises: overrides,
     customExercises: validCustom,
     logs: validLogs,
+    workoutSessions: validSessions,
     settings: {
       ...fallback,
       ...(obj.settings && typeof obj.settings === 'object' ? obj.settings : {}),
@@ -150,18 +186,34 @@ export function parseBackupInput(rawInput: string): {
 
 export function buildBackupPreview(
   payload: BackupPayload,
-  currentLogs: WorkoutLog[]
+  currentLogs: WorkoutLog[],
+  currentSessions: WorkoutSession[] = []
 ): BackupPreview {
-  const existingIds = new Set(currentLogs.map((l) => l.id));
+  const existingLogIds = new Set(currentLogs.map((l) => l.id));
   let duplicateLogsCount = 0;
   let newLogsCount = 0;
   for (const log of payload.logs) {
-    if (existingIds.has(log.id)) duplicateLogsCount++;
+    if (existingLogIds.has(log.id)) duplicateLogsCount++;
     else newLogsCount++;
   }
 
-  const sortedDates = payload.logs.map((l) => l.date).filter(Boolean).sort();
-  let dateRange = 'No sets yet';
+  const incomingSessions = payload.workoutSessions ?? [];
+  const existingSessionIds = new Set(currentSessions.map((s) => s.id));
+  let duplicateSessionsCount = 0;
+  let newSessionsCount = 0;
+  for (const s of incomingSessions) {
+    if (existingSessionIds.has(s.id)) duplicateSessionsCount++;
+    else newSessionsCount++;
+  }
+
+  const sortedDates = [
+    ...payload.logs.map((l) => l.date),
+    ...incomingSessions.map((s) => s.date),
+  ]
+    .filter(Boolean)
+    .sort();
+
+  let dateRange = 'No workouts yet';
   if (sortedDates.length === 1) {
     dateRange = sortedDates[0];
   } else if (sortedDates.length > 1) {
@@ -174,6 +226,9 @@ export function buildBackupPreview(
     logCount: payload.logs.length,
     newLogsCount,
     duplicateLogsCount,
+    sessionCount: incomingSessions.length,
+    newSessionsCount,
+    duplicateSessionsCount,
     dateRange,
   };
 }
@@ -182,7 +237,6 @@ export function applyBackupMerge(
   current: PersistedState,
   payload: BackupPayload
 ): PersistedState {
-  // Deduplicate logs by stable UUID
   const logMap = new Map<string, WorkoutLog>();
   for (const l of current.logs) logMap.set(l.id, l);
   for (const l of payload.logs) {
@@ -192,14 +246,12 @@ export function applyBackupMerge(
     b.timestamp.localeCompare(a.timestamp)
   );
 
-  // Deduplicate custom exercises by ID
   const customMap = new Map<string, Exercise>();
   for (const ex of current.customExercises) customMap.set(ex.id, ex);
   for (const ex of payload.customExercises) {
     if (!customMap.has(ex.id)) customMap.set(ex.id, ex);
   }
 
-  // Recompute exerciseOverrides usageCount & lastLoggedAt accurately from mergedLogs
   const overrides: Record<string, ExerciseOverride> = {};
   const allOverrideKeys = new Set([
     ...Object.keys(current.exerciseOverrides),
@@ -233,6 +285,18 @@ export function applyBackupMerge(
   };
 }
 
+export function mergeWorkoutSessions(
+  current: WorkoutSession[],
+  incoming: WorkoutSession[] = []
+): WorkoutSession[] {
+  const map = new Map<string, WorkoutSession>();
+  for (const s of current) map.set(s.id, s);
+  for (const s of incoming) {
+    if (!map.has(s.id)) map.set(s.id, s);
+  }
+  return Array.from(map.values()).sort((a, b) => b.startTime.localeCompare(a.startTime));
+}
+
 export function applyBackupReplace(payload: BackupPayload): PersistedState {
   const logs = [...payload.logs].sort((a, b) => b.timestamp.localeCompare(a.timestamp));
   const overrides: Record<string, ExerciseOverride> = {};
@@ -243,7 +307,6 @@ export function applyBackupReplace(payload: BackupPayload): PersistedState {
       lastLoggedAt: v?.lastLoggedAt ?? null,
     };
   }
-  // Ensure usageCount & lastLoggedAt match actual logs cleanly
   const countMap = new Map<string, { count: number; last: string }>();
   for (const l of logs) {
     const cur = countMap.get(l.exerciseId);
@@ -269,6 +332,7 @@ export function applyBackupReplace(payload: BackupPayload): PersistedState {
     settings: {
       ...createEmptyState().settings,
       ...payload.settings,
+      themeVersion: 2,
     },
   };
 }
@@ -284,7 +348,9 @@ export function exportLogsToCSV(logs: WorkoutLog[], exercises: Exercise[]): stri
   };
 
   const rows = [['Date', 'Exercise', 'Muscle Group', 'Weight', 'Unit', 'Reps', 'Bodyweight', 'PR']];
-  const sorted = [...logs].sort((a, b) => a.date.localeCompare(b.date) || a.timestamp.localeCompare(b.timestamp));
+  const sorted = [...logs].sort(
+    (a, b) => a.date.localeCompare(b.date) || a.timestamp.localeCompare(b.timestamp)
+  );
 
   for (const log of sorted) {
     const ex = exMap.get(log.exerciseId);
