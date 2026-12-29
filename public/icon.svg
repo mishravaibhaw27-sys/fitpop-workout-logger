@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FF6B4A"/>
+      <stop offset="48%" stop-color="#EC4899"/>
+      <stop offset="100%" stop-color="#7C5CFF"/>
+    </linearGradient>
+    <linearGradient id="shine" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="bar" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E2E8F0"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)"/>
+  <rect width="512" height="256" rx="116" fill="url(#shine)"/>
+  <!-- Playful Sparkles -->
+  <circle cx="118" cy="120" r="14" fill="#FACC15"/>
+  <circle cx="394" cy="108" r="10" fill="#34D399"/>
+  <circle cx="404" cy="398" r="13" fill="#38C6FF"/>
+  <circle cx="108" cy="388" r="9" fill="#FFF8E6" fill-opacity="0.85"/>
+  <!-- Cute Cartoon Barbell -->
+  <g transform="translate(256 256) rotate(-20)">
+    <!-- Bar -->
+    <rect x="-152" y="-13" width="304" height="26" rx="13" fill="url(#bar)"/>
+    <!-- Left Plates -->
+    <rect x="-140" y="-58" width="26" height="116" rx="12" fill="#1E293B"/>
+    <rect x="-112" y="-82" width="34" height="164" rx="14" fill="#FACC15"/>
+    <rect x="-102" y="-64" width="10" height="60" rx="5" fill="#FEF08A" fill-opacity="0.85"/>
+    <!-- Right Plates -->
+    <rect x="114" y="-58" width="26" height="116" rx="12" fill="#1E293B"/>
+    <rect x="78" y="-82" width="34" height="164" rx="14" fill="#34D399"/>
+    <rect x="88" y="-64" width="10" height="60" rx="5" fill="#A7F3D0" fill-opacity="0.85"/>
+    <!-- Center Collar -->
+    <rect x="-74" y="-22" width="16" height="44" rx="6" fill="#38C6FF"/>
+    <rect x="58" y="-22" width="16" height="44" rx="6" fill="#38C6FF"/>
+    <!-- Friendly Face on Bar Center -->
+    <circle cx="-18" cy="-2" r="5" fill="#1E293B"/>
+    <circle cx="18" cy="-2" r="5" fill="#1E293B"/>
+    <path d="M-12 6 Q0 16 12 6" stroke="#1E293B" stroke-width="5" stroke-linecap="round" fill="none"/>
+  </g>
+</svg>

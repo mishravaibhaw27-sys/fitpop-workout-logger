@@ -1,0 +1,352 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --bg-canvas: #f7f8fc;
+    --bg-surface: #ffffff;
+    --bg-surface-2: #f1f3fa;
+    --bg-nav: rgba(255, 255, 255, 0.92);
+    --border-subtle: rgba(15, 23, 42, 0.08);
+    --text-primary: #15192c;
+    --text-secondary: #535c78;
+    --text-muted: #7c85a2;
+    --shadow-card: 0 6px 20px -6px rgba(21, 25, 44, 0.1), 0 2px 6px -2px rgba(21, 25, 44, 0.05);
+    --shadow-pop: 0 12px 28px -8px rgba(255, 107, 74, 0.42);
+    --font-display: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  .dark {
+    --bg-canvas: #0f1320;
+    --bg-surface: #181e32;
+    --bg-surface-2: #222943;
+    --bg-nav: rgba(20, 25, 42, 0.94);
+    --border-subtle: rgba(255, 255, 255, 0.09);
+    --text-primary: #f6f8ff;
+    --text-secondary: #b5bedb;
+    --text-muted: #828cad;
+    --shadow-card: 0 10px 26px -10px rgba(0, 0, 0, 0.55), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
+    --shadow-pop: 0 12px 28px -8px rgba(255, 107, 74, 0.48);
+  }
+
+  html,
+  body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+
+  /* Prevent mobile auto-zoom on input focus */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.app-shell {
+  min-height: 100dvh;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+}
+
+.surface-card {
+  background-color: var(--bg-surface);
+  border: 1.5px solid var(--border-subtle);
+  box-shadow: var(--shadow-card);
+}
+
+.surface-soft {
+  background-color: var(--bg-surface-2);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.bottom-nav-offset {
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Tactile bounce & micro-interactions */
+@keyframes popIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes sheetUp {
+  0% {
+    transform: translateY(100%);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes toastIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 24px) scale(0.95);
+  }
+  100% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+}
+
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.48);
+    opacity: 0;
+  }
+}
+
+.animate-pop-in {
+  animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-sheet-up {
+  animation: sheetUp 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-toast-in {
+  animation: toastIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-pulse-ring {
+  animation: pulseRing 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+/* Playful Range Slider */
+input[type='range'].fitpop-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 10px;
+  border-radius: 999px;
+  outline: none;
+}
+
+input[type='range'].fitpop-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 4px solid var(--slider-accent, #ff6b4a);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+input[type='range'].fitpop-slider::-webkit-slider-thumb:active {
+  transform: scale(1.15);
+}
+
+input[type='range'].fitpop-slider::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #ffffff;
+  border: 4px solid var(--slider-accent, #ff6b4a);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  cursor: pointer;
+}
+
+/* =========================================================
+   Cartoon Exercise SVG Animations (Smooth looping keyframes)
+   ========================================================= */
+.cartoon-svg .anim {
+  transform-box: view-box;
+}
+
+/* Vertical lift/press loops */
+@keyframes animPressUpDown {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-20px); }
+}
+@keyframes animPressUpDownSmall {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-13px); }
+}
+@keyframes animPullDownBar {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(22px); }
+}
+@keyframes animBodyPullUp {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-18px); }
+}
+@keyframes animPushupBody {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(10px); }
+}
+@keyframes animSquatDrop {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(17px); }
+}
+@keyframes animLungeDrop {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(14px); }
+}
+@keyframes animDeadliftPull {
+  0%, 100% { transform: translateY(16px); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes animRowPull {
+  0%, 100% { transform: translateY(8px); }
+  50% { transform: translateY(-10px); }
+}
+@keyframes animSeatedRowPull {
+  0%, 100% { transform: translateX(12px); }
+  50% { transform: translateX(-10px); }
+}
+@keyframes animLegPressPush {
+  0%, 100% { transform: translate(0px, 0px); }
+  50% { transform: translate(14px, -11px); }
+}
+@keyframes animFlyCloseL {
+  0%, 100% { transform: rotate(-28deg); }
+  50% { transform: rotate(10deg); }
+}
+@keyframes animFlyCloseR {
+  0%, 100% { transform: rotate(28deg); }
+  50% { transform: rotate(-10deg); }
+}
+@keyframes animCableFlyL {
+  0%, 100% { transform: rotate(22deg); }
+  50% { transform: rotate(-18deg); }
+}
+@keyframes animCableFlyR {
+  0%, 100% { transform: rotate(-22deg); }
+  50% { transform: rotate(18deg); }
+}
+@keyframes animCurlArm {
+  0%, 100% { transform: rotate(12deg); }
+  50% { transform: rotate(-78deg); }
+}
+@keyframes animCurlArmAlt {
+  0%, 100% { transform: rotate(-72deg); }
+  50% { transform: rotate(12deg); }
+}
+@keyframes animLatRaiseL {
+  0%, 100% { transform: rotate(10deg); }
+  50% { transform: rotate(84deg); }
+}
+@keyframes animLatRaiseR {
+  0%, 100% { transform: rotate(-10deg); }
+  50% { transform: rotate(-84deg); }
+}
+@keyframes animFrontRaise {
+  0%, 100% { transform: rotate(8deg); }
+  50% { transform: rotate(-78deg); }
+}
+@keyframes animTricepPush {
+  0%, 100% { transform: rotate(-38deg); }
+  50% { transform: rotate(18deg); }
+}
+@keyframes animSkullCrush {
+  0%, 100% { transform: rotate(4deg); }
+  50% { transform: rotate(-72deg); }
+}
+@keyframes animHingeTorso {
+  0%, 100% { transform: rotate(4deg); }
+  50% { transform: rotate(36deg); }
+}
+@keyframes animCrunchUp {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(30deg); }
+}
+@keyframes animLegLiftUp {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-68deg); }
+}
+@keyframes animLegCurlSwing {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(72deg); }
+}
+@keyframes animCoreShimmer {
+  0%, 100% { opacity: 0.45; transform: scale(0.95); }
+  50% { opacity: 1; transform: scale(1.12); }
+}
+@keyframes animBreath {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-2.5px); }
+}
+@keyframes animFloorShadow {
+  0%, 100% { opacity: 0.16; transform: scaleX(1); }
+  50% { opacity: 0.25; transform: scaleX(1.08); }
+}
+
+.anim-press { animation: animPressUpDown 1.7s ease-in-out infinite; }
+.anim-press-sm { animation: animPressUpDownSmall 1.6s ease-in-out infinite; }
+.anim-pulldown { animation: animPullDownBar 1.8s ease-in-out infinite; }
+.anim-pullup { animation: animBodyPullUp 1.9s ease-in-out infinite; }
+.anim-pushup { animation: animPushupBody 1.6s ease-in-out infinite; }
+.anim-squat { animation: animSquatDrop 1.85s ease-in-out infinite; }
+.anim-lunge { animation: animLungeDrop 1.8s ease-in-out infinite; }
+.anim-deadlift { animation: animDeadliftPull 2.0s ease-in-out infinite; }
+.anim-row { animation: animRowPull 1.65s ease-in-out infinite; }
+.anim-seated-row { animation: animSeatedRowPull 1.7s ease-in-out infinite; }
+.anim-leg-press { animation: animLegPressPush 1.9s ease-in-out infinite; }
+.anim-fly-l { animation: animFlyCloseL 1.8s ease-in-out infinite; }
+.anim-fly-r { animation: animFlyCloseR 1.8s ease-in-out infinite; }
+.anim-cable-l { animation: animCableFlyL 1.8s ease-in-out infinite; }
+.anim-cable-r { animation: animCableFlyR 1.8s ease-in-out infinite; }
+.anim-curl { animation: animCurlArm 1.55s ease-in-out infinite; }
+.anim-curl-alt { animation: animCurlArmAlt 1.55s ease-in-out infinite; }
+.anim-lat-l { animation: animLatRaiseL 1.75s ease-in-out infinite; }
+.anim-lat-r { animation: animLatRaiseR 1.75s ease-in-out infinite; }
+.anim-front-raise { animation: animFrontRaise 1.75s ease-in-out infinite; }
+.anim-tricep { animation: animTricepPush 1.55s ease-in-out infinite; }
+.anim-skull { animation: animSkullCrush 1.75s ease-in-out infinite; }
+.anim-hinge { animation: animHingeTorso 2.0s ease-in-out infinite; }
+.anim-crunch { animation: animCrunchUp 1.6s ease-in-out infinite; }
+.anim-leg-lift { animation: animLegLiftUp 1.85s ease-in-out infinite; }
+.anim-leg-curl { animation: animLegCurlSwing 1.7s ease-in-out infinite; }
+.anim-shimmer { animation: animCoreShimmer 1.4s ease-in-out infinite; }
+.anim-breath { animation: animBreath 2.0s ease-in-out infinite; }
+.anim-shadow { animation: animFloorShadow 1.8s ease-in-out infinite; transform-origin: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cartoon-svg .anim {
+    animation-duration: 5s !important;
+  }
+}
