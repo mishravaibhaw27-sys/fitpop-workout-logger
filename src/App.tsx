@@ -598,9 +598,16 @@ export function App() {
             weightUnit: state.settings.defaultUnit,
             completed: false,
             completedAt: null,
+            tag: entry.setTags?.[i],
           })),
         });
       }
+      const noteParts = [
+        guide.location === 'home' ? 'Home' : 'Gym',
+        guide.level,
+        guide.intensity,
+        guide.focus === 'strength' ? 'Strength' : guide.focus === 'muscle' ? 'Muscle' : null,
+      ].filter(Boolean);
       const draft: ActiveWorkoutSession = {
         id: createId(),
         title: guide.title,
@@ -608,7 +615,7 @@ export function App() {
         startTime: now.toISOString(),
         startTimeDisplay: formatTimeDisplay(now),
         exercises: preloaded,
-        note: `${guide.location === 'home' ? 'Home' : 'Gym'} · ${guide.level}`,
+        note: noteParts.join(' · '),
       };
       updateActiveDraft(draft, true);
       setActiveTab('session');

@@ -1,16 +1,35 @@
 export type MuscleGroup =
   | 'Chest'
   | 'Back'
-  | 'Legs'
   | 'Shoulders'
+  | 'Traps'
   | 'Biceps'
   | 'Triceps'
-  | 'Arms'
-  | 'Core';
+  | 'Forearms'
+  | 'Abs'
+  | 'Legs'
+  | 'Glutes'
+  | 'Calves'
+  | 'Arms' // Legacy backward-compatible alias
+  | 'Core'; // Legacy backward-compatible alias
 
-export type GuideMuscle = Exclude<MuscleGroup, 'Arms'>;
+export type GuideMuscle =
+  | 'Chest'
+  | 'Back'
+  | 'Shoulders'
+  | 'Traps'
+  | 'Biceps'
+  | 'Triceps'
+  | 'Forearms'
+  | 'Abs'
+  | 'Legs'
+  | 'Glutes'
+  | 'Calves';
+
 export type GuideLocation = 'home' | 'gym';
 export type GuideLevel = 'beginner' | 'intermediate' | 'advanced';
+export type GuideIntensity = 'low' | 'medium' | 'high';
+export type GuideFocus = 'muscle' | 'strength';
 
 export type ExerciseLocation = 'gym' | 'home' | 'both';
 export type ExerciseEquipment =
@@ -23,6 +42,7 @@ export type ExerciseEquipment =
   | 'bench'
   | 'pullup-bar';
 export type ExerciseDifficulty = 'beginner' | 'intermediate' | 'advanced';
+export type MovementRole = 'primary' | 'secondary' | 'isolation';
 
 export type AnimationKey =
   | 'bench_press'
@@ -74,6 +94,9 @@ export interface Exercise {
   equipment?: ExerciseEquipment;
   isEssential?: boolean;
   difficulty?: ExerciseDifficulty;
+  subRegion?: string;
+  subRegionLabel?: string;
+  movementRole?: MovementRole;
   isCustom?: boolean;
   usageCount?: number;
   lastLoggedAt?: string | null;
@@ -103,19 +126,31 @@ export interface WorkoutLog {
    ========================================================= */
 export interface GuideExerciseEntry {
   exerciseId: string;
-  muscleGroup: GuideMuscle;
+  muscleGroup: GuideMuscle | 'Core'; // 'Core' kept for legacy saved guides
   sets: number;
-  reps: string; // e.g. "10–12 reps" or "20–30s hold"
+  reps: string; // e.g. "8–10 reps" or "25–35s hold"
   restSeconds: number;
+  subRegion?: string;
+  subRegionLabel?: string;
+  rir?: string;
+  setBreakdown?: string; // e.g. "1 Top × 3–5 · 1 Back-off × 6–8"
+  setTags?: Array<'top' | 'backoff' | 'work'>;
+  coachNote?: string;
 }
 
 export interface SavedWorkoutGuide {
-  key: string; // canonical: location__level__sortedMuscles
+  key: string; // canonical: gym__level__intensity__focus__sortedMuscles (legacy keys still readable)
   location: GuideLocation;
   level: GuideLevel;
-  muscleGroups: GuideMuscle[];
+  intensity?: GuideIntensity;
+  focus?: GuideFocus;
+  muscleGroups: Array<GuideMuscle | 'Core'>;
   title: string; // e.g. "Back & Biceps"
   entries: GuideExerciseEntry[];
+  totalSets?: number;
+  estimatedMinutes?: number;
+  warmupNote?: string;
+  rirLegend?: string;
   createdAt: string;
   lastViewedAt: string;
 }
@@ -131,6 +166,7 @@ export interface SessionSet {
   weightUnit: WeightUnit;
   completed: boolean;
   completedAt: string | null;
+  tag?: 'top' | 'backoff' | 'work';
 }
 
 export interface SessionExercise {

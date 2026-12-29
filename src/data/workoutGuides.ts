@@ -1,403 +1,784 @@
-import { MUSCLE_ORDER } from './muscleThemes';
+import { SEEDED_EXERCISES } from './exercises';
+import { GUIDE_MUSCLE_META, GUIDE_MUSCLE_ORDER } from './muscleThemes';
 import type {
+  Exercise,
   GuideExerciseEntry,
+  GuideFocus,
+  GuideIntensity,
   GuideLevel,
-  GuideLocation,
   GuideMuscle,
+  MovementRole,
   SavedWorkoutGuide,
 } from '../types/workout';
 
-type FixedItem = [exerciseId: string, sets: number, reps: string, restSeconds: number];
+const EXERCISE_BY_ID = new Map<string, Exercise>(SEEDED_EXERCISES.map((ex) => [ex.id, ex]));
 
-// Strictly fixed, deterministic ordered lists per (location, muscleGroup, level).
-// ZERO Math.random(), ZERO shuffling, ZERO rotation. Compounds first -> isolations last.
-const CURATED: Record<GuideLocation, Record<GuideMuscle, Record<GuideLevel, FixedItem[]>>> = {
-  gym: {
-    Chest: {
-      beginner: [
-        ['machine-chest-press', 3, '10–12 reps', 75],
-        ['incline-db-press', 3, '10–12 reps', 75],
-        ['pec-deck', 3, '12–15 reps', 60],
-        ['push-ups', 3, '8–12 reps', 60],
-      ],
-      intermediate: [
-        ['bench-press', 4, '8–10 reps', 90],
-        ['incline-db-press', 3, '10–12 reps', 75],
-        ['cable-fly', 3, '12–15 reps', 60],
-        ['chest-dips', 3, '8–12 reps', 75],
-        ['machine-chest-press', 3, '10–12 reps', 60],
-      ],
-      advanced: [
-        ['bench-press', 4, '6–8 reps', 120],
-        ['incline-bench-press', 4, '8–10 reps', 90],
-        ['decline-bench-press', 3, '8–10 reps', 90],
-        ['chest-dips', 4, '8–12 reps', 90],
-        ['cable-fly', 3, '12–15 reps', 60],
-        ['low-cable-fly', 3, '12–15 reps', 60],
-      ],
-    },
-    Back: {
-      beginner: [
-        ['lat-pulldown', 3, '10–12 reps', 75],
-        ['seated-cable-row', 3, '10–12 reps', 75],
-        ['assisted-pull-ups', 3, '8–10 reps', 90],
-        ['face-pulls', 3, '12–15 reps', 60],
-      ],
-      intermediate: [
-        ['pull-ups', 4, '6–10 reps', 90],
-        ['bent-over-row', 4, '8–10 reps', 90],
-        ['lat-pulldown', 3, '10–12 reps', 75],
-        ['seated-cable-row', 3, '10–12 reps', 75],
-        ['face-pulls', 3, '12–15 reps', 60],
-      ],
-      advanced: [
-        ['pull-ups', 4, '8–12 reps', 90],
-        ['bent-over-row', 4, '6–8 reps', 120],
-        ['t-bar-row', 4, '8–10 reps', 90],
-        ['close-grip-pulldown', 3, '10–12 reps', 75],
-        ['straight-arm-pulldown', 3, '12–15 reps', 60],
-        ['face-pulls', 3, '15 reps', 60],
-      ],
-    },
-    Biceps: {
-      beginner: [
-        ['bicep-curls', 3, '10–12 reps', 60],
-        ['hammer-curls', 3, '10–12 reps', 60],
-        ['ez-bar-curl', 3, '10–12 reps', 60],
-        ['concentration-curl', 2, '12 reps', 60],
-      ],
-      intermediate: [
-        ['barbell-curl', 3, '8–10 reps', 75],
-        ['incline-db-curl', 3, '10–12 reps', 60],
-        ['hammer-curls', 3, '10–12 reps', 60],
-        ['preacher-curl', 3, '10–12 reps', 60],
-        ['cable-bicep-curl', 3, '12–15 reps', 60],
-      ],
-      advanced: [
-        ['barbell-curl', 4, '6–8 reps', 90],
-        ['incline-db-curl', 4, '8–12 reps', 75],
-        ['preacher-curl', 3, '10–12 reps', 60],
-        ['spider-curl', 3, '10–12 reps', 60],
-        ['hammer-curls', 3, '10–12 reps', 60],
-        ['reverse-curl', 3, '12–15 reps', 60],
-      ],
-    },
-    Triceps: {
-      beginner: [
-        ['tricep-pushdown', 3, '10–12 reps', 60],
-        ['overhead-db-tricep', 3, '10–12 reps', 60],
-        ['bench-dips', 3, '8–12 reps', 60],
-        ['straight-bar-pushdown', 2, '12–15 reps', 60],
-      ],
-      intermediate: [
-        ['close-grip-bench', 3, '8–10 reps', 90],
-        ['skull-crushers', 3, '10–12 reps', 75],
-        ['tricep-pushdown', 3, '10–12 reps', 60],
-        ['overhead-cable-tricep', 3, '12 reps', 60],
-        ['db-kickback', 3, '12–15 reps', 60],
-      ],
-      advanced: [
-        ['close-grip-bench', 4, '6–8 reps', 120],
-        ['tricep-dips', 4, '8–12 reps', 90],
-        ['skull-crushers', 4, '8–10 reps', 75],
-        ['overhead-cable-tricep', 3, '10–12 reps', 60],
-        ['straight-bar-pushdown', 3, '12–15 reps', 60],
-        ['single-arm-oh-ext', 3, '12 reps', 60],
-      ],
-    },
-    Shoulders: {
-      beginner: [
-        ['machine-shoulder-press', 3, '10–12 reps', 75],
-        ['seated-db-shoulder-press', 3, '10–12 reps', 75],
-        ['lateral-raises', 3, '12–15 reps', 60],
-        ['reverse-pec-deck', 3, '12–15 reps', 60],
-      ],
-      intermediate: [
-        ['overhead-press', 4, '8–10 reps', 90],
-        ['arnold-press', 3, '10–12 reps', 75],
-        ['lateral-raises', 4, '12–15 reps', 60],
-        ['rear-delt-fly', 3, '12–15 reps', 60],
-        ['db-shrugs', 3, '12–15 reps', 60],
-      ],
-      advanced: [
-        ['overhead-press', 4, '6–8 reps', 120],
-        ['seated-db-shoulder-press', 4, '8–10 reps', 90],
-        ['cable-lateral-raise', 4, '12–15 reps', 60],
-        ['upright-row', 3, '10–12 reps', 75],
-        ['reverse-pec-deck', 3, '12–15 reps', 60],
-        ['barbell-shrugs', 4, '10–12 reps', 75],
-      ],
-    },
-    Legs: {
-      beginner: [
-        ['leg-press', 3, '10–12 reps', 90],
-        ['goblet-squat', 3, '10–12 reps', 75],
-        ['leg-curl', 3, '12 reps', 60],
-        ['leg-extension', 3, '12 reps', 60],
-        ['standing-calf-raise', 3, '15 reps', 60],
-      ],
-      intermediate: [
-        ['barbell-squat', 4, '8–10 reps', 120],
-        ['romanian-deadlift', 3, '8–10 reps', 90],
-        ['leg-press', 3, '10–12 reps', 90],
-        ['leg-curl', 3, '10–12 reps', 60],
-        ['standing-calf-raise', 4, '12–15 reps', 60],
-      ],
-      advanced: [
-        ['barbell-squat', 4, '6–8 reps', 120],
-        ['deadlift', 4, '5–6 reps', 120],
-        ['hack-squat', 3, '8–10 reps', 90],
-        ['bulgarian-split-squat', 3, '10 reps', 75],
-        ['leg-curl', 4, '10–12 reps', 60],
-        ['seated-calf-raise', 4, '12–15 reps', 60],
-      ],
-    },
-    Core: {
-      beginner: [
-        ['plank', 3, '20–30s hold', 60],
-        ['crunches', 3, '12–15 reps', 45],
-        ['captains-chair-knee-raise', 3, '10–12 reps', 60],
-        ['side-plank', 2, '20s / side', 45],
-      ],
-      intermediate: [
-        ['hanging-leg-raise', 3, '10–12 reps', 60],
-        ['cable-crunch', 3, '12–15 reps', 60],
-        ['plank', 3, '40–50s hold', 60],
-        ['reverse-crunches', 3, '12–15 reps', 45],
-        ['russian-twists', 3, '16–20 reps', 45],
-      ],
-      advanced: [
-        ['ab-wheel-rollout', 4, '10–12 reps', 75],
-        ['hanging-leg-raise', 4, '12–15 reps', 60],
-        ['cable-crunch', 4, '12–15 reps', 60],
-        ['hollow-body-hold', 3, '40–50s hold', 60],
-        ['side-plank', 3, '40s / side', 45],
-      ],
-    },
-  },
+const LARGE_MUSCLES = new Set<GuideMuscle>(['Chest', 'Back', 'Shoulders', 'Legs']);
 
-  // HOME: strictly location === 'home' | 'both' exercises!
-  home: {
-    Chest: {
-      beginner: [
-        ['push-ups', 3, '8–12 reps', 60],
-        ['wide-push-ups', 3, '8–12 reps', 60],
-        ['flat-db-press', 3, '10–12 reps', 75],
-        ['dumbbell-fly', 3, '12 reps', 60],
-      ],
-      intermediate: [
-        ['incline-db-press', 4, '8–12 reps', 75],
-        ['decline-push-ups', 3, '10–15 reps', 60],
-        ['flat-db-press', 3, '10–12 reps', 75],
-        ['incline-db-fly', 3, '12–15 reps', 60],
-        ['push-ups', 3, '12–15 reps', 60],
-      ],
-      advanced: [
-        ['chest-dips', 4, '10–15 reps', 90],
-        ['decline-push-ups', 4, '12–15 reps', 60],
-        ['incline-db-press', 4, '8–10 reps', 90],
-        ['flat-db-press', 4, '8–10 reps', 75],
-        ['incline-db-fly', 3, '12–15 reps', 60],
-        ['wide-push-ups', 3, '15–20 reps', 60],
-      ],
+// Secondary small muscles scaled down by 1 exercise on Medium/High when paired with primary mover
+const SYNERGIST_PAIRS: Array<[GuideMuscle, GuideMuscle]> = [
+  ['Back', 'Biceps'],
+  ['Chest', 'Triceps'],
+  ['Shoulders', 'Triceps'],
+  ['Back', 'Traps'],
+  ['Legs', 'Glutes'],
+];
+
+const HOLD_EXERCISE_IDS = new Set<string>(['plank', 'side-plank', 'hollow-body-hold', 'dead-hang']);
+
+// Ordered gym-capable exercise pools grouped by distinct anatomical sub-region.
+// Every ID below is strictly location === 'gym' || location === 'both'.
+// Slots are consumed round-robin (1 per distinct sub-region first) so every workout covers the whole muscle.
+interface SubRegionSlot {
+  subRegion: string;
+  label: string;
+  beginner: string[];
+  intermediate: string[];
+  advanced: string[];
+  strengthFirst?: string[]; // Optional heavy barbell-first priority when Focus === 'strength'
+}
+
+const MUSCLE_SLOTS: Record<GuideMuscle, SubRegionSlot[]> = {
+  Chest: [
+    {
+      subRegion: 'mid',
+      label: 'Mid Chest',
+      beginner: ['machine-chest-press', 'flat-db-press', 'pec-deck'],
+      intermediate: ['bench-press', 'flat-db-press', 'pec-deck'],
+      advanced: ['bench-press', 'flat-db-press', 'pec-deck'],
+      strengthFirst: ['bench-press', 'flat-db-press', 'machine-chest-press'],
     },
-    Back: {
-      beginner: [
-        ['doorway-band-row', 3, '12–15 reps', 60],
-        ['single-arm-row', 3, '10–12 reps', 60],
-        ['inverted-row', 3, '8–10 reps', 75],
-        ['superman-hold', 3, '20–30s hold', 45],
-      ],
-      intermediate: [
-        ['pull-ups', 3, '6–10 reps', 90],
-        ['single-arm-row', 4, '10–12 reps', 75],
-        ['chest-supported-row', 3, '10–12 reps', 60],
-        ['doorway-band-row', 3, '12–15 reps', 60],
-        ['back-extension', 3, '12–15 reps', 60],
-      ],
-      advanced: [
-        ['pull-ups', 4, '8–12 reps', 90],
-        ['chin-ups', 4, '8–12 reps', 90],
-        ['single-arm-row', 4, '10–12 reps', 75],
-        ['inverted-row', 4, '12–15 reps', 60],
-        ['chest-supported-row', 3, '12 reps', 60],
-        ['back-extension', 3, '15 reps', 60],
-      ],
+    {
+      subRegion: 'upper',
+      label: 'Upper Chest',
+      beginner: ['incline-db-press', 'incline-db-fly', 'low-cable-fly'],
+      intermediate: ['incline-db-press', 'incline-bench-press', 'low-cable-fly'],
+      advanced: ['incline-bench-press', 'incline-db-press', 'low-cable-fly'],
+      strengthFirst: ['incline-bench-press', 'incline-db-press', 'low-cable-fly'],
     },
-    Biceps: {
-      beginner: [
-        ['bicep-curls', 3, '10–12 reps', 60],
-        ['hammer-curls', 3, '10–12 reps', 60],
-        ['band-curl', 3, '12–15 reps', 45],
-        ['towel-isometric-curl', 2, '20s hold', 45],
-      ],
-      intermediate: [
-        ['alternating-db-curl', 3, '10–12 reps', 60],
-        ['incline-db-curl', 3, '10–12 reps', 60],
-        ['hammer-curls', 3, '10–12 reps', 60],
-        ['concentration-curl', 3, '12 reps', 60],
-        ['band-curl', 3, '12–15 reps', 45],
-      ],
-      advanced: [
-        ['incline-db-curl', 4, '8–12 reps', 75],
-        ['alternating-db-curl', 4, '10–12 reps', 60],
-        ['hammer-curls', 4, '10–12 reps', 60],
-        ['reverse-curl', 3, '12–15 reps', 60],
-        ['concentration-curl', 3, '12–15 reps', 45],
-      ],
+    {
+      subRegion: 'lower',
+      label: 'Lower Chest',
+      beginner: ['cable-fly', 'push-ups', 'decline-bench-press'],
+      intermediate: ['chest-dips', 'decline-bench-press', 'cable-fly'],
+      advanced: ['decline-bench-press', 'chest-dips', 'cable-fly'],
+      strengthFirst: ['decline-bench-press', 'chest-dips', 'cable-fly'],
     },
-    Triceps: {
-      beginner: [
-        ['close-grip-push-ups', 3, '8–12 reps', 60],
-        ['bench-dips', 3, '10–12 reps', 60],
-        ['band-tricep-pressdown', 3, '12–15 reps', 45],
-        ['overhead-db-tricep', 3, '10–12 reps', 60],
-      ],
-      intermediate: [
-        ['diamond-push-ups', 3, '10–12 reps', 60],
-        ['overhead-db-tricep', 3, '10–12 reps', 60],
-        ['skull-crushers', 3, '10–12 reps', 75],
-        ['bench-dips', 3, '12–15 reps', 60],
-        ['db-kickback', 3, '12–15 reps', 45],
-      ],
-      advanced: [
-        ['diamond-push-ups', 4, '12–15 reps', 60],
-        ['skull-crushers', 4, '8–12 reps', 75],
-        ['single-arm-oh-ext', 4, '10–12 reps', 60],
-        ['bench-dips', 4, '15 reps', 60],
-        ['band-tricep-pressdown', 3, '15 reps', 45],
-      ],
+    {
+      subRegion: 'mid',
+      label: 'Stretch / Fly',
+      beginner: ['pec-deck', 'dumbbell-fly'],
+      intermediate: ['pec-deck', 'dumbbell-fly', 'cable-fly'],
+      advanced: ['cable-fly', 'dumbbell-fly', 'pec-deck'],
     },
-    Shoulders: {
-      beginner: [
-        ['pike-push-ups', 3, '6–10 reps', 75],
-        ['seated-db-shoulder-press', 3, '10–12 reps', 75],
-        ['lateral-raises', 3, '12–15 reps', 60],
-        ['band-pull-apart', 3, '15 reps', 45],
-      ],
-      intermediate: [
-        ['arnold-press', 4, '8–12 reps', 75],
-        ['pike-push-ups', 3, '10–12 reps', 75],
-        ['lateral-raises', 4, '12–15 reps', 60],
-        ['rear-delt-fly', 3, '12–15 reps', 60],
-        ['db-shrugs', 3, '12–15 reps', 60],
-      ],
-      advanced: [
-        ['elevated-pike-push-up', 4, '8–12 reps', 90],
-        ['seated-db-shoulder-press', 4, '8–10 reps', 75],
-        ['arnold-press', 3, '10–12 reps', 75],
-        ['lateral-raises', 4, '12–15 reps', 60],
-        ['rear-delt-fly', 4, '12–15 reps', 60],
-        ['db-shrugs', 4, '15 reps', 60],
-      ],
+    {
+      subRegion: 'upper',
+      label: 'Upper Chest Fly',
+      beginner: ['low-cable-fly', 'incline-db-fly'],
+      intermediate: ['low-cable-fly', 'incline-db-fly'],
+      advanced: ['low-cable-fly', 'incline-db-fly'],
     },
-    Legs: {
-      beginner: [
-        ['bodyweight-squat', 3, '12–15 reps', 60],
-        ['reverse-lunges', 3, '10 / leg', 60],
-        ['hip-thrust', 3, '12–15 reps', 60],
-        ['single-leg-calf-raise', 3, '12–15 / leg', 45],
-      ],
-      intermediate: [
-        ['goblet-squat', 4, '10–12 reps', 75],
-        ['romanian-deadlift', 3, '10–12 reps', 75],
-        ['bulgarian-split-squat', 3, '8–10 / leg', 75],
-        ['lunges', 3, '10–12 / leg', 60],
-        ['standing-calf-raise', 4, '15 reps', 45],
-      ],
-      advanced: [
-        ['bulgarian-split-squat', 4, '10–12 / leg', 75],
-        ['goblet-squat', 4, '12–15 reps', 75],
-        ['romanian-deadlift', 4, '10–12 reps', 75],
-        ['jump-squat', 4, '10–12 reps', 75],
-        ['hip-thrust', 4, '15 reps', 60],
-        ['single-leg-calf-raise', 4, '15–20 / leg', 45],
-      ],
+  ],
+
+  Back: [
+    {
+      subRegion: 'lats',
+      label: 'Lats',
+      beginner: ['lat-pulldown', 'assisted-pull-ups', 'close-grip-pulldown'],
+      intermediate: ['pull-ups', 'lat-pulldown', 'close-grip-pulldown'],
+      advanced: ['pull-ups', 'close-grip-pulldown', 'straight-arm-pulldown'],
+      strengthFirst: ['pull-ups', 'lat-pulldown', 'chin-ups'],
     },
-    Core: {
-      beginner: [
-        ['plank', 3, '20–30s hold', 45],
-        ['crunches', 3, '12–15 reps', 45],
-        ['dead-bug', 3, '8–10 / side', 45],
-        ['lying-leg-raise', 3, '10–12 reps', 45],
-      ],
-      intermediate: [
-        ['bicycle-crunches', 3, '16–20 reps', 45],
-        ['lying-leg-raise', 3, '12–15 reps', 45],
-        ['plank', 3, '40–50s hold', 60],
-        ['mountain-climbers', 3, '30s pace', 45],
-        ['russian-twists', 3, '16–20 reps', 45],
-      ],
-      advanced: [
-        ['hollow-body-hold', 4, '35–45s hold', 60],
-        ['lying-leg-raise', 4, '15 reps', 45],
-        ['bicycle-crunches', 4, '20–24 reps', 45],
-        ['side-plank', 3, '40s / side', 45],
-        ['mountain-climbers', 4, '40s pace', 45],
-      ],
+    {
+      subRegion: 'mid-back',
+      label: 'Mid Back',
+      beginner: ['seated-cable-row', 'machine-row', 'single-arm-row'],
+      intermediate: ['bent-over-row', 'seated-cable-row', 'chest-supported-row'],
+      advanced: ['bent-over-row', 't-bar-row', 'chest-supported-row'],
+      strengthFirst: ['bent-over-row', 't-bar-row', 'seated-cable-row'],
     },
-  },
+    {
+      subRegion: 'lower-back',
+      label: 'Lower Back',
+      beginner: ['back-extension'],
+      intermediate: ['back-extension', 'deadlift'],
+      advanced: ['deadlift', 'back-extension'],
+      strengthFirst: ['back-extension', 'deadlift'],
+    },
+    {
+      subRegion: 'lats',
+      label: 'Lat Isolation',
+      beginner: ['close-grip-pulldown', 'straight-arm-pulldown'],
+      intermediate: ['straight-arm-pulldown', 'close-grip-pulldown', 'lat-pulldown'],
+      advanced: ['straight-arm-pulldown', 'chin-ups', 'lat-pulldown'],
+    },
+    {
+      subRegion: 'mid-back',
+      label: 'Upper / Mid Row',
+      beginner: ['face-pulls', 'machine-row', 'chest-supported-row'],
+      intermediate: ['face-pulls', 'chest-supported-row', 'single-arm-row'],
+      advanced: ['face-pulls', 'single-arm-row', 'machine-row'],
+    },
+  ],
+
+  Shoulders: [
+    {
+      subRegion: 'front-delt',
+      label: 'Front Delt',
+      beginner: ['machine-shoulder-press', 'seated-db-shoulder-press', 'front-raises'],
+      intermediate: ['overhead-press', 'seated-db-shoulder-press', 'arnold-press'],
+      advanced: ['overhead-press', 'seated-db-shoulder-press', 'arnold-press'],
+      strengthFirst: ['overhead-press', 'seated-db-shoulder-press', 'machine-shoulder-press'],
+    },
+    {
+      subRegion: 'side-delt',
+      label: 'Side Delt',
+      beginner: ['lateral-raises', 'cable-lateral-raise'],
+      intermediate: ['lateral-raises', 'cable-lateral-raise', 'upright-row'],
+      advanced: ['cable-lateral-raise', 'lateral-raises', 'upright-row'],
+    },
+    {
+      subRegion: 'rear-delt',
+      label: 'Rear Delt',
+      beginner: ['reverse-pec-deck', 'rear-delt-fly', 'face-pulls'],
+      intermediate: ['rear-delt-fly', 'reverse-pec-deck', 'face-pulls'],
+      advanced: ['reverse-pec-deck', 'face-pulls', 'rear-delt-fly'],
+    },
+    {
+      subRegion: 'side-delt',
+      label: 'Side Delt Cable',
+      beginner: ['cable-lateral-raise', 'upright-row'],
+      intermediate: ['cable-lateral-raise', 'upright-row', 'lateral-raises'],
+      advanced: ['upright-row', 'lateral-raises', 'cable-lateral-raise'],
+    },
+    {
+      subRegion: 'rear-delt',
+      label: 'Rear Delt Extra',
+      beginner: ['face-pulls', 'rear-delt-fly'],
+      intermediate: ['face-pulls', 'reverse-pec-deck'],
+      advanced: ['rear-delt-fly', 'reverse-pec-deck', 'face-pulls'],
+    },
+  ],
+
+  Traps: [
+    {
+      subRegion: 'upper-traps',
+      label: 'Upper Traps',
+      beginner: ['db-shrugs', 'barbell-shrugs', 'cable-shrugs'],
+      intermediate: ['barbell-shrugs', 'trap-bar-shrug', 'db-shrugs'],
+      advanced: ['trap-bar-shrug', 'barbell-shrugs', 'farmers-walk'],
+      strengthFirst: ['barbell-shrugs', 'trap-bar-shrug', 'db-shrugs'],
+    },
+    {
+      subRegion: 'mid-traps',
+      label: 'Mid Traps',
+      beginner: ['kelso-shrug', 'face-pulls'],
+      intermediate: ['kelso-shrug', 'face-pulls'],
+      advanced: ['kelso-shrug', 'face-pulls'],
+    },
+    {
+      subRegion: 'upper-traps',
+      label: 'Trap Carry / Hold',
+      beginner: ['farmers-walk', 'cable-shrugs'],
+      intermediate: ['farmers-walk', 'cable-shrugs', 'db-shrugs'],
+      advanced: ['farmers-walk', 'cable-shrugs', 'db-shrugs'],
+    },
+    {
+      subRegion: 'mid-traps',
+      label: 'Mid Traps Support',
+      beginner: ['face-pulls'],
+      intermediate: ['face-pulls'],
+      advanced: ['face-pulls'],
+    },
+  ],
+
+  Biceps: [
+    {
+      subRegion: 'short-head',
+      label: 'Short Head',
+      beginner: ['ez-bar-curl', 'bicep-curls', 'preacher-curl'],
+      intermediate: ['barbell-curl', 'preacher-curl', 'alternating-db-curl'],
+      advanced: ['barbell-curl', 'preacher-curl', 'concentration-curl'],
+      strengthFirst: ['barbell-curl', 'ez-bar-curl', 'bicep-curls'],
+    },
+    {
+      subRegion: 'long-head',
+      label: 'Long Head',
+      beginner: ['cable-bicep-curl', 'incline-db-curl'],
+      intermediate: ['incline-db-curl', 'cable-bicep-curl', 'spider-curl'],
+      advanced: ['incline-db-curl', 'spider-curl', 'cable-bicep-curl'],
+    },
+    {
+      subRegion: 'brachialis',
+      label: 'Brachialis',
+      beginner: ['hammer-curls', 'reverse-curl'],
+      intermediate: ['hammer-curls', 'reverse-curl'],
+      advanced: ['hammer-curls', 'reverse-curl'],
+    },
+    {
+      subRegion: 'short-head',
+      label: 'Peak Isolation',
+      beginner: ['concentration-curl', 'preacher-curl'],
+      intermediate: ['concentration-curl', 'alternating-db-curl', 'preacher-curl'],
+      advanced: ['concentration-curl', 'ez-bar-curl', 'bicep-curls'],
+    },
+  ],
+
+  Triceps: [
+    {
+      subRegion: 'lateral-medial',
+      label: 'Lateral & Medial',
+      beginner: ['tricep-pushdown', 'straight-bar-pushdown', 'bench-dips'],
+      intermediate: ['tricep-pushdown', 'tricep-dips', 'straight-bar-pushdown'],
+      advanced: ['tricep-dips', 'straight-bar-pushdown', 'tricep-pushdown'],
+      strengthFirst: ['close-grip-bench', 'tricep-dips', 'tricep-pushdown'],
+    },
+    {
+      subRegion: 'long-head',
+      label: 'Long Head',
+      beginner: ['overhead-db-tricep', 'overhead-cable-tricep', 'single-arm-oh-ext'],
+      intermediate: ['overhead-cable-tricep', 'overhead-db-tricep', 'single-arm-oh-ext'],
+      advanced: ['overhead-cable-tricep', 'single-arm-oh-ext', 'overhead-db-tricep'],
+    },
+    {
+      subRegion: 'compound',
+      label: 'All Heads',
+      beginner: ['bench-dips', 'skull-crushers', 'close-grip-bench'],
+      intermediate: ['skull-crushers', 'close-grip-bench', 'tricep-dips'],
+      advanced: ['close-grip-bench', 'skull-crushers', 'tricep-dips'],
+      strengthFirst: ['close-grip-bench', 'skull-crushers', 'tricep-dips'],
+    },
+    {
+      subRegion: 'lateral-medial',
+      label: 'Lockout Finisher',
+      beginner: ['straight-bar-pushdown', 'db-kickback'],
+      intermediate: ['db-kickback', 'straight-bar-pushdown'],
+      advanced: ['straight-bar-pushdown', 'db-kickback'],
+    },
+  ],
+
+  Forearms: [
+    {
+      subRegion: 'flexors',
+      label: 'Flexors',
+      beginner: ['db-wrist-curl', 'barbell-wrist-curl', 'cable-wrist-curl'],
+      intermediate: ['barbell-wrist-curl', 'cable-wrist-curl', 'db-wrist-curl'],
+      advanced: ['barbell-wrist-curl', 'cable-wrist-curl', 'db-wrist-curl'],
+    },
+    {
+      subRegion: 'extensors',
+      label: 'Extensors',
+      beginner: ['reverse-wrist-curl', 'reverse-bb-curl'],
+      intermediate: ['reverse-bb-curl', 'reverse-wrist-curl'],
+      advanced: ['reverse-bb-curl', 'reverse-wrist-curl'],
+    },
+    {
+      subRegion: 'grip',
+      label: 'Grip',
+      beginner: ['dead-hang', 'farmers-walk'],
+      intermediate: ['farmers-walk', 'dead-hang'],
+      advanced: ['farmers-walk', 'dead-hang'],
+    },
+  ],
+
+  Abs: [
+    {
+      subRegion: 'upper-abs',
+      label: 'Upper Abs',
+      beginner: ['crunches', 'cable-crunch'],
+      intermediate: ['cable-crunch', 'crunches'],
+      advanced: ['cable-crunch', 'crunches'],
+    },
+    {
+      subRegion: 'lower-abs',
+      label: 'Lower Abs',
+      beginner: ['captains-chair-knee-raise', 'reverse-crunches', 'hanging-leg-raise'],
+      intermediate: ['hanging-leg-raise', 'captains-chair-knee-raise', 'reverse-crunches'],
+      advanced: ['hanging-leg-raise', 'reverse-crunches', 'captains-chair-knee-raise'],
+    },
+    {
+      subRegion: 'obliques',
+      label: 'Obliques',
+      beginner: ['russian-twists', 'side-plank', 'cable-woodchop'],
+      intermediate: ['cable-woodchop', 'russian-twists', 'side-plank'],
+      advanced: ['cable-woodchop', 'side-plank', 'russian-twists'],
+    },
+    {
+      subRegion: 'stability',
+      label: 'Core Stability',
+      beginner: ['plank', 'hollow-body-hold'],
+      intermediate: ['plank', 'hollow-body-hold', 'ab-wheel-rollout'],
+      advanced: ['ab-wheel-rollout', 'hollow-body-hold', 'plank'],
+    },
+  ],
+
+  Legs: [
+    {
+      subRegion: 'quads',
+      label: 'Quads Compound',
+      beginner: ['leg-press', 'goblet-squat', 'barbell-squat'],
+      intermediate: ['barbell-squat', 'hack-squat', 'leg-press'],
+      advanced: ['barbell-squat', 'front-squat', 'hack-squat'],
+      strengthFirst: ['barbell-squat', 'front-squat', 'leg-press'],
+    },
+    {
+      subRegion: 'hamstrings',
+      label: 'Hamstrings Hinge',
+      beginner: ['romanian-deadlift', 'leg-curl'],
+      intermediate: ['romanian-deadlift', 'deadlift'],
+      advanced: ['deadlift', 'romanian-deadlift'],
+      strengthFirst: ['romanian-deadlift', 'deadlift'],
+    },
+    {
+      subRegion: 'quads',
+      label: 'Quads Isolation',
+      beginner: ['leg-extension', 'goblet-squat'],
+      intermediate: ['leg-extension', 'bulgarian-split-squat', 'lunges'],
+      advanced: ['bulgarian-split-squat', 'leg-extension', 'lunges'],
+    },
+    {
+      subRegion: 'hamstrings',
+      label: 'Hamstrings Curl',
+      beginner: ['leg-curl'],
+      intermediate: ['leg-curl'],
+      advanced: ['leg-curl'],
+    },
+    {
+      subRegion: 'quads',
+      label: 'Unilateral / Press',
+      beginner: ['lunges', 'goblet-squat', 'leg-press'],
+      intermediate: ['leg-press', 'lunges', 'hack-squat'],
+      advanced: ['leg-press', 'hack-squat', 'lunges'],
+    },
+  ],
+
+  Glutes: [
+    {
+      subRegion: 'glute-max',
+      label: 'Glute Max',
+      beginner: ['hip-thrust', 'glute-bridge', 'smith-hip-thrust'],
+      intermediate: ['hip-thrust', 'smith-hip-thrust', 'glute-bias-rdl'],
+      advanced: ['hip-thrust', 'glute-bias-rdl', 'smith-hip-thrust'],
+      strengthFirst: ['hip-thrust', 'smith-hip-thrust', 'glute-bias-rdl'],
+    },
+    {
+      subRegion: 'glute-med',
+      label: 'Glute Med',
+      beginner: ['hip-abduction-machine', 'cable-glute-kickback'],
+      intermediate: ['hip-abduction-machine', 'cable-glute-kickback'],
+      advanced: ['cable-glute-kickback', 'hip-abduction-machine'],
+    },
+    {
+      subRegion: 'glute-max',
+      label: 'Glute Stretch / Hinge',
+      beginner: ['glute-bridge', 'glute-bias-rdl'],
+      intermediate: ['glute-bias-rdl', 'bulgarian-split-squat'],
+      advanced: ['bulgarian-split-squat', 'glute-bias-rdl'],
+    },
+    {
+      subRegion: 'glute-med',
+      label: 'Glute Med Finisher',
+      beginner: ['cable-glute-kickback'],
+      intermediate: ['cable-glute-kickback', 'hip-abduction-machine'],
+      advanced: ['hip-abduction-machine', 'cable-glute-kickback'],
+    },
+  ],
+
+  Calves: [
+    {
+      subRegion: 'gastrocnemius',
+      label: 'Standing · Gastroc',
+      beginner: ['standing-calf-raise', 'leg-press-calf-press', 'smith-calf-raise'],
+      intermediate: ['standing-calf-raise', 'smith-calf-raise', 'leg-press-calf-press'],
+      advanced: ['standing-calf-raise', 'smith-calf-raise', 'leg-press-calf-press'],
+      strengthFirst: ['standing-calf-raise', 'smith-calf-raise', 'leg-press-calf-press'],
+    },
+    {
+      subRegion: 'soleus',
+      label: 'Seated · Soleus',
+      beginner: ['seated-calf-raise', 'seated-db-calf-raise'],
+      intermediate: ['seated-calf-raise', 'seated-db-calf-raise'],
+      advanced: ['seated-calf-raise', 'seated-db-calf-raise'],
+    },
+    {
+      subRegion: 'gastrocnemius',
+      label: 'Calf Press Angle',
+      beginner: ['leg-press-calf-press', 'smith-calf-raise'],
+      intermediate: ['leg-press-calf-press', 'smith-calf-raise'],
+      advanced: ['leg-press-calf-press', 'smith-calf-raise'],
+    },
+  ],
 };
 
-export function buildGuideKey(
-  location: GuideLocation,
-  level: GuideLevel,
-  muscleGroups: GuideMuscle[]
-): string {
-  const sorted = [...new Set(muscleGroups)].sort((a, b) => a.localeCompare(b));
-  return `${location}__${level}__${sorted.map((m) => m.toLowerCase()).join('+')}`;
+function isGymCapable(ex: Exercise | undefined): ex is Exercise {
+  return Boolean(ex && (ex.location === 'gym' || ex.location === 'both'));
 }
 
-export function formatGuideTitle(muscleGroups: GuideMuscle[]): string {
-  const ordered = MUSCLE_ORDER.filter((m) => muscleGroups.includes(m));
-  if (ordered.length === 0) return 'Workout Guide';
-  if (ordered.length === 1) return ordered[0];
-  if (ordered.length === 2) return `${ordered[0]} & ${ordered[1]}`;
-  return `${ordered.slice(0, -1).join(', ')} & ${ordered[ordered.length - 1]}`;
+function getSetPattern(
+  isLarge: boolean,
+  muscle: GuideMuscle,
+  level: GuideLevel,
+  intensity: GuideIntensity,
+  targetCount: number
+): number[] {
+  let raw: number[];
+  if (isLarge) {
+    if (intensity === 'low') raw = [2, 1, 1];
+    else if (intensity === 'medium') raw = [2, 2, 2, 2]; // Hard cap: max 4 ex × 2 sets = 8 sets
+    else raw = level === 'beginner' ? [4, 3, 3, 3, 3] : [4, 4, 3, 3, 3]; // 16 or 17 sets
+  } else {
+    if (intensity === 'low') raw = [2, 1];
+    else if (intensity === 'medium') raw = [2, 2, 2]; // Max 6 sets
+    else {
+      const highEx = muscle === 'Calves' || muscle === 'Forearms' || muscle === 'Traps' ? 3 : level === 'beginner' ? 3 : 4;
+      raw = Array(highEx).fill(3);
+    }
+  }
+  return raw.slice(0, targetCount);
 }
 
-/**
- * Strictly deterministic lookup engine:
- * Identical (location, level, muscleGroups) ALWAYS produces the exact same exercises,
- * exact same order, and exact same sets/reps/rest.
- */
-export function buildDeterministicGuide(
-  location: GuideLocation,
+function getBaseExerciseCount(
+  isLarge: boolean,
+  muscle: GuideMuscle,
   level: GuideLevel,
-  selectedMuscles: GuideMuscle[]
-): SavedWorkoutGuide {
-  const orderedMuscles = MUSCLE_ORDER.filter((m) => selectedMuscles.includes(m));
-  const key = buildGuideKey(location, level, orderedMuscles);
-  const nowIso = new Date().toISOString();
+  intensity: GuideIntensity
+): number {
+  if (isLarge) {
+    if (intensity === 'low') return 3;
+    if (intensity === 'medium') return 4;
+    return 5;
+  }
+  if (intensity === 'low') return 2;
+  if (intensity === 'medium') return muscle === 'Calves' || muscle === 'Forearms' ? 3 : 3;
+  if (muscle === 'Calves' || muscle === 'Forearms' || muscle === 'Traps') return 3;
+  return level === 'beginner' ? 3 : 4;
+}
 
-  // Cap cleanly per muscle when 3+ groups are picked so total session stays practical
-  const capPerGroup =
-    orderedMuscles.length >= 3
-      ? level === 'beginner'
-        ? 3
-        : 4
-      : orderedMuscles.length === 2
-      ? level === 'beginner'
-        ? 4
-        : 5
-      : 6;
+function getDefaultRir(intensity: GuideIntensity): string {
+  if (intensity === 'low') return '3–4 RIR';
+  if (intensity === 'medium') return '2–3 RIR';
+  return '0–2 RIR';
+}
 
-  const entries: GuideExerciseEntry[] = [];
-  for (const muscle of orderedMuscles) {
-    const fixedList = CURATED[location][muscle][level].slice(0, capPerGroup);
-    for (const [exerciseId, sets, reps, restSeconds] of fixedList) {
-      entries.push({ exerciseId, muscleGroup: muscle, sets, reps, restSeconds });
+function pickGymExercises(
+  muscle: GuideMuscle,
+  level: GuideLevel,
+  focus: GuideFocus,
+  count: number
+): Array<{ ex: Exercise; subRegion: string; subRegionLabel: string }> {
+  const slots = MUSCLE_SLOTS[muscle];
+  const usedIds = new Set<string>();
+  const picked: Array<{ ex: Exercise; subRegion: string; subRegionLabel: string }> = [];
+
+  for (const slot of slots) {
+    if (picked.length >= count) break;
+    const candidates =
+      focus === 'strength' && slot.strengthFirst
+        ? [...slot.strengthFirst, ...slot[level]]
+        : slot[level];
+
+    for (const id of candidates) {
+      if (usedIds.has(id)) continue;
+      const ex = EXERCISE_BY_ID.get(id);
+      if (!isGymCapable(ex)) continue;
+      usedIds.add(id);
+      picked.push({
+        ex,
+        subRegion: slot.subRegion,
+        subRegionLabel: slot.label,
+      });
+      break;
     }
   }
 
+  // Fallback fill from same muscle if any slot ran short (still strictly gym-capable!)
+  if (picked.length < count) {
+    for (const ex of SEEDED_EXERCISES) {
+      if (picked.length >= count) break;
+      if (ex.muscleGroup !== muscle || usedIds.has(ex.id) || !isGymCapable(ex)) continue;
+      usedIds.add(ex.id);
+      picked.push({
+        ex,
+        subRegion: ex.subRegion ?? 'general',
+        subRegionLabel: ex.subRegionLabel ?? muscle,
+      });
+    }
+  }
+
+  return picked;
+}
+
+function prescribeExercise(params: {
+  ex: Exercise;
+  muscle: GuideMuscle;
+  isLarge: boolean;
+  index: number;
+  sets: number;
+  level: GuideLevel;
+  intensity: GuideIntensity;
+  focus: GuideFocus;
+  isSoloSmallMuscle: boolean;
+}): Omit<GuideExerciseEntry, 'exerciseId' | 'muscleGroup' | 'subRegion' | 'subRegionLabel'> {
+  const { ex, isLarge, index, sets, level, intensity, focus, isSoloSmallMuscle } = params;
+  const role: MovementRole = ex.movementRole ?? (index === 0 ? 'primary' : index === 1 ? 'secondary' : 'isolation');
+  const isHold = HOLD_EXERCISE_IDS.has(ex.id);
+
+  if (isHold) {
+    const holdRange =
+      level === 'beginner' ? '25–35s hold' : level === 'intermediate' ? '35–45s hold' : '45–60s hold';
+    return {
+      sets,
+      reps: holdRange,
+      restSeconds: 60,
+      rir: getDefaultRir(intensity),
+      setTags: Array(sets).fill('work'),
+    };
+  }
+
+  // Strength Build rules
+  if (focus === 'strength') {
+    const isPrimaryLarge = isLarge && index === 0;
+    if (isPrimaryLarge) {
+      if (level === 'beginner') {
+        return {
+          sets,
+          reps: '5–6 reps',
+          restSeconds: 135,
+          rir: '2–3 RIR',
+          setTags: Array(sets).fill('work'),
+          coachNote: 'Heavy focus · learn clean form first',
+        };
+      }
+      if (level === 'intermediate') {
+        if (intensity === 'high' && sets >= 3) {
+          return {
+            sets,
+            reps: '3–4 / 5–6 reps',
+            restSeconds: 180,
+            rir: '1–2 RIR',
+            setBreakdown: `1 Top × 3–4 · ${sets - 1} Back-off × 5–6`,
+            setTags: ['top', ...Array(sets - 1).fill('backoff')],
+          };
+        }
+        return {
+          sets,
+          reps: sets >= 2 ? '3–5 / 6–8 reps' : '3–5 reps',
+          restSeconds: 180,
+          rir: sets >= 2 ? '1–2 / 2–3 RIR' : '1–2 RIR',
+          setBreakdown: sets >= 2 ? `1 Top × 3–5 · ${sets - 1} Back-off × 6–8` : '1 Top × 3–5',
+          setTags: sets >= 2 ? ['top', ...Array(sets - 1).fill('backoff')] : ['top'],
+        };
+      }
+      // Advanced
+      if (intensity === 'high' && sets >= 3) {
+        return {
+          sets,
+          reps: '2–3 / 4–6 reps',
+          restSeconds: 210,
+          rir: '1–2 RIR',
+          setBreakdown: `1 Top × 2–3 · ${sets - 1} Back-off × 4–6`,
+          setTags: ['top', ...Array(sets - 1).fill('backoff')],
+        };
+      }
+      return {
+        sets,
+        reps: sets >= 2 ? '2–4 / 5–6 reps' : '2–4 reps',
+        restSeconds: 195,
+        rir: sets >= 2 ? '1–2 / 2 RIR' : '1–2 RIR',
+        setBreakdown: sets >= 2 ? `1 Top × 2–4 · ${sets - 1} Back-off × 5–6` : '1 Top × 2–4',
+        setTags: sets >= 2 ? ['top', ...Array(sets - 1).fill('backoff')] : ['top'],
+      };
+    }
+
+    // Secondary compounds in Strength mode
+    if (role === 'secondary' || (isLarge && index === 1 && role === 'primary')) {
+      return {
+        sets,
+        reps: '6–8 reps',
+        restSeconds: 135,
+        rir: intensity === 'low' ? '3 RIR' : '2 RIR',
+        setTags: Array(sets).fill('work'),
+      };
+    }
+
+    // First heavy move of solo small muscle (non-isolation) may use 6–8 reps
+    if (isSoloSmallMuscle && index === 0 && role !== 'isolation') {
+      return {
+        sets,
+        reps: '6–8 reps',
+        restSeconds: 105,
+        rir: intensity === 'low' ? '3 RIR' : '2 RIR',
+        setTags: Array(sets).fill('work'),
+      };
+    }
+
+    // Isolations & accessories NEVER go 2–4 reps!
+    return {
+      sets,
+      reps: '10–12 reps',
+      restSeconds: 75,
+      rir: getDefaultRir(intensity),
+      setTags: Array(sets).fill('work'),
+    };
+  }
+
+  // Muscle Build (Hypertrophy) rules
+  if (role === 'primary') {
+    return {
+      sets,
+      reps: '8–10 reps',
+      restSeconds: level === 'beginner' ? 90 : 105,
+      rir: getDefaultRir(intensity),
+      setTags: Array(sets).fill('work'),
+    };
+  }
+  if (role === 'secondary') {
+    return {
+      sets,
+      reps: '8–12 reps',
+      restSeconds: 75,
+      rir: getDefaultRir(intensity),
+      setTags: Array(sets).fill('work'),
+    };
+  }
+  return {
+    sets,
+    reps: '10–12 reps',
+    restSeconds: 60,
+    rir: getDefaultRir(intensity),
+    setTags: Array(sets).fill('work'),
+  };
+}
+
+export function buildGuideKey(
+  level: GuideLevel,
+  intensity: GuideIntensity,
+  focus: GuideFocus,
+  muscleGroups: GuideMuscle[]
+): string {
+  const sorted = [...new Set(muscleGroups)].sort((a, b) => a.localeCompare(b));
+  return `gym__${level}__${intensity}__${focus}__${sorted.map((m) => m.toLowerCase()).join('+')}`;
+}
+
+export function formatGuideTitle(muscleGroups: Array<GuideMuscle | 'Core'>): string {
+  const normalized = [...new Set(muscleGroups.map((m) => (m === 'Core' ? 'Abs' : m)))];
+  const ordered = GUIDE_MUSCLE_ORDER.filter((m) => normalized.includes(m));
+  const label = (m: GuideMuscle) => GUIDE_MUSCLE_META[m].displayLabel;
+  if (ordered.length === 0) return 'Workout Guide';
+  if (ordered.length === 1) return label(ordered[0]);
+  if (ordered.length === 2) return `${label(ordered[0])} & ${label(ordered[1])}`;
+  return `${ordered.slice(0, -1).map(label).join(', ')} & ${label(ordered[ordered.length - 1])}`;
+}
+
+/**
+ * Strictly deterministic Gym-only lookup engine.
+ * Identical (level, intensity, focus, muscleGroups) ALWAYS produces the exact same
+ * exercises, exact same order, and exact same sets/reps/rest/RIR/tags.
+ */
+export function buildDeterministicGuide(
+  level: GuideLevel,
+  intensity: GuideIntensity,
+  focus: GuideFocus,
+  selectedMuscles: GuideMuscle[]
+): SavedWorkoutGuide {
+  const orderedMuscles = GUIDE_MUSCLE_ORDER.filter((m) => selectedMuscles.includes(m));
+  const muscleSet = new Set<GuideMuscle>(orderedMuscles);
+  const key = buildGuideKey(level, intensity, focus, orderedMuscles);
+  const nowIso = new Date().toISOString();
+
+  // Detect secondary muscles that should be scaled down by 1 ex on Medium/High
+  const scaledDown = new Set<GuideMuscle>();
+  if (intensity === 'medium' || intensity === 'high') {
+    for (const [primary, secondary] of SYNERGIST_PAIRS) {
+      if (muscleSet.has(primary) && muscleSet.has(secondary)) {
+        scaledDown.add(secondary);
+      }
+    }
+  }
+
+  const entries: GuideExerciseEntry[] = [];
+  let totalSets = 0;
+  let totalSeconds = 180; // Base warm-up buffer (~3m)
+
+  for (const muscle of orderedMuscles) {
+    const isLarge = LARGE_MUSCLES.has(muscle);
+    let count = getBaseExerciseCount(isLarge, muscle, level, intensity);
+
+    if (scaledDown.has(muscle)) {
+      count = Math.max(2, count - 1);
+    }
+
+    // Calves always pair Standing (Gastroc) + Seated (Soleus) — never below 2!
+    if (muscle === 'Calves') {
+      count = Math.max(2, count);
+    }
+
+    const picked = pickGymExercises(muscle, level, focus, count);
+    const setPattern = getSetPattern(isLarge, muscle, level, intensity, picked.length);
+    const isSoloSmallMuscle = !isLarge && orderedMuscles.length === 1;
+
+    picked.forEach((item, idx) => {
+      const sets = setPattern[idx] ?? (intensity === 'low' ? 1 : intensity === 'medium' ? 2 : 3);
+      const rx = prescribeExercise({
+        ex: item.ex,
+        muscle,
+        isLarge,
+        index: idx,
+        sets,
+        level,
+        intensity,
+        focus,
+        isSoloSmallMuscle,
+      });
+
+      entries.push({
+        exerciseId: item.ex.id,
+        muscleGroup: muscle,
+        subRegion: item.subRegion,
+        subRegionLabel: item.subRegionLabel,
+        ...rx,
+      });
+
+      totalSets += rx.sets;
+      // ~40s work per set + rest between sets + ~45s transition per exercise
+      totalSeconds += rx.sets * 40 + Math.max(0, rx.sets - 1) * rx.restSeconds + 45;
+    });
+  }
+
+  const estimatedMinutes = Math.max(10, Math.round(totalSeconds / 60 / 5) * 5);
+
+  const warmupNote =
+    focus === 'strength'
+      ? 'Warm up 5 min + 2–3 light ramp-up sets on your first compound lift before working sets.'
+      : 'Warm up 4–5 min + 1–2 light feeler sets on your first exercise before working sets.';
+
   return {
     key,
-    location,
+    location: 'gym',
     level,
+    intensity,
+    focus,
     muscleGroups: orderedMuscles,
     title: formatGuideTitle(orderedMuscles),
     entries,
+    totalSets,
+    estimatedMinutes,
+    warmupNote,
+    rirLegend: 'RIR = Reps In Reserve (clean reps left before failure)',
     createdAt: nowIso,
     lastViewedAt: nowIso,
   };
+}
+
+export function getGuideFocusLabel(focus?: GuideFocus): string | null {
+  if (focus === 'muscle') return 'Muscle Build';
+  if (focus === 'strength') return 'Strength Build';
+  return null;
+}
+
+export function getGuideIntensityLabel(intensity?: GuideIntensity): string | null {
+  if (intensity === 'low') return 'Low';
+  if (intensity === 'medium') return 'Medium';
+  if (intensity === 'high') return 'High';
+  return null;
 }

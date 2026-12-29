@@ -710,15 +710,53 @@ export function SessionTab({
                             transition={{ duration: 0.2 }}
                             className="grid grid-cols-[34px_1fr_1fr_54px_26px] gap-2 items-center rounded-2xl p-1.5"
                           >
-                            <span
-                              className="w-8 h-8 mx-auto rounded-full text-xs font-extrabold flex items-center justify-center tabular-nums"
-                              style={{
-                                backgroundColor: s.completed ? '#10B981' : 'var(--bg-surface-solid)',
-                                color: s.completed ? '#FFFFFF' : 'var(--text-secondary)',
-                              }}
-                            >
-                              {s.setNumber}
-                            </span>
+                            <div className="flex flex-col items-center justify-center gap-0.5">
+                              <span
+                                className="w-8 h-8 mx-auto rounded-full text-xs font-extrabold flex items-center justify-center tabular-nums"
+                                style={{
+                                  backgroundColor: s.completed
+                                    ? '#10B981'
+                                    : s.tag === 'top'
+                                    ? isDark
+                                      ? '#3B2A14'
+                                      : '#FEF3C7'
+                                    : s.tag === 'backoff'
+                                    ? isDark
+                                      ? '#182436'
+                                      : '#DBEAFE'
+                                    : 'var(--bg-surface-solid)',
+                                  color: s.completed
+                                    ? '#FFFFFF'
+                                    : s.tag === 'top'
+                                    ? isDark
+                                      ? '#FCD34D'
+                                      : '#B45309'
+                                    : s.tag === 'backoff'
+                                    ? isDark
+                                      ? '#93C5FD'
+                                      : '#1D4ED8'
+                                    : 'var(--text-secondary)',
+                                }}
+                              >
+                                {s.setNumber}
+                              </span>
+                              {s.tag === 'top' && (
+                                <span
+                                  className="text-[8px] font-bold tracking-wider uppercase leading-none"
+                                  style={{ color: isDark ? '#FCD34D' : '#B45309' }}
+                                >
+                                  TOP
+                                </span>
+                              )}
+                              {s.tag === 'backoff' && (
+                                <span
+                                  className="text-[8px] font-bold tracking-wider uppercase leading-none"
+                                  style={{ color: isDark ? '#93C5FD' : '#1D4ED8' }}
+                                >
+                                  BO
+                                </span>
+                              )}
+                            </div>
 
                             <div className="relative">
                               <input

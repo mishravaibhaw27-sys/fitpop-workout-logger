@@ -2,24 +2,37 @@ import { useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
-  Building2,
   Check,
-  Home,
+  Clock,
+  Dumbbell,
+  Flame,
+  Info,
   Play,
   Plus,
   Trash2,
 } from 'lucide-react';
-import { MUSCLE_ORDER, getMuscleTheme } from '../data/muscleThemes';
-import { buildDeterministicGuide } from '../data/workoutGuides';
+import {
+  GUIDE_MUSCLE_META,
+  GUIDE_MUSCLE_ORDER,
+  getMuscleTheme,
+  normalizeToGuideMuscle,
+} from '../data/muscleThemes';
+import {
+  buildDeterministicGuide,
+  getGuideFocusLabel,
+  getGuideIntensityLabel,
+} from '../data/workoutGuides';
 import type {
   Exercise,
+  GuideFocus,
+  GuideIntensity,
   GuideLevel,
-  GuideLocation,
   GuideMuscle,
   SavedWorkoutGuide,
   ThemeMode,
 } from '../types/workout';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
+import { MuscleIcon } from './MuscleIcon';
 
 interface GuideTabProps {
   exercises: Exercise[];
@@ -32,10 +45,21 @@ interface GuideTabProps {
   onStartInSession: (guide: SavedWorkoutGuide) => void;
 }
 
-const LEVELS: Array<{ id: GuideLevel; label: string; desc: string }> = [
-  { id: 'beginner', label: 'Beginner', desc: 'Safe basics' },
-  { id: 'intermediate', label: 'Intermediate', desc: 'Balanced volume' },
-  { id: 'advanced', label: 'Advanced', desc: 'High intensity' },
+const LEVELS: Array<{ id: GuideLevel; label: string }> = [
+  { id: 'beginner', label: 'Beginner' },
+  { id: 'intermediate', label: 'Intermediate' },
+  { id: 'advanced', label: 'Advanced' },
+];
+
+const INTENSITIES: Array<{ id: GuideIntensity; label: string; hint: string }> = [
+  { id: 'low', label: 'Low', hint: 'Light · 1–2 sets' },
+  { id: 'medium', label: 'Medium', hint: 'Balanced · max 2 sets' },
+  { id: 'high', label: 'High', hint: 'Hard · 3–4 sets' },
+];
+
+const FOCUSES: Array<{ id: GuideFocus; label: string; hint: string }> = [
+  { id: 'muscle', label: 'Muscle Build', hint: 'Hypertrophy · 8–12 reps' },
+  { id: 'strength', label: 'Strength Build', hint: 'Heavy top set · 2–6 + accessories' },
 ];
 
 const EQUIPMENT_LABELS: Record<string, string> = {
@@ -67,12 +91,14 @@ export function GuideTab({
 
   const [subTab, setSubTab] = useState<'find' | 'saved'>('find');
 
-  // Fresh 3-step selector state (always starts clean whenever entering Find or tapping New Lookup)
-  const [location, setLocation] = useState<GuideLocation | null>(null);
+  // Fresh 4-step Gym-only selector state:
+  // 1. Experience Level -> 2. Intensity -> 3. Muscle Group(s) -> 4. Focus
   const [level, setLevel] = useState<GuideLevel | null>(null);
+  const [intensity, setIntensity] = useState<GuideIntensity | null>(null);
   const [selectedMuscles, setSelectedMuscles] = useState<GuideMuscle[]>([]);
+  const [focus, setFocus] = useState<GuideFocus | null>(null);
 
-  // Active frozen result view (null = showing fresh Step 1-3 picker)
+  // Active frozen result view (null = showing fresh 4-step picker)
   const [activeGuide, setActiveGuide] = useState<SavedWorkoutGuide | null>(null);
 
   const exerciseMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
@@ -89,18 +115,19 @@ export function GuideTab({
   };
 
   const resetFinderFresh = () => {
-    setLocation(null);
     setLevel(null);
+    setIntensity(null);
     setSelectedMuscles([]);
+    setFocus(null);
     setActiveGuide(null);
     setSubTab('find');
   };
 
-  const canShow = Boolean(location && level && selectedMuscles.length > 0);
+  const canShow = Boolean(level && intensity && selectedMuscles.length > 0 && focus);
 
   const handleShowExercises = () => {
-    if (!location || !level || selectedMuscles.length === 0) return;
-    const guide = buildDeterministicGuide(location, level, selectedMuscles);
+    if (!level || !intensity || selectedMuscles.length === 0 || !focus) return;
+    const guide = buildDeterministicGuide(level, intensity, focus, selectedMuscles);
 
     // If this canonical combo was already saved, reuse its frozen snapshot & bump lastViewedAt
     const existing = savedGuides.find((g) => g.key === guide.key);
@@ -123,19 +150,26 @@ export function GuideTab({
     setSubTab('find');
   };
 
-  // Group active guide entries cleanly by muscle group (in fixed MUSCLE_ORDER)
+  // Group active guide entries cleanly by normalized muscle group (handles legacy 'Core' -> 'Abs')
   const groupedEntries = useMemo(() => {
     if (!activeGuide) return [];
     const map = new Map<GuideMuscle, typeof activeGuide.entries>();
     for (const entry of activeGuide.entries) {
-      const list = map.get(entry.muscleGroup) ?? [];
+      const m = normalizeToGuideMuscle(entry.muscleGroup);
+      const list = map.get(m) ?? [];
       list.push(entry);
-      map.set(entry.muscleGroup, list);
+      map.set(m, list);
     }
-    return MUSCLE_ORDER.filter((m) => map.has(m)).map((m) => ({
+    return GUIDE_MUSCLE_ORDER.filter((m) => map.has(m)).map((m) => ({
       muscle: m,
       items: map.get(m)!,
     }));
+  }, [activeGuide]);
+
+  const activeTotalSets = useMemo(() => {
+    if (!activeGuide) return 0;
+    if (typeof activeGuide.totalSets === 'number') return activeGuide.totalSets;
+    return activeGuide.entries.reduce((acc, e) => acc + (e.sets || 0), 0);
   }, [activeGuide]);
 
   return (
@@ -150,7 +184,7 @@ export function GuideTab({
                 Guide
               </h1>
               <p className="text-[12px] font-medium mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                Fixed Home &amp; Gym workout reference
+                Fixed gym workout planner · Full muscle coverage
               </p>
             </div>
           </div>
@@ -205,7 +239,7 @@ export function GuideTab({
               <BookOpen className="w-8 h-8 mx-auto opacity-35" style={{ color: 'var(--text-secondary)' }} />
               <h2 className="font-display text-[17px] font-semibold">No saved guides yet</h2>
               <p className="text-[13px]" style={{ color: 'var(--text-secondary)' }}>
-                Pick Home or Gym, level, and muscle groups in <strong>Find</strong> — every lookup is auto-saved here and never changes.
+                Pick level, intensity, muscle groups, and focus in <strong>Find</strong> — every lookup is auto-saved here and never changes.
               </p>
               <button
                 type="button"
@@ -218,56 +252,73 @@ export function GuideTab({
             </div>
           ) : (
             <div className="space-y-3">
-              {sortedSaved.map((guide) => (
-                <div
-                  key={guide.key}
-                  className="surface-card rounded-[26px] p-3.5 flex items-center gap-3"
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleOpenSavedGuide(guide)}
-                    className="flex-1 min-w-0 text-left flex items-center gap-3 tap-bounce"
+              {sortedSaved.map((guide) => {
+                const iconMuscles = [...new Set(guide.muscleGroups.map(normalizeToGuideMuscle))].slice(0, 3);
+                const intensityLabel = getGuideIntensityLabel(guide.intensity);
+                const focusLabel = getGuideFocusLabel(guide.focus);
+                const metaParts = [
+                  guide.location === 'home' ? 'Home' : 'Gym',
+                  cap(guide.level),
+                  intensityLabel,
+                  focusLabel,
+                  `${guide.entries.length} ex`,
+                ].filter(Boolean);
+
+                return (
+                  <div
+                    key={guide.key}
+                    className="surface-card rounded-[26px] p-3.5 flex items-center gap-3"
                   >
-                    <div
-                      className="w-11 h-11 rounded-full flex items-center justify-center shrink-0"
+                    <button
+                      type="button"
+                      onClick={() => handleOpenSavedGuide(guide)}
+                      className="flex-1 min-w-0 text-left flex items-center gap-3 tap-bounce"
+                    >
+                      {/* Up to 3 mini anatomy icons */}
+                      <div className="flex items-center -space-x-2 shrink-0">
+                        {iconMuscles.map((m, i) => (
+                          <div
+                            key={`${guide.key}-${m}`}
+                            className="w-9 h-9 rounded-full flex items-center justify-center border"
+                            style={{
+                              backgroundColor: isDark ? '#1E2430' : '#F4F6F9',
+                              borderColor: 'var(--bg-surface)',
+                              zIndex: 3 - i,
+                            }}
+                          >
+                            <MuscleIcon muscle={m} isDark={isDark} size={22} />
+                          </div>
+                        ))}
+                      </div>
+
+                      <div className="flex-1 min-w-0">
+                        <h3 className="font-display text-[15.5px] font-semibold truncate">
+                          {guide.title}
+                        </h3>
+                        <p
+                          className="text-[11.5px] font-medium tabular-nums truncate mt-0.5"
+                          style={{ color: 'var(--text-secondary)' }}
+                        >
+                          {metaParts.join(' · ')}
+                        </p>
+                      </div>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onDeleteGuide(guide.key)}
+                      className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 tap-bounce"
                       style={{
                         backgroundColor: isDark ? '#2B1F23' : '#FCEAEA',
                         color: '#E5484D',
                       }}
+                      aria-label={`Delete saved guide ${guide.title}`}
                     >
-                      {guide.location === 'home' ? (
-                        <Home className="w-5 h-5" />
-                      ) : (
-                        <Building2 className="w-5 h-5" />
-                      )}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h3 className="font-display text-[15.5px] font-semibold truncate">
-                        {guide.title}
-                      </h3>
-                      <p
-                        className="text-[12px] font-medium tabular-nums truncate mt-0.5"
-                        style={{ color: 'var(--text-secondary)' }}
-                      >
-                        {cap(guide.location)} · {cap(guide.level)} · {guide.entries.length} exercises
-                      </p>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onDeleteGuide(guide.key)}
-                    className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 tap-bounce"
-                    style={{
-                      backgroundColor: isDark ? '#2B1F23' : '#FCEAEA',
-                      color: '#E5484D',
-                    }}
-                    aria-label={`Delete saved guide ${guide.title}`}
-                  >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
-              ))}
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           )
         ) : activeGuide ? (
@@ -276,21 +327,59 @@ export function GuideTab({
             <div className="surface-card rounded-[26px] p-4 space-y-3">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <span
-                    className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
-                    style={{
-                      backgroundColor: isDark ? '#2B1F23' : '#FCEAEA',
-                      color: '#E5484D',
-                    }}
-                  >
-                    {cap(activeGuide.location)} · {cap(activeGuide.level)}
-                  </span>
-                  <h2 className="font-display text-[21px] font-bold leading-snug mt-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span
+                      className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+                      style={{
+                        backgroundColor: isDark ? '#2B1F23' : '#FCEAEA',
+                        color: '#E5484D',
+                      }}
+                    >
+                      {activeGuide.location === 'home' ? 'Home' : 'Gym'} · {cap(activeGuide.level)}
+                    </span>
+                    {activeGuide.intensity && (
+                      <span
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+                        style={{
+                          backgroundColor: isDark ? '#262118' : '#FEF3C7',
+                          color: isDark ? '#FCD34D' : '#B45309',
+                        }}
+                      >
+                        <Flame className="w-3 h-3" />
+                        {getGuideIntensityLabel(activeGuide.intensity)}
+                      </span>
+                    )}
+                    {activeGuide.focus && (
+                      <span
+                        className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+                        style={{
+                          backgroundColor: isDark ? '#182230' : '#DBEAFE',
+                          color: isDark ? '#93C5FD' : '#1D4ED8',
+                        }}
+                      >
+                        <Dumbbell className="w-3 h-3" />
+                        {getGuideFocusLabel(activeGuide.focus)}
+                      </span>
+                    )}
+                  </div>
+
+                  <h2 className="font-display text-[21px] font-bold leading-snug mt-1.5">
                     {activeGuide.title}
                   </h2>
-                  <p className="text-[11.5px] font-medium" style={{ color: 'var(--text-secondary)' }}>
-                    Fixed List · Won&apos;t Change · {activeGuide.entries.length} exercises
-                  </p>
+
+                  <div
+                    className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11.5px] font-medium mt-0.5 tabular-nums"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    <span>Fixed List · Won&apos;t Change</span>
+                    <span>· {activeGuide.entries.length} ex</span>
+                    <span>· {activeTotalSets} sets</span>
+                    {activeGuide.estimatedMinutes && (
+                      <span className="inline-flex items-center gap-1">
+                        · <Clock className="w-3 h-3" /> ~{activeGuide.estimatedMinutes} min
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <span
@@ -304,6 +393,28 @@ export function GuideTab({
                   Saved
                 </span>
               </div>
+
+              {(activeGuide.warmupNote || activeGuide.rirLegend) && (
+                <div
+                  className="rounded-[18px] p-2.5 space-y-1 text-[11.5px] leading-snug"
+                  style={{
+                    backgroundColor: 'var(--bg-subtle)',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  {activeGuide.warmupNote && (
+                    <p className="font-medium" style={{ color: 'var(--text-primary)' }}>
+                      Warm-up: {activeGuide.warmupNote}
+                    </p>
+                  )}
+                  {activeGuide.rirLegend && (
+                    <p className="flex items-center gap-1">
+                      <Info className="w-3 h-3 shrink-0" />
+                      {activeGuide.rirLegend}
+                    </p>
+                  )}
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-2">
                 <button
@@ -331,31 +442,47 @@ export function GuideTab({
 
             {groupedEntries.map(({ muscle, items }) => {
               const mTheme = getMuscleTheme(muscle);
+              const meta = GUIDE_MUSCLE_META[muscle];
+              const muscleSets = items.reduce((s, it) => s + it.sets, 0);
               return (
                 <section key={muscle} className="space-y-2">
-                  <div className="flex items-center justify-between px-1">
-                    <h3
-                      className="font-display text-[16px] font-bold flex items-center gap-2"
-                      style={{ color: 'var(--text-primary)' }}
-                    >
+                  <div className="px-1">
+                    <div className="flex items-center justify-between">
+                      <h3
+                        className="font-display text-[16.5px] font-bold flex items-center gap-2"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        <span
+                          className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                          style={{ backgroundColor: isDark ? '#1E2430' : '#FFFFFF' }}
+                        >
+                          <MuscleIcon muscle={muscle} isDark={isDark} size={22} />
+                        </span>
+                        {meta.displayLabel}
+                      </h3>
                       <span
-                        className="w-2.5 h-2.5 rounded-full"
-                        style={{ backgroundColor: mTheme.primary }}
-                      />
-                      {muscle}
-                    </h3>
-                    <span
-                      className="text-[11.5px] font-medium tabular-nums"
-                      style={{ color: 'var(--text-secondary)' }}
-                    >
-                      {items.length} exercises
-                    </span>
+                        className="text-[11.5px] font-medium tabular-nums"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        {items.length} ex · {muscleSets} sets
+                      </span>
+                    </div>
+                    {muscle === 'Legs' && (
+                      <p
+                        className="text-[11px] font-medium mt-1 pl-10"
+                        style={{ color: 'var(--text-secondary)' }}
+                      >
+                        Want calves or glutes too? Select Calves / Glutes.
+                      </p>
+                    )}
                   </div>
 
                   <div className="surface-card rounded-[26px] overflow-hidden">
                     {items.map((entry, idx) => {
                       const ex = exerciseMap.get(entry.exerciseId);
                       if (!ex) return null;
+                      const regionLabel = entry.subRegionLabel ?? ex.subRegionLabel;
+                      const equipLabel = ex.equipment ? EQUIPMENT_LABELS[ex.equipment] ?? ex.equipment : null;
                       return (
                         <div
                           key={`${muscle}-${entry.exerciseId}`}
@@ -387,19 +514,57 @@ export function GuideTab({
                             <p className="font-display text-[14.5px] font-semibold truncate">
                               {ex.name}
                             </p>
+
                             <p
-                              className="text-[12px] font-semibold tabular-nums truncate"
+                              className="text-[12px] font-semibold tabular-nums leading-snug"
                               style={{ color: mTheme.primary }}
                             >
-                              {entry.sets} sets × {entry.reps} · {entry.restSeconds}s rest
+                              {entry.setBreakdown
+                                ? `${entry.setBreakdown}`
+                                : `${entry.sets} sets × ${entry.reps}`}
+                              <span style={{ color: 'var(--text-secondary)' }}>
+                                {' '}· {entry.restSeconds}s rest
+                              </span>
                             </p>
-                            <p
-                              className="text-[11px] font-medium truncate"
-                              style={{ color: 'var(--text-secondary)' }}
-                            >
-                              {ex.equipment ? EQUIPMENT_LABELS[ex.equipment] ?? ex.equipment : ex.muscleGroup}
-                              {ex.formCue ? ` · ${ex.formCue}` : ''}
-                            </p>
+
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                              {regionLabel && (
+                                <span
+                                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
+                                  style={{
+                                    backgroundColor: isDark ? '#232936' : mTheme.softLight,
+                                    color: isDark ? mTheme.textDark : mTheme.textLight,
+                                  }}
+                                >
+                                  {regionLabel}
+                                </span>
+                              )}
+                              {equipLabel && (
+                                <span
+                                  className="text-[10.5px] font-medium"
+                                  style={{ color: 'var(--text-secondary)' }}
+                                >
+                                  {equipLabel}
+                                </span>
+                              )}
+                              {entry.rir && (
+                                <span
+                                  className="text-[10.5px] font-semibold tabular-nums"
+                                  style={{ color: 'var(--text-secondary)' }}
+                                >
+                                  · {entry.rir}
+                                </span>
+                              )}
+                            </div>
+
+                            {entry.coachNote && (
+                              <p
+                                className="text-[11px] font-medium pt-0.5"
+                                style={{ color: isDark ? '#FCD34D' : '#B45309' }}
+                              >
+                                {entry.coachNote}
+                              </p>
+                            )}
                           </button>
 
                           <button
@@ -424,68 +589,12 @@ export function GuideTab({
             })}
           </div>
         ) : (
-          /* ================= FRESH 3-STEP LOOKUP PICKER ================= */
+          /* ================= FRESH 4-STEP GYM-ONLY LOOKUP PICKER ================= */
           <div className="space-y-4">
-            {/* Step 1: Workout Location */}
+            {/* Step 1: Experience Level */}
             <section className="surface-card rounded-[26px] p-4 space-y-3">
               <p className="text-[11.5px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                1 · Workout Location
-              </p>
-              <div className="grid grid-cols-2 gap-2.5">
-                {(
-                  [
-                    { id: 'home', label: 'Home Workout', sub: 'Bodyweight / DB / Band', icon: Home },
-                    { id: 'gym', label: 'Gym Workout', sub: 'Full machines & weights', icon: Building2 },
-                  ] as const
-                ).map((opt) => {
-                  const Icon = opt.icon;
-                  const active = location === opt.id;
-                  return (
-                    <button
-                      key={opt.id}
-                      id={`guide-loc-${opt.id}`}
-                      type="button"
-                      onClick={() => setLocation(opt.id)}
-                      className="rounded-[22px] p-3.5 text-left space-y-2 tap-bounce"
-                      style={
-                        active
-                          ? { backgroundColor: '#E5484D', color: '#FFFFFF' }
-                          : { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-primary)' }
-                      }
-                    >
-                      <div
-                        className="w-9 h-9 rounded-full flex items-center justify-center"
-                        style={{
-                          backgroundColor: active
-                            ? 'rgba(255,255,255,0.22)'
-                            : 'var(--bg-surface)',
-                        }}
-                      >
-                        <Icon className="w-4.5 h-4.5" />
-                      </div>
-                      <div>
-                        <p className="font-display text-[14.5px] font-semibold leading-tight">
-                          {opt.label}
-                        </p>
-                        <p
-                          className="text-[11px] font-medium mt-0.5 leading-snug"
-                          style={{
-                            color: active ? 'rgba(255,255,255,0.86)' : 'var(--text-secondary)',
-                          }}
-                        >
-                          {opt.sub}
-                        </p>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* Step 2: Experience Level */}
-            <section className="surface-card rounded-[26px] p-4 space-y-3">
-              <p className="text-[11.5px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
-                2 · Experience Level
+                1 · Experience Level
               </p>
               <div className="grid grid-cols-3 gap-2">
                 {LEVELS.map((lv) => {
@@ -510,37 +619,134 @@ export function GuideTab({
               </div>
             </section>
 
-            {/* Step 3: Muscle Group(s) Multi-Select */}
+            {/* Step 2: Intensity */}
+            <section className="surface-card rounded-[26px] p-4 space-y-3">
+              <p className="text-[11.5px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                2 · Intensity
+              </p>
+              <div className="grid grid-cols-3 gap-2">
+                {INTENSITIES.map((it) => {
+                  const active = intensity === it.id;
+                  return (
+                    <button
+                      key={it.id}
+                      id={`guide-intensity-${it.id}`}
+                      type="button"
+                      onClick={() => setIntensity(it.id)}
+                      className="rounded-[20px] py-2.5 px-2 text-center space-y-0.5 tap-bounce"
+                      style={
+                        active
+                          ? { backgroundColor: '#E5484D', color: '#FFFFFF' }
+                          : { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-primary)' }
+                      }
+                    >
+                      <p className="text-[13px] font-semibold leading-tight">{it.label}</p>
+                      <p
+                        className="text-[10px] font-medium leading-tight"
+                        style={{ color: active ? 'rgba(255,255,255,0.86)' : 'var(--text-secondary)' }}
+                      >
+                        {it.hint}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Step 3: 11 Muscle Groups in Tidy 2-Column Wrap Grid with Mini Anatomy Icons */}
             <section className="surface-card rounded-[26px] p-4 space-y-3">
               <div className="flex items-center justify-between">
                 <p className="text-[11.5px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
                   3 · Muscle Group(s)
                 </p>
                 {selectedMuscles.length > 0 && (
-                  <span className="text-[11px] font-semibold" style={{ color: '#E5484D' }}>
+                  <span className="text-[11px] font-semibold tabular-nums" style={{ color: '#E5484D' }}>
                     {selectedMuscles.length} selected
                   </span>
                 )}
               </div>
-              <div className="flex flex-wrap gap-2">
-                {MUSCLE_ORDER.map((m) => {
+              <div className="grid grid-cols-2 gap-2">
+                {GUIDE_MUSCLE_ORDER.map((m) => {
                   const active = selectedMuscles.includes(m);
-                  const mTheme = getMuscleTheme(m);
+                  const meta = GUIDE_MUSCLE_META[m];
                   return (
                     <button
                       key={m}
                       id={`guide-muscle-${m.toLowerCase()}`}
                       type="button"
                       onClick={() => toggleMuscle(m)}
-                      className="h-[36px] px-4 rounded-full text-[13px] font-semibold flex items-center gap-1.5 tap-bounce"
+                      className="rounded-[20px] p-2.5 text-left flex items-center gap-2.5 tap-bounce min-h-[54px]"
                       style={
                         active
-                          ? { backgroundColor: mTheme.primary, color: '#FFFFFF' }
-                          : { backgroundColor: 'var(--bg-subtle)', color: isDark ? '#AEB6C4' : '#475467' }
+                          ? { backgroundColor: '#E5484D', color: '#FFFFFF' }
+                          : { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-primary)' }
                       }
                     >
-                      {active && <Check className="w-3.5 h-3.5" strokeWidth={2.8} />}
-                      {m}
+                      <div
+                        className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                        style={{
+                          backgroundColor: active
+                            ? 'rgba(255,255,255,0.18)'
+                            : 'var(--bg-surface)',
+                        }}
+                      >
+                        <MuscleIcon muscle={m} isDark={isDark} active={active} size={24} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] font-semibold leading-tight truncate">
+                          {meta.displayLabel}
+                        </p>
+                        <p
+                          className="text-[10px] font-medium leading-tight truncate mt-0.5"
+                          style={{
+                            color: active ? 'rgba(255,255,255,0.85)' : 'var(--text-secondary)',
+                          }}
+                        >
+                          {meta.subLabel}
+                        </p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* Step 4: Focus (Bottom selector right above Show Exercises) */}
+            <section className="surface-card rounded-[26px] p-4 space-y-3">
+              <p className="text-[11.5px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
+                4 · Focus
+              </p>
+              <div className="grid grid-cols-2 gap-2.5">
+                {FOCUSES.map((fc) => {
+                  const active = focus === fc.id;
+                  return (
+                    <button
+                      key={fc.id}
+                      id={`guide-focus-${fc.id}`}
+                      type="button"
+                      onClick={() => setFocus(fc.id)}
+                      className="rounded-[20px] p-3 text-left space-y-0.5 tap-bounce"
+                      style={
+                        active
+                          ? { backgroundColor: isDark ? '#F3F4F6' : '#14171F', color: isDark ? '#14171F' : '#FFFFFF' }
+                          : { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-primary)' }
+                      }
+                    >
+                      <p className="font-display text-[14px] font-semibold leading-tight">
+                        {fc.label}
+                      </p>
+                      <p
+                        className="text-[10.5px] font-medium leading-snug"
+                        style={{
+                          color: active
+                            ? isDark
+                              ? 'rgba(20,23,31,0.72)'
+                              : 'rgba(255,255,255,0.82)'
+                            : 'var(--text-secondary)',
+                        }}
+                      >
+                        {fc.hint}
+                      </p>
                     </button>
                   );
                 })}
@@ -569,20 +775,26 @@ export function GuideTab({
                   Recently Checked
                 </p>
                 <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-4 px-4">
-                  {sortedSaved.slice(0, 6).map((guide) => (
-                    <button
-                      key={guide.key}
-                      type="button"
-                      onClick={() => handleOpenSavedGuide(guide)}
-                      className="shrink-0 h-9 px-3.5 rounded-full surface-card text-[12px] font-semibold flex items-center gap-1.5 tap-bounce"
-                      style={{ color: 'var(--text-primary)' }}
-                    >
-                      <span>{guide.title}</span>
-                      <span className="text-[10.5px] font-medium" style={{ color: 'var(--text-secondary)' }}>
-                        {cap(guide.location)} · {cap(guide.level).slice(0, 3)}
-                      </span>
-                    </button>
-                  ))}
+                  {sortedSaved.slice(0, 6).map((guide) => {
+                    const firstMuscle = guide.muscleGroups[0];
+                    return (
+                      <button
+                        key={guide.key}
+                        type="button"
+                        onClick={() => handleOpenSavedGuide(guide)}
+                        className="shrink-0 h-9 px-3 rounded-full surface-card text-[12px] font-semibold flex items-center gap-1.5 tap-bounce"
+                        style={{ color: 'var(--text-primary)' }}
+                      >
+                        {firstMuscle && (
+                          <MuscleIcon muscle={firstMuscle} isDark={isDark} size={18} />
+                        )}
+                        <span>{guide.title}</span>
+                        <span className="text-[10.5px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+                          {guide.intensity ? cap(guide.intensity).slice(0, 3) : cap(guide.level).slice(0, 3)}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
