@@ -746,8 +746,16 @@ export function App() {
   const handleSaveGuide = useCallback((guide: SavedWorkoutGuide) => {
     setSavedGuides((prev) => {
       const existing = prev.find((g) => g.key === guide.key);
+      const shouldReplace =
+        existing && (guide.engineVersion ?? 0) > (existing.engineVersion ?? 0);
       const next = existing
-        ? prev.map((g) => (g.key === guide.key ? { ...existing, lastViewedAt: guide.lastViewedAt } : g))
+        ? prev.map((g) =>
+            g.key === guide.key
+              ? shouldReplace
+                ? guide
+                : { ...existing, lastViewedAt: guide.lastViewedAt }
+              : g
+          )
         : [guide, ...prev];
       return next.sort((a, b) => b.lastViewedAt.localeCompare(a.lastViewedAt));
     });

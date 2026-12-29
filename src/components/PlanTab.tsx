@@ -1368,10 +1368,29 @@ export function PlanTab({
                   className="w-full py-2.5 px-1 flex items-center justify-between gap-2 text-left tap-bounce"
                 >
                   <div className="min-w-0">
-                    <p className="font-display text-[14px] font-semibold truncate">{ex.name}</p>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <p className="font-display text-[14px] font-semibold truncate">{ex.name}</p>
+                      {ex.isJugaad && (
+                        <span
+                          className="shrink-0 text-[9.5px] font-bold px-1.5 py-0.5 rounded-full"
+                          style={{
+                            backgroundColor: isDark ? '#262118' : '#FEF3C7',
+                            color: isDark ? '#FCD34D' : '#B45309',
+                          }}
+                        >
+                          Desi Jugaad
+                        </span>
+                      )}
+                    </div>
                     <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
                       {ex.muscleGroup}
-                      {ex.requiresBar ? ' · Pull-up bar' : ex.equipment ? ` · ${EQUIPMENT_LABELS[ex.equipment] ?? ex.equipment}` : ''}
+                      {ex.isJugaad && ex.jugaadItem
+                        ? ` · ${ex.jugaadItem}`
+                        : ex.requiresBar
+                        ? ' · Pull-up bar'
+                        : ex.equipment
+                        ? ` · ${EQUIPMENT_LABELS[ex.equipment] ?? ex.equipment}`
+                        : ''}
                     </p>
                   </div>
                   {pickerTarget?.kind.startsWith('swap') ? (

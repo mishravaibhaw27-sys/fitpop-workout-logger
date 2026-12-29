@@ -21,6 +21,7 @@ import {
   normalizeToGuideMuscle,
 } from '../data/muscleThemes';
 import {
+  GUIDE_ENGINE_VERSION,
   buildDeterministicGuide,
   getGuideFocusLabel,
   getGuideIntensityLabel,
@@ -64,7 +65,7 @@ interface GuideTabProps {
 const MODES: Array<{ id: WorkoutMode; label: string; sub: string; icon: typeof Building2 }> = [
   { id: 'gym', label: 'Gym', sub: 'Full machines & weights', icon: Building2 },
   { id: 'home_bodyweight', label: 'Bodyweight', sub: 'No dumbbells', icon: PersonStanding },
-  { id: 'home_dumbbells', label: 'Dumbbells', sub: 'DBs only at home', icon: Dumbbell },
+  { id: 'home_dumbbells', label: 'Dumbbells', sub: 'DBs + bodyweight', icon: Dumbbell },
 ];
 
 const LEVELS: Array<{ id: GuideLevel; label: string }> = [
@@ -121,6 +122,7 @@ export function GuideTab({
   // Fresh 5-step selector:
   // 1. Mode (Gym / Home Bodyweight / Home Dumbbells) -> 2. Level -> 3. Intensity -> 4. Muscle(s) -> 5. Focus
   const [mode, setMode] = useState<WorkoutMode>('gym');
+  const [includeJugaad, setIncludeJugaad] = useState<boolean>(true);
   const [level, setLevel] = useState<GuideLevel | null>(null);
   const [intensity, setIntensity] = useState<GuideIntensity | null>(null);
   const [selectedMuscles, setSelectedMuscles] = useState<GuideMuscle[]>([]);
@@ -160,25 +162,50 @@ export function GuideTab({
 
   const handleShowExercises = () => {
     if (!level || !intensity || selectedMuscles.length === 0 || !focus) return;
-    const guide = buildDeterministicGuide(level, intensity, focus, selectedMuscles, mode);
+    const guide = buildDeterministicGuide(level, intensity, focus, selectedMuscles, mode, includeJugaad);
 
     const existing = savedGuides.find((g) => g.key === guide.key);
     const nowIso = new Date().toISOString();
-    const finalGuide: SavedWorkoutGuide = existing
+    const isFreshExisting =
+      existing &&
+      (mode === 'gym' || (existing.engineVersion ?? 0) >= GUIDE_ENGINE_VERSION);
+    const finalGuide: SavedWorkoutGuide = isFreshExisting
       ? { ...existing, lastViewedAt: nowIso }
-      : { ...guide, createdAt: nowIso, lastViewedAt: nowIso };
+      : { ...guide, createdAt: existing?.createdAt ?? nowIso, lastViewedAt: nowIso };
 
     onSaveGuide(finalGuide);
     onShowGuideOverview(finalGuide);
   };
 
   const handleOpenSavedGuide = (guide: SavedWorkoutGuide) => {
-    const bumped: SavedWorkoutGuide = {
-      ...guide,
-      lastViewedAt: new Date().toISOString(),
-    };
-    onSaveGuide(bumped);
-    setActiveGuide(bumped);
+    const nowIso = new Date().toISOString();
+    const isHomeMode = guide.location === 'home_bodyweight' || guide.location === 'home_dumbbells';
+    const isStale = isHomeMode && (guide.engineVersion ?? 0) < GUIDE_ENGINE_VERSION;
+
+    let nextGuide: SavedWorkoutGuide;
+    if (isStale) {
+      const normalizedMuscles = [
+        ...new Set(guide.muscleGroups.map((m) => normalizeToGuideMuscle(m))),
+      ];
+      const inferJugaad =
+        guide.location === 'home_bodyweight'
+          ? guide.includeJugaad !== false && !guide.key.endsWith('__nojug')
+          : true;
+      const rebuilt = buildDeterministicGuide(
+        guide.level,
+        guide.intensity ?? 'medium',
+        guide.focus ?? 'muscle',
+        normalizedMuscles,
+        guide.location as WorkoutMode,
+        inferJugaad
+      );
+      nextGuide = { ...rebuilt, key: guide.key, createdAt: guide.createdAt, lastViewedAt: nowIso };
+    } else {
+      nextGuide = { ...guide, lastViewedAt: nowIso };
+    }
+
+    onSaveGuide(nextGuide);
+    setActiveGuide(nextGuide);
     setSubTab('find');
   };
 
@@ -299,6 +326,10 @@ export function GuideTab({
                 const focusLabel = getGuideFocusLabel(guide.focus);
                 const metaParts = [
                   modeLabel,
+                  guide.location === 'home_bodyweight' &&
+                  (guide.includeJugaad === false || guide.key.endsWith('__nojug'))
+                    ? 'Pure BW'
+                    : null,
                   cap(guide.level),
                   intensityLabel,
                   focusLabel,
@@ -452,7 +483,7 @@ export function GuideTab({
                 </span>
               </div>
 
-              {(activeGuide.warmupNote || activeGuide.rirLegend) && (
+              {(activeGuide.warmupNote || activeGuide.rirLegend || activeGuide.location === 'home_dumbbells') && (
                 <div
                   className="rounded-[18px] p-2.5 space-y-1 text-[11.5px] leading-snug"
                   style={{
@@ -460,6 +491,11 @@ export function GuideTab({
                     color: 'var(--text-secondary)',
                   }}
                 >
+                  {activeGuide.location === 'home_dumbbells' && (
+                    <p className="font-semibold" style={{ color: '#2563EB' }}>
+                      Includes bodyweight finishers alongside dumbbell lifts for complete training.
+                    </p>
+                  )}
                   {activeGuide.warmupNote && (
                     <p className="font-medium" style={{ color: 'var(--text-primary)' }}>
                       {activeGuide.warmupNote}
@@ -541,6 +577,10 @@ export function GuideTab({
                       if (!ex) return null;
                       const regionLabel = entry.subRegionLabel ?? ex.subRegionLabel;
                       const equipLabel = ex.equipment ? EQUIPMENT_LABELS[ex.equipment] ?? ex.equipment : null;
+                      const isBwInsideDb =
+                        activeGuide.location === 'home_dumbbells' &&
+                        !ex.modes?.includes('home_dumbbells') &&
+                        Boolean(ex.modes?.includes('home_bodyweight'));
                       return (
                         <div
                           key={`${muscle}-${entry.exerciseId}`}
@@ -597,6 +637,28 @@ export function GuideTab({
                                   {regionLabel}
                                 </span>
                               )}
+                              {ex.isJugaad && (
+                                <span
+                                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold"
+                                  style={{
+                                    backgroundColor: isDark ? '#2B2212' : '#FEF3C7',
+                                    color: isDark ? '#FCD34D' : '#B45309',
+                                  }}
+                                >
+                                  Jugaad{ex.jugaadItem ? ` · ${ex.jugaadItem}` : ''}
+                                </span>
+                              )}
+                              {isBwInsideDb && (
+                                <span
+                                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold"
+                                  style={{
+                                    backgroundColor: isDark ? '#142B22' : '#ECFDF5',
+                                    color: isDark ? '#6EE7B7' : '#047857',
+                                  }}
+                                >
+                                  Bodyweight
+                                </span>
+                              )}
                               {ex.requiresBar && (
                                 <span
                                   className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
@@ -608,7 +670,7 @@ export function GuideTab({
                                   Pull-up bar
                                 </span>
                               )}
-                              {equipLabel && !ex.requiresBar && (
+                              {equipLabel && !ex.requiresBar && !ex.isJugaad && !isBwInsideDb && (
                                 <span
                                   className="text-[10.5px] font-medium"
                                   style={{ color: 'var(--text-secondary)' }}
@@ -712,6 +774,76 @@ export function GuideTab({
                   );
                 })}
               </div>
+
+              {mode === 'home_bodyweight' && (
+                <button
+                  id="guide-jugaad-toggle"
+                  type="button"
+                  role="switch"
+                  aria-checked={includeJugaad}
+                  onClick={() => setIncludeJugaad((v) => !v)}
+                  className="w-full rounded-[18px] px-3.5 py-2.5 flex items-center justify-between gap-3 tap-bounce"
+                  style={{
+                    backgroundColor: includeJugaad
+                      ? isDark
+                        ? '#2B2212'
+                        : '#FEF3C7'
+                      : 'var(--bg-subtle)',
+                    border: includeJugaad
+                      ? `1px solid ${isDark ? '#785A1D' : '#FCD34D'}`
+                      : '1px solid transparent',
+                  }}
+                >
+                  <div className="text-left min-w-0">
+                    <p
+                      className="text-[12.5px] font-bold leading-tight"
+                      style={{
+                        color: includeJugaad
+                          ? isDark
+                            ? '#FDE047'
+                            : '#92400E'
+                          : 'var(--text-primary)',
+                      }}
+                    >
+                      Include Desi Jugaad
+                    </p>
+                    <p
+                      className="text-[10.5px] font-medium truncate mt-0.5"
+                      style={{
+                        color: includeJugaad
+                          ? isDark
+                            ? '#FCD34D'
+                            : '#B45309'
+                          : 'var(--text-secondary)',
+                      }}
+                    >
+                      {includeJugaad
+                        ? 'Backpack, bucket, bottles, towel & stairs ON'
+                        : 'Strictly zero-item bodyweight only'}
+                    </p>
+                  </div>
+                  <span
+                    className="relative w-10 h-6 rounded-full shrink-0"
+                    style={{
+                      backgroundColor: includeJugaad
+                        ? '#D97706'
+                        : isDark
+                        ? '#2D3545'
+                        : '#CBD5E1',
+                      transition: 'background-color 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    }}
+                    aria-hidden="true"
+                  >
+                    <span
+                      className="absolute top-0.5 left-0.5 w-5 h-5 rounded-full bg-white shadow-sm"
+                      style={{
+                        transform: includeJugaad ? 'translate3d(16px, 0, 0)' : 'translate3d(0, 0, 0)',
+                        transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+                      }}
+                    />
+                  </span>
+                </button>
+              )}
             </section>
 
             {/* Step 2: Experience Level */}

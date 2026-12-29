@@ -100,6 +100,32 @@ const MODERATE_COMPOUND_IDS = new Set<string>([
   'tricep-dips',
 ]);
 
+const JUGAAD_HEAVY_IDS = new Set<string>([
+  'jugaad-backpack-squat',
+  'jugaad-backpack-row',
+  'jugaad-bucket-row',
+  'jugaad-backpack-pushups',
+  'jugaad-stair-step-up',
+]);
+
+const JUGAAD_MOD_ISOLATION_IDS = new Set<string>([
+  'jugaad-backpack-curl',
+  'jugaad-bucket-curl',
+  'jugaad-leg-towel-curl',
+  'jugaad-towel-floor-pull',
+  'jugaad-bottle-lateral-raise',
+  'jugaad-bottle-rear-delt-fly',
+  'jugaad-bucket-shrugs',
+  'jugaad-backpack-oh-tricep',
+  'jugaad-towel-hamstring-curl',
+  'jugaad-backpack-calf-raise',
+]);
+
+const JUGAAD_GRIP_IDS = new Set<string>([
+  'jugaad-towel-wring',
+  'jugaad-bucket-hold-wrist',
+]);
+
 const HEAVY_COMPOUND_REGEX =
   /\b(squat|deadlift|bench press|overhead press|barbell row|bent-over row|t-bar|leg press|pull-?up|chin-?up|hip thrust)\b/i;
 
@@ -199,11 +225,25 @@ function classifyMovement(
   return 'isolation';
 }
 
-function getDefaultRestSec(kind: 'heavy' | 'moderate' | 'isolation', isFinisher?: boolean): number {
+function getDefaultRestSec(
+  id: string,
+  kind: 'heavy' | 'moderate' | 'isolation',
+  isFinisher?: boolean
+): number {
   if (isFinisher) return 60;
+  if (JUGAAD_HEAVY_IDS.has(id)) return 75;
+  if (JUGAAD_MOD_ISOLATION_IDS.has(id)) return 60;
+  if (JUGAAD_GRIP_IDS.has(id)) return 45;
   if (kind === 'heavy') return 120;
   if (kind === 'moderate') return 90;
   return 60;
+}
+
+function getExerciseActiveMet(id: string, fallbackActiveMET: number): number {
+  if (JUGAAD_HEAVY_IDS.has(id)) return 8.4;
+  if (JUGAAD_MOD_ISOLATION_IDS.has(id)) return 7.0;
+  if (JUGAAD_GRIP_IDS.has(id)) return 6.2;
+  return fallbackActiveMET;
 }
 
 function getActiveSecPerSet(
@@ -305,6 +345,7 @@ export function calculateWorkoutSummary(
   let totalSets = 0;
   let totalActiveSec = 0;
   let totalRestSec = 0;
+  let weightedActiveMetMin = 0;
 
   validItems.forEach((item, idx) => {
     const sets = Math.max(1, Math.round(item.sets));
@@ -313,11 +354,13 @@ export function calculateWorkoutSummary(
     const restSec =
       typeof item.restSeconds === 'number' && Number.isFinite(item.restSeconds) && item.restSeconds > 0
         ? Math.round(item.restSeconds)
-        : getDefaultRestSec(kind, item.isFinisher);
+        : getDefaultRestSec(item.exerciseId, kind, item.isFinisher);
     const activePerSet = getActiveSecPerSet(item, kind, item.name ?? ex?.name);
+    const itemActiveSec = sets * activePerSet;
 
     totalSets += sets;
-    totalActiveSec += sets * activePerSet;
+    totalActiveSec += itemActiveSec;
+    weightedActiveMetMin += (itemActiveSec / 60) * getExerciseActiveMet(item.exerciseId, activeMET);
 
     // Intra-exercise rest between sets of this exercise
     if (sets > 1) {
@@ -336,7 +379,7 @@ export function calculateWorkoutSummary(
 
   // ACSM MET formula: kcal = MET * 3.5 * weightKg / 200 * minutes
   const kcalFactor = (3.5 * weightUsedKg) / 200;
-  const rawCalories = (activeMET * totalActiveMin + restMET * totalRestMin) * kcalFactor * bmrFactor;
+  const rawCalories = (weightedActiveMetMin + restMET * totalRestMin) * kcalFactor * bmrFactor;
 
   const avgCalories = Math.max(0, Math.round(rawCalories));
   const minCalories = Math.max(0, Math.round(rawCalories * 0.85));

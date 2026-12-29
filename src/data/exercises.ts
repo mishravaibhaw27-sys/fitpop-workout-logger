@@ -78,6 +78,55 @@ export const HOME_DUMBBELL_IDS = new Set<string>([
   'single-leg-db-calf-raise', 'seated-db-calf-raise',
 ]);
 
+// Exact 17 safe, practical Indian household ("Desi Jugaad") exercises (modes: ['home_bodyweight'])
+export const DESI_JUGAAD_IDS = new Set<string>([
+  // Biceps (3)
+  'jugaad-backpack-curl', 'jugaad-bucket-curl', 'jugaad-leg-towel-curl',
+  // Back (3)
+  'jugaad-backpack-row', 'jugaad-bucket-row', 'jugaad-towel-floor-pull',
+  // Shoulders (2)
+  'jugaad-bottle-lateral-raise', 'jugaad-bottle-rear-delt-fly',
+  // Traps (1)
+  'jugaad-bucket-shrugs',
+  // Triceps (1)
+  'jugaad-backpack-oh-tricep',
+  // Chest (1)
+  'jugaad-backpack-pushups',
+  // Forearms (2)
+  'jugaad-towel-wring', 'jugaad-bucket-hold-wrist',
+  // Legs & Glutes (3)
+  'jugaad-backpack-squat', 'jugaad-towel-hamstring-curl', 'jugaad-stair-step-up',
+  // Calves (1)
+  'jugaad-backpack-calf-raise',
+]);
+
+// Display labels for both new Desi Jugaad exercises and enriched existing household moves
+export const JUGAAD_ITEM_LABELS: Record<string, string> = {
+  // 17 new Desi Jugaad
+  'jugaad-backpack-curl': 'Backpack',
+  'jugaad-bucket-curl': 'Bucket / Bottles',
+  'jugaad-leg-towel-curl': 'Towel / Gamcha',
+  'jugaad-backpack-row': 'Backpack',
+  'jugaad-bucket-row': 'Filled Bucket',
+  'jugaad-towel-floor-pull': 'Towel on Floor',
+  'jugaad-bottle-lateral-raise': '1–2L Bottles',
+  'jugaad-bottle-rear-delt-fly': '1–2L Bottles',
+  'jugaad-bucket-shrugs': 'Bucket / Heavy Bag',
+  'jugaad-backpack-oh-tricep': 'Backpack',
+  'jugaad-backpack-pushups': 'Backpack',
+  'jugaad-towel-wring': 'Rolled Towel',
+  'jugaad-bucket-hold-wrist': 'Bucket / Bottles',
+  'jugaad-backpack-squat': 'Backpack',
+  'jugaad-towel-hamstring-curl': 'Towel on Floor',
+  'jugaad-stair-step-up': 'Stairs / Solid Step',
+  'jugaad-backpack-calf-raise': 'Backpack + Step',
+  // Enriched existing household labels (remain pure BW eligible when toggle is OFF)
+  'inverted-row': 'Sturdy Table / Charpai',
+  'towel-isometric-curl': 'Towel / Gamcha',
+  'towel-squeeze-hold': 'Rolled Towel',
+  'bench-dips': 'Chair / Bench',
+};
+
 const BAR_REQUIRED_IDS = new Set<string>([
   'pull-ups', 'chin-ups', 'negative-chin-ups', 'dead-hang',
 ]);
@@ -85,9 +134,11 @@ const BAR_REQUIRED_IDS = new Set<string>([
 function mkEx(s: ExSpec): Exercise {
   const id = s[0];
   const loc = s[4];
+  const isJugaad = DESI_JUGAAD_IDS.has(id);
+  const jugaadItem = JUGAAD_ITEM_LABELS[id];
   const modes: WorkoutMode[] = [];
   if (loc === 'gym' || loc === 'both') modes.push('gym');
-  if (HOME_BODYWEIGHT_IDS.has(id)) modes.push('home_bodyweight');
+  if (HOME_BODYWEIGHT_IDS.has(id) || isJugaad) modes.push('home_bodyweight');
   if (HOME_DUMBBELL_IDS.has(id)) modes.push('home_dumbbells');
 
   return {
@@ -102,6 +153,8 @@ function mkEx(s: ExSpec): Exercise {
     difficulty: s[6],
     isEssential: s[7],
     isBodyweight: s[8] || undefined,
+    isJugaad: isJugaad || undefined,
+    jugaadItem,
     subRegion: s[9],
     subRegionLabel: s[10],
     movementRole: s[11],
@@ -231,8 +284,8 @@ const SPECS: ExSpec[] = [
     ['face pull', 'face pulls', 'rope face pull', 'फेस पुल', 'फेस पुल्स', 'posture pull']],
   ['inverted-row', 'Inverted Row', 'Back', 'pullup', 'home', 'bodyweight', 'beginner', true, true,
     'mid-back', 'Mid Back', 'secondary',
-    'Keep body straight under a sturdy bar/table and pull chest upward.',
-    ['inverted row', 'australian pull up', 'table row', 'bodyweight row', 'इनवर्टेड रो', 'बॉडीवेट रो']],
+    'Perform only under a heavy sturdy table or solid charpai frame tested first; keep body straight and pull chest up.',
+    ['inverted row', 'australian pull up', 'table row', 'charpai row', 'bodyweight row', 'इनवर्टेड रो', 'बॉडीवेट रो']],
   ['back-extension', 'Back Extension', 'Back', 'rdl', 'both', 'bodyweight', 'beginner', true, true,
     'lower-back', 'Lower Back', 'isolation',
     'Lift torso smoothly to straight line — avoid over-arching low back.',
@@ -741,6 +794,93 @@ const SPECS: ExSpec[] = [
     'lateral-medial', 'Lateral & Medial', 'isolation',
     'Pin elbows to sides on V-bar attachment and lock out cleanly.',
     ['v bar pushdown', 'v-bar cable pushdown', 'v bar tricep pushdown', 'वी बार पुशडाउन']],
+
+  // ================= 17 SAFE INDIAN HOUSEHOLD ("DESI JUGAAD") EXERCISES =================
+  // Biceps (3)
+  ['jugaad-backpack-curl', 'Backpack Biceps Curl', 'Biceps', 'bicep_curl', 'home', 'bodyweight', 'beginner', true, false,
+    'short-head', 'Short Head', 'isolation',
+    'Fill a bag with books or bottles; hold the top handle or straps, pin elbows, and curl with control.',
+    ['backpack biceps curl', 'backpack curl', 'bag curl', 'jhola curl', 'school bag curl', 'बैग कर्ल', 'झोला कर्ल', 'बैकपैक कर्ल']],
+  ['jugaad-bucket-curl', 'Bucket / Water Bottle Curl', 'Biceps', 'hammer_curl', 'home', 'bodyweight', 'beginner', true, false,
+    'brachialis', 'Brachialis', 'isolation',
+    'Use 2L–5L water bottles or a filled bucket with a cloth wrapped around the handle for palm comfort.',
+    ['bucket curl', 'balti curl', 'water bottle curl', 'bottle curl', 'balti bicep', 'बाल्टी कर्ल', 'बोतल कर्ल']],
+  ['jugaad-leg-towel-curl', 'Leg-Assisted Towel Curl', 'Biceps', 'concentration_curl', 'home', 'bodyweight', 'beginner', true, true,
+    'long-head', 'Long Head', 'isolation',
+    'Loop a towel under one thigh or foot while seated and curl upward against steady downward leg pressure.',
+    ['leg assisted towel curl', 'towel curl', 'gamcha curl', 'tauliya curl', 'तौलिया कर्ल', 'गमछा कर्ल']],
+
+  // Back (3)
+  ['jugaad-backpack-row', 'Backpack Bent-Over Row', 'Back', 'bent_row', 'home', 'bodyweight', 'beginner', true, false,
+    'mid-back', 'Mid Back', 'primary',
+    'Hinge flat at hips holding a loaded bag and pull toward lower ribs, squeezing shoulder blades.',
+    ['backpack bent over row', 'backpack row', 'bag row', 'jhola row', 'बैग रो', 'बैकपैक रो', 'झोला रो']],
+  ['jugaad-bucket-row', 'Single-Arm Bucket Row', 'Back', 'single_arm_row', 'home', 'bodyweight', 'beginner', true, false,
+    'lats', 'Lats', 'primary',
+    'Brace one hand on a chair or bed edge, wrap cloth on the bucket handle, and row smoothly toward your hip.',
+    ['single arm bucket row', 'bucket row', 'balti row', 'one arm balti row', 'बाल्टी रो', 'एक हाथ बाल्टी रो']],
+  ['jugaad-towel-floor-pull', 'Towel Floor Pull', 'Back', 'lat_pulldown', 'home', 'bodyweight', 'beginner', true, true,
+    'lats', 'Lats · Floor', 'secondary',
+    'Lie face down on smooth tile holding a rolled towel ahead, pull elbows down to ribs while squeezing back.',
+    ['towel floor pull', 'gamcha pull', 'tauliya floor pull', 'floor lat pull', 'तौलिया पुल', 'गमछा पुल']],
+
+  // Shoulders (2)
+  ['jugaad-bottle-lateral-raise', 'Water Bottle Lateral Raise', 'Shoulders', 'lateral_raise', 'home', 'bodyweight', 'beginner', true, false,
+    'side-delt', 'Side Delt', 'isolation',
+    'Raise filled bottles softly out to the sides to shoulder height with a slight elbow bend; lower in 2–3s.',
+    ['water bottle lateral raise', 'bottle lateral raise', 'bottle side raise', 'बोतल लैटरल रेज', 'पानी बोतल साइड रेज']],
+  ['jugaad-bottle-rear-delt-fly', 'Water Bottle Rear Delt Fly', 'Shoulders', 'rear_delt_fly', 'home', 'bodyweight', 'beginner', true, false,
+    'rear-delt', 'Rear Delt', 'isolation',
+    'Hinge torso forward and open bottles wide squeezing rear delts without shrugging.',
+    ['water bottle rear delt fly', 'bottle rear delt', 'bottle fly', 'बोतल रियर डेल्ट फ्लाई']],
+
+  // Traps (1)
+  ['jugaad-bucket-shrugs', 'Loaded Bucket / Bag Shrugs', 'Traps', 'rdl', 'home', 'bodyweight', 'beginner', true, false,
+    'upper-traps', 'Upper Traps', 'secondary',
+    'Hold heavy filled bags or buckets at sides with wrapped cloth, lift shoulders straight up, pause 1s.',
+    ['bucket shrugs', 'balti shrugs', 'bag shrugs', 'jhola shrugs', 'बाल्टी श्रग्स', 'बैग श्रग्स']],
+
+  // Triceps (1)
+  ['jugaad-backpack-oh-tricep', 'Backpack Overhead Tricep Extension', 'Triceps', 'skull_crusher', 'home', 'bodyweight', 'beginner', true, false,
+    'long-head', 'Long Head', 'isolation',
+    'Hold a loaded bag behind your head with elbows pointing up and extend forearms overhead.',
+    ['backpack overhead tricep extension', 'bag tricep extension', 'jhola tricep', 'बैग ट्राइसेप एक्सटेंशन']],
+
+  // Chest (1)
+  ['jugaad-backpack-pushups', 'Backpack-Weighted Push-Ups', 'Chest', 'pushup', 'home', 'bodyweight', 'advanced', true, false,
+    'mid', 'Mid Chest · Loaded', 'primary',
+    'Wear a snug loaded backpack flat across your upper back for extra resistance; keep core tight.',
+    ['backpack weighted push ups', 'weighted pushups', 'bag push up', 'बैग पुश अप्स', 'वेटेड पुश अप्स']],
+
+  // Forearms (2)
+  ['jugaad-towel-wring', 'Towel Wring / Twist', 'Forearms', 'hammer_curl', 'home', 'bodyweight', 'beginner', true, true,
+    'flexors', 'Flexors · Grip', 'isolation',
+    'Grip a thick rolled towel (gamcha) and twist hard in opposite directions slowly, alternating wrists.',
+    ['towel wring', 'towel twist', 'gamcha twist', 'tauliya twist', 'तौलिया ट्विस्ट', 'गमछा मरोड़ना']],
+  ['jugaad-bucket-hold-wrist', 'Bucket Hold / Bottle Wrist Curl', 'Forearms', 'bicep_curl', 'home', 'bodyweight', 'beginner', true, false,
+    'grip', 'Grip & Wrist', 'isolation',
+    'Wrap cloth on handle for timed heavy grip holds or rest forearms on knees for controlled wrist curls.',
+    ['bucket hold', 'balti hold', 'bottle wrist curl', 'gamcha balti hold', 'बाल्टी होल्ड', 'बोतल रिस्ट कर्ल']],
+
+  // Legs & Glutes (3)
+  ['jugaad-backpack-squat', 'Backpack Front / Goblet Squat', 'Legs', 'squat', 'home', 'bodyweight', 'intermediate', true, false,
+    'quads', 'Quads Compound', 'primary',
+    'Hug a loaded bag firmly at chest height (or wear tightly) and squat deep with knees tracking toes.',
+    ['backpack squat', 'bag squat', 'jhola squat', 'home goblet squat', 'बैग स्क्वाट', 'बैकपैक स्क्वाट']],
+  ['jugaad-towel-hamstring-curl', 'Towel Floor Hamstring Curl', 'Legs', 'leg_curl', 'home', 'bodyweight', 'beginner', true, true,
+    'hamstrings', 'Hamstrings', 'isolation',
+    'Lie on your back with heels on a towel over smooth tile; lift hips and slide heels slowly inward.',
+    ['towel floor hamstring curl', 'towel hamstring curl', 'gamcha hamstring', 'tauliya leg curl', 'तौलिया हैमस्ट्रिंग कर्ल']],
+  ['jugaad-stair-step-up', 'Stair / Solid Step Step-Up', 'Glutes', 'lunges', 'home', 'bodyweight', 'beginner', true, true,
+    'glute-max', 'Glute Max', 'primary',
+    'Test step stability first; drive through the front heel on a stair or sturdy platform without pushing off the back toe.',
+    ['stair step up', 'seedhi step up', 'solid step up', 'step ups', 'सीढ़ी स्टेप अप', 'स्टेप अप्स']],
+
+  // Calves (1)
+  ['jugaad-backpack-calf-raise', 'Backpack Single-Leg Calf Raise', 'Calves', 'squat', 'home', 'bodyweight', 'intermediate', true, false,
+    'gastrocnemius', 'Standing · Gastroc', 'secondary',
+    'Hold a sturdy wall with one hand, wear/hold a bag, drop heel low off a step edge, pause at top.',
+    ['backpack single leg calf raise', 'bag calf raise', 'seedhi calf raise', 'deewar calf raise', 'बैग काफ रेज', 'सीढ़ी काफ रेज']],
 ];
 
 export const SEEDED_EXERCISES: Exercise[] = SPECS.map(mkEx);

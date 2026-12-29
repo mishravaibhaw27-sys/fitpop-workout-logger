@@ -112,6 +112,8 @@ export interface Exercise {
   subRegionLabel?: string;
   movementRole?: MovementRole;
   isCustom?: boolean;
+  isJugaad?: boolean;
+  jugaadItem?: string;
   usageCount?: number;
   lastLoggedAt?: string | null;
 }
@@ -153,11 +155,13 @@ export interface GuideExerciseEntry {
 }
 
 export interface SavedWorkoutGuide {
-  key: string; // canonical: gym__level__intensity__focus__sortedMuscles (legacy keys still readable)
+  key: string; // canonical: mode__level__intensity__focus__sortedMuscles (optional __nojug when Desi Jugaad OFF)
   location: GuideLocation;
   level: GuideLevel;
   intensity?: GuideIntensity;
   focus?: GuideFocus;
+  engineVersion?: number;
+  includeJugaad?: boolean;
   muscleGroups: Array<GuideMuscle | 'Core'>;
   title: string; // e.g. "Back & Biceps"
   entries: GuideExerciseEntry[];
