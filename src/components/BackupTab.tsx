@@ -212,12 +212,12 @@ export function BackupTab({
   };
 
   return (
-    <div className="pb-28">
+    <div className="pb-island-nav">
       {/* Solid Crisp Header */}
       <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-3">
         <div className="max-w-lg mx-auto pt-2.5 flex items-center justify-between gap-2">
           <div>
-            <h1 className="font-display text-[26px] font-bold leading-none flex items-center gap-2">
+            <h1 className="font-display text-[24px] font-bold leading-none flex items-center gap-2">
               <ShieldCheck className="w-6 h-6 text-emerald-500" />
               Backup & Transfer
             </h1>
@@ -232,8 +232,8 @@ export function BackupTab({
               triggerHaptic('tap');
               onToggleTheme();
             }}
-            className="h-10 px-3 rounded-xl surface-soft flex items-center gap-1.5 text-xs font-bold shrink-0 tap-bounce"
-            style={{ color: isDark ? '#FACC15' : '#475569' }}
+            className="h-10 px-3.5 rounded-full surface-soft flex items-center gap-1.5 text-xs font-bold shrink-0 tap-bounce"
+            style={{ color: isDark ? '#F59E0B' : '#475569' }}
             aria-label={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
           >
             {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -244,7 +244,7 @@ export function BackupTab({
 
       <main className="px-4 pt-3.5 max-w-lg mx-auto space-y-4">
         {/* Quiet Preferences: Change Name & Voice Language */}
-        <section className="surface-card rounded-2xl px-4 py-2 divide-y" style={{ borderColor: 'var(--border)' }}>
+        <section className="surface-card rounded-[26px] px-4 py-2 divide-y" style={{ borderColor: 'var(--border)' }}>
           <div className="py-2.5 flex items-center justify-between gap-3">
             {editingName ? (
               <form
@@ -438,7 +438,7 @@ export function BackupTab({
             whileTap={{ scale: 0.96 }}
             id="copy-all-data-btn"
             onClick={handleCopyAll}
-            className="w-full min-h-[52px] rounded-2xl text-white font-display text-[17px] font-bold flex items-center justify-center gap-2 shadow-lg"
+            className="w-full min-h-[52px] rounded-full text-white font-display text-[17px] font-bold flex items-center justify-center gap-2 shadow-lg"
             style={{
               background: copiedFlag
                 ? 'linear-gradient(135deg, #047857 0%, #059669 100%)'
@@ -465,7 +465,7 @@ export function BackupTab({
                 value={generatedCode}
                 onFocus={(e) => e.currentTarget.select()}
                 rows={2}
-                className="w-full rounded-2xl surface-soft px-3 py-2 text-[13px] font-mono break-all outline-none border"
+                className="w-full rounded-[20px] surface-soft px-3.5 py-2.5 text-[13px] font-mono break-all outline-none border"
                 style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
                 aria-label="Generated backup transfer code"
               />
@@ -490,7 +490,7 @@ export function BackupTab({
               }}
               placeholder="Paste WLK1:... transfer code or JSON backup here"
               rows={3}
-              className="w-full rounded-2xl surface-soft px-3.5 py-2.5 font-mono outline-none border"
+              className="w-full rounded-[20px] surface-soft px-3.5 py-2.5 font-mono outline-none border"
               style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
             />
             <motion.button
@@ -499,7 +499,7 @@ export function BackupTab({
               id="preview-paste-btn"
               onClick={handlePreviewPaste}
               disabled={!pasteInput.trim()}
-              className="w-full min-h-[46px] rounded-2xl font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-45"
+              className="w-full min-h-[46px] rounded-full font-bold text-sm flex items-center justify-center gap-2 disabled:opacity-45"
               style={{
                 backgroundColor: isDark ? '#122A22' : '#E7FAF2',
                 color: isDark ? '#6EE7B7' : '#047857',
@@ -515,7 +515,7 @@ export function BackupTab({
         {errorMsg && (
           <div
             role="alert"
-            className="rounded-3xl p-4 flex items-start gap-2.5 border"
+            className="rounded-[24px] p-4 flex items-start gap-2.5 border"
             style={{
               backgroundColor: isDark ? '#331A22' : '#FFF1F2',
               borderColor: isDark ? '#7F1D1D' : '#FECDD3',
@@ -533,7 +533,7 @@ export function BackupTab({
         {preview && (
           <section
             id="backup-preview-card"
-            className="surface-card rounded-[28px] p-4 space-y-3 border-2"
+            className="surface-card rounded-[26px] p-4 space-y-3 border-2"
             style={{ borderColor: '#10B981' }}
           >
             <div className="flex items-start justify-between">
@@ -557,7 +557,7 @@ export function BackupTab({
               </button>
             </div>
 
-            <div className="surface-soft rounded-2xl p-3 text-sm font-semibold space-y-1 tabular-nums">
+            <div className="surface-soft rounded-[20px] p-3 text-sm font-semibold space-y-1 tabular-nums">
               <p>
                 Found <strong>{preview.customExerciseCount}</strong> custom ex.,{' '}
                 <strong>{preview.logCount}</strong> quick logs &{' '}
@@ -577,7 +577,7 @@ export function BackupTab({
                 whileTap={{ scale: 0.95 }}
                 id="restore-merge-btn"
                 onClick={confirmMerge}
-                className="min-h-[48px] rounded-2xl text-white font-bold text-sm flex items-center justify-center gap-1.5"
+                className="min-h-[48px] rounded-full text-white font-bold text-sm flex items-center justify-center gap-1.5"
                 style={{ background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)' }}
               >
                 <Layers className="w-4 h-4" />
@@ -588,7 +588,7 @@ export function BackupTab({
                 whileTap={{ scale: 0.95 }}
                 id="restore-replace-btn"
                 onClick={confirmReplace}
-                className="min-h-[48px] rounded-2xl text-white font-bold text-sm flex items-center justify-center gap-1.5"
+                className="min-h-[48px] rounded-full text-white font-bold text-sm flex items-center justify-center gap-1.5"
                 style={{ background: 'linear-gradient(135deg, #EA580C 0%, #F59E0B 100%)' }}
               >
                 <RefreshCw className="w-4 h-4" />
@@ -599,7 +599,7 @@ export function BackupTab({
         )}
 
         {/* File Backup (.json) & CSV */}
-        <section className="surface-card rounded-[28px] p-4 space-y-3">
+        <section className="surface-card rounded-[26px] p-4 space-y-3">
           <h2 className="font-display text-lg font-bold">File Backup & Spreadsheet</h2>
           <div className="grid grid-cols-2 gap-2.5">
             <motion.button
@@ -607,7 +607,7 @@ export function BackupTab({
               whileTap={{ scale: 0.96 }}
               id="download-json-btn"
               onClick={handleDownloadJson}
-              className="min-h-[52px] rounded-2xl font-bold text-sm flex items-center justify-center gap-2 surface-soft"
+              className="min-h-[48px] rounded-full font-bold text-sm flex items-center justify-center gap-2 surface-soft"
             >
               <Download className="w-4 h-4 text-blue-500" />
               Download .json
@@ -617,7 +617,7 @@ export function BackupTab({
               whileTap={{ scale: 0.96 }}
               id="upload-json-btn"
               onClick={() => fileInputRef.current?.click()}
-              className="min-h-[52px] rounded-2xl font-bold text-sm flex items-center justify-center gap-2 surface-soft"
+              className="min-h-[48px] rounded-full font-bold text-sm flex items-center justify-center gap-2 surface-soft"
             >
               <Upload className="w-4 h-4 text-emerald-500" />
               Upload .json
@@ -636,7 +636,7 @@ export function BackupTab({
             id="download-csv-btn"
             onClick={handleDownloadCsv}
             disabled={state.logs.length === 0}
-            className="w-full min-h-[46px] rounded-2xl font-bold text-sm flex items-center justify-center gap-2 border disabled:opacity-45"
+            className="w-full min-h-[46px] rounded-full font-bold text-sm flex items-center justify-center gap-2 border disabled:opacity-45"
             style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
           >
             <FileSpreadsheet className="w-4 h-4 text-amber-500" />
@@ -645,7 +645,7 @@ export function BackupTab({
         </section>
 
         {/* Danger Zone */}
-        <section className="surface-card rounded-[28px] p-4 flex items-center justify-between gap-3">
+        <section className="surface-card rounded-[26px] p-4 flex items-center justify-between gap-3">
           <div>
             <h2 className="font-display text-base font-bold text-rose-600 dark:text-rose-400">
               Reset All Data
@@ -661,7 +661,7 @@ export function BackupTab({
               setConfirmReset(true);
               setResetConfirmText('');
             }}
-            className="px-4 min-h-[44px] rounded-2xl bg-rose-500/12 text-rose-600 dark:text-rose-400 font-bold text-xs shrink-0 flex items-center gap-1.5"
+            className="px-4 min-h-[42px] rounded-full bg-rose-500/12 text-rose-600 dark:text-rose-400 font-bold text-xs shrink-0 flex items-center gap-1.5"
           >
             <Trash2 className="w-4 h-4" />
             Reset
@@ -675,11 +675,11 @@ export function BackupTab({
           onClick={() => setConfirmReset(false)}
         >
           <div
-            className="surface-solid rounded-[28px] p-5 w-full max-w-sm space-y-4"
+            className="surface-solid rounded-[30px] p-5 w-full max-w-sm space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-rose-500/15 text-rose-600 flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-full bg-rose-500/15 text-rose-600 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-6 h-6" />
               </div>
               <div>
@@ -695,7 +695,7 @@ export function BackupTab({
               value={resetConfirmText}
               onChange={(e) => setResetConfirmText(e.target.value)}
               placeholder="Type RESET"
-              className="w-full h-[46px] rounded-2xl surface-soft px-3.5 font-bold outline-none border"
+              className="w-full h-[46px] rounded-full surface-soft px-4 font-bold outline-none border"
               style={{ borderColor: 'var(--border-subtle)' }}
             />
 
@@ -703,7 +703,7 @@ export function BackupTab({
               <button
                 type="button"
                 onClick={() => setConfirmReset(false)}
-                className="min-h-[46px] rounded-2xl surface-soft font-bold text-sm"
+                className="min-h-[46px] rounded-full surface-soft font-bold text-sm"
               >
                 Cancel
               </button>
@@ -717,7 +717,7 @@ export function BackupTab({
                   setGeneratedCode('');
                   onNotify('All data cleared', 'Your app is fresh and ready.', 'info');
                 }}
-                className="min-h-[46px] rounded-2xl bg-rose-600 text-white font-bold text-sm disabled:opacity-40"
+                className="min-h-[46px] rounded-full bg-rose-600 text-white font-bold text-sm disabled:opacity-40"
               >
                 Delete All
               </button>

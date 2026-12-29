@@ -173,7 +173,7 @@ export function VoiceOverlay({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22 }}
-          className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center"
+          className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center p-2.5"
           onClick={() => {
             stopListening();
             onClose();
@@ -196,7 +196,7 @@ export function VoiceOverlay({
                 onClose();
               }
             }}
-            className="w-full max-w-lg rounded-t-[34px] px-5 pt-2.5 pb-6 pb-safe space-y-4 surface-solid"
+            className="w-full max-w-lg rounded-[30px] px-5 pt-2.5 pb-6 pb-safe space-y-4 surface-solid"
             style={{
               backgroundColor: 'var(--bg-surface-solid)',
               color: 'var(--text-primary)',

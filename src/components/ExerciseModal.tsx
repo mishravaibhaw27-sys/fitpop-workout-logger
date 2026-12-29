@@ -6,7 +6,7 @@ import { MUSCLE_ORDER, getDisplayMuscleGroup, getMuscleTheme } from '../data/mus
 import type { AnimationKey, Exercise, MuscleGroup, ThemeMode } from '../types/workout';
 import { createId } from '../utils/date';
 import { triggerHaptic } from '../utils/haptics';
-import { ExerciseCartoon } from './ExerciseCartoon';
+import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 
 interface ExerciseModalProps {
   isOpen: boolean;
@@ -97,7 +97,7 @@ export function ExerciseModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center"
+          className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center p-2.5 sm:p-4"
           onClick={onClose}
           role="dialog"
           aria-modal="true"
@@ -108,13 +108,17 @@ export function ExerciseModal({
             animate={{ y: 0, scale: 1 }}
             exit={{ y: '100%', scale: 0.96 }}
             transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-            className="w-full max-w-lg rounded-t-[32px] sm:rounded-[32px] p-5 pb-safe max-h-[90dvh] overflow-y-auto space-y-4 surface-solid"
+            className="w-full max-w-lg rounded-[30px] p-5 pb-safe max-h-[90dvh] overflow-y-auto space-y-4 surface-solid"
             style={{
               backgroundColor: 'var(--bg-surface-solid)',
               color: 'var(--text-primary)',
             }}
             onClick={(e) => e.stopPropagation()}
           >
+            <div className="flex justify-center -mt-2 pb-0.5">
+              <div className="w-11 h-1.5 rounded-full bg-slate-300/80 dark:bg-slate-600/80" />
+            </div>
+
             <div className="flex items-center justify-between">
               <h2 className="font-display text-xl font-bold">
                 {isBuiltInEdit
@@ -134,21 +138,16 @@ export function ExerciseModal({
               </motion.button>
             </div>
 
-            <div
-              className="h-[136px] rounded-3xl p-2 flex items-center justify-center"
-              style={{
-                backgroundColor: isDark ? mTheme.softDark : mTheme.softLight,
-                border: `1px solid ${isDark ? mTheme.borderDark : mTheme.borderLight}`,
-              }}
-            >
-              <ExerciseCartoon
-                animationKey={animationKey}
-                muscleGroup={muscleGroup}
-                gifUrl={gifUrl.trim() || undefined}
-                alt="Preview"
-                className="max-h-full max-w-[200px]"
-              />
-            </div>
+            <ExerciseStageBackdrop
+              animationKey={animationKey}
+              muscleGroup={muscleGroup}
+              isDark={isDark}
+              variant="detail"
+              gifUrl={gifUrl.trim() || undefined}
+              alt="Preview"
+              className="h-[144px] rounded-[22px] p-2"
+              cartoonClassName="max-h-full max-w-[205px]"
+            />
 
             <form onSubmit={handleSubmit} className="space-y-3.5">
               {!isBuiltInEdit && (

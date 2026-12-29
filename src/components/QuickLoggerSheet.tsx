@@ -18,7 +18,7 @@ import type { Exercise, ThemeMode, WeightUnit, WorkoutLog } from '../types/worko
 import { getTodayStr, getYesterdayStr, parseLocalDate } from '../utils/date';
 import { triggerHaptic } from '../utils/haptics';
 import { scoreExerciseMatch, smartSortScore } from '../utils/search';
-import { ExerciseCartoon } from './ExerciseCartoon';
+import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { SparklineChart } from './SparklineChart';
 
 interface QuickLoggerSheetProps {
@@ -357,7 +357,7 @@ export function QuickLoggerSheet({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22 }}
-          className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center"
+          className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center p-2"
           onClick={onClose}
           role="dialog"
           aria-modal="true"
@@ -376,7 +376,7 @@ export function QuickLoggerSheet({
                 onClose();
               }
             }}
-            className="w-full max-w-lg rounded-t-[34px] max-h-[93dvh] flex flex-col overflow-hidden surface-solid"
+            className="w-full max-w-lg rounded-[30px] max-h-[92dvh] flex flex-col overflow-hidden surface-solid"
             style={{
               backgroundColor: 'var(--bg-surface-solid)',
               color: 'var(--text-primary)',
@@ -504,26 +504,21 @@ export function QuickLoggerSheet({
                 )}
               </AnimatePresence>
 
-              {/* Elevated Larger Animation Stage with Play/Pause + 0.5x Slow-Mo */}
-              <div
-                className="relative rounded-[28px] h-[156px] p-2.5 flex items-center justify-center overflow-hidden"
-                style={{
-                  backgroundColor: isDark ? mTheme.softDark : mTheme.softLight,
-                  border: `1px solid ${isDark ? mTheme.borderDark : mTheme.borderLight}`,
-                }}
+              {/* Elevated Larger Studio Animation Stage with Play/Pause + 0.5x Slow-Mo */}
+              <ExerciseStageBackdrop
+                animationKey={selectedExercise.animationKey}
+                muscleGroup={selectedExercise.muscleGroup}
+                isDark={isDark}
+                variant="detail"
+                gifUrl={selectedExercise.gifUrl}
+                alt={selectedExercise.name}
+                paused={animPaused}
+                speed={animSpeed}
+                className="rounded-[22px] h-[166px] p-2"
+                cartoonClassName="max-w-[232px] pb-3"
               >
-                <ExerciseCartoon
-                  animationKey={selectedExercise.animationKey}
-                  muscleGroup={selectedExercise.muscleGroup}
-                  gifUrl={selectedExercise.gifUrl}
-                  alt={selectedExercise.name}
-                  paused={animPaused}
-                  speed={animSpeed}
-                  className="max-w-[230px]"
-                />
-
-                {/* Clean Animation Controls */}
-                <div className="absolute bottom-2.5 right-2.5 flex items-center gap-1.5">
+                {/* Clean Solid Animation Controls */}
+                <div className="absolute bottom-2.5 right-2.5 z-20 flex items-center gap-1.5">
                   <motion.button
                     type="button"
                     id="anim-speed-toggle"
@@ -535,8 +530,12 @@ export function QuickLoggerSheet({
                     className="h-8 px-2.5 rounded-full text-[11.5px] font-extrabold tabular-nums shadow-sm"
                     style={{
                       backgroundColor:
-                        animSpeed === 0.5 ? mTheme.primary : isDark ? 'rgba(16,19,28,0.7)' : 'rgba(255,255,255,0.88)',
+                        animSpeed === 0.5 ? mTheme.primary : isDark ? '#161B24' : '#FFFFFF',
                       color: animSpeed === 0.5 ? '#FFFFFF' : 'var(--text-primary)',
+                      border:
+                        animSpeed === 0.5
+                          ? 'none'
+                          : `1px solid ${isDark ? '#262E3D' : 'rgba(16,24,40,0.08)'}`,
                     }}
                   >
                     {animSpeed === 0.5 ? '0.5× Slow' : '1×'}
@@ -551,24 +550,29 @@ export function QuickLoggerSheet({
                     }}
                     className="w-8 h-8 rounded-full flex items-center justify-center shadow-sm"
                     style={{
-                      backgroundColor: isDark ? 'rgba(16,19,28,0.7)' : 'rgba(255,255,255,0.88)',
+                      backgroundColor: isDark ? '#161B24' : '#FFFFFF',
                       color: mTheme.primary,
+                      border: `1px solid ${isDark ? '#262E3D' : 'rgba(16,24,40,0.08)'}`,
                     }}
                     aria-label={animPaused ? 'Play animation' : 'Pause animation'}
                   >
-                    {animPaused ? <Play className="w-4 h-4 ml-0.5" fill="currentColor" /> : <Pause className="w-4 h-4" fill="currentColor" />}
+                    {animPaused ? (
+                      <Play className="w-4 h-4 ml-0.5" fill="currentColor" />
+                    ) : (
+                      <Pause className="w-4 h-4" fill="currentColor" />
+                    )}
                   </motion.button>
                 </div>
 
                 {selectedExercise.tip && (
                   <p
-                    className="absolute bottom-2.5 left-3 right-28 text-[11px] font-semibold line-clamp-1"
+                    className="absolute bottom-2.5 left-3 right-28 z-20 text-[11px] font-semibold line-clamp-1"
                     style={{ color: isDark ? mTheme.textDark : mTheme.textLight }}
                   >
                     {selectedExercise.tip}
                   </p>
                 )}
-              </div>
+              </ExerciseStageBackdrop>
 
               {/* 3-Pill Summary: Last · Best PR · Total Logged */}
               <div className="grid grid-cols-3 gap-2">

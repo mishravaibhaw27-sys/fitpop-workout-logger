@@ -3,6 +3,16 @@ import type { Exercise, MuscleGroup } from '../types/workout';
 export type ResolvedMuscleGroup = Exclude<MuscleGroup, 'Arms'>;
 export type ProgressCategory = 'All' | ResolvedMuscleGroup;
 
+export interface StagePalette {
+  top: string;
+  bottom: string;
+  floor: string;
+  horizon: string;
+  arch: string;
+  archOpacity: number;
+  detailColor: string;
+}
+
 export interface MuscleTheme {
   id: MuscleGroup;
   label: string;
@@ -18,6 +28,8 @@ export interface MuscleTheme {
   textDark: string;
   dot: string;
   emoji: string;
+  stageLight: StagePalette;
+  stageDark: StagePalette;
 }
 
 export const MUSCLE_ORDER: ResolvedMuscleGroup[] = [
@@ -35,6 +47,26 @@ export const PROGRESS_CATEGORY_ORDER: ProgressCategory[] = [
   ...MUSCLE_ORDER,
 ];
 
+const ARMS_STAGE_LIGHT: StagePalette = {
+  top: '#FDF2F8',
+  bottom: '#F9DCEB',
+  floor: '#F2C6DD',
+  horizon: 'rgba(190, 24, 93, 0.14)',
+  arch: '#FFFFFF',
+  archOpacity: 0.50,
+  detailColor: '#BE185D',
+};
+
+const ARMS_STAGE_DARK: StagePalette = {
+  top: '#261B26',
+  bottom: '#1D151E',
+  floor: '#18111A',
+  horizon: 'rgba(244, 114, 182, 0.16)',
+  arch: '#3D273B',
+  archOpacity: 0.85,
+  detailColor: '#F472B6',
+};
+
 export const MUSCLE_THEMES: Record<MuscleGroup, MuscleTheme> = {
   Chest: {
     id: 'Chest',
@@ -43,14 +75,32 @@ export const MUSCLE_THEMES: Record<MuscleGroup, MuscleTheme> = {
     primary: '#E5484D',
     secondary: '#FF8A7A',
     gradient: 'linear-gradient(135deg, #E5484D 0%, #F97362 100%)',
-    softLight: '#FFF1EE',
-    softDark: '#26191A',
+    softLight: '#FFF4F0',
+    softDark: '#241C20',
     borderLight: '#FFE0D8',
-    borderDark: '#3A2324',
+    borderDark: '#3A272D',
     textLight: '#C9373D',
     textDark: '#FCA5A5',
     dot: '#E5484D',
     emoji: '🔥',
+    stageLight: {
+      top: '#FFF4F0',
+      bottom: '#FFE5DC',
+      floor: '#F9D6C9',
+      horizon: 'rgba(201, 55, 61, 0.14)',
+      arch: '#FFFFFF',
+      archOpacity: 0.52,
+      detailColor: '#C9373D',
+    },
+    stageDark: {
+      top: '#241C20',
+      bottom: '#1B161B',
+      floor: '#171217',
+      horizon: 'rgba(255, 138, 122, 0.16)',
+      arch: '#3A272D',
+      archOpacity: 0.85,
+      detailColor: '#FF8A7A',
+    },
   },
   Back: {
     id: 'Back',
@@ -59,14 +109,32 @@ export const MUSCLE_THEMES: Record<MuscleGroup, MuscleTheme> = {
     primary: '#2563EB',
     secondary: '#60A5FA',
     gradient: 'linear-gradient(135deg, #2563EB 0%, #3B82F6 100%)',
-    softLight: '#EEF5FF',
-    softDark: '#162033',
+    softLight: '#F0F7FF',
+    softDark: '#182230',
     borderLight: '#D8E7FF',
-    borderDark: '#233352',
+    borderDark: '#25374D',
     textLight: '#1D4ED8',
     textDark: '#93C5FD',
     dot: '#2563EB',
     emoji: '⚡',
+    stageLight: {
+      top: '#F0F7FF',
+      bottom: '#DCEBFF',
+      floor: '#CBE0FB',
+      horizon: 'rgba(29, 78, 216, 0.14)',
+      arch: '#FFFFFF',
+      archOpacity: 0.54,
+      detailColor: '#1D4ED8',
+    },
+    stageDark: {
+      top: '#182230',
+      bottom: '#131B27',
+      floor: '#101722',
+      horizon: 'rgba(96, 165, 250, 0.16)',
+      arch: '#25374D',
+      archOpacity: 0.88,
+      detailColor: '#60A5FA',
+    },
   },
   Biceps: {
     id: 'Biceps',
@@ -76,13 +144,15 @@ export const MUSCLE_THEMES: Record<MuscleGroup, MuscleTheme> = {
     secondary: '#F472B6',
     gradient: 'linear-gradient(135deg, #DB2777 0%, #EC4899 100%)',
     softLight: '#FDF2F8',
-    softDark: '#2B1825',
+    softDark: '#261B26',
     borderLight: '#FADAE9',
-    borderDark: '#47253B',
+    borderDark: '#3D273B',
     textLight: '#BE185D',
     textDark: '#F9A8D4',
     dot: '#EC4899',
     emoji: '💪',
+    stageLight: ARMS_STAGE_LIGHT,
+    stageDark: ARMS_STAGE_DARK,
   },
   Triceps: {
     id: 'Triceps',
@@ -91,14 +161,16 @@ export const MUSCLE_THEMES: Record<MuscleGroup, MuscleTheme> = {
     primary: '#0D9488',
     secondary: '#2DD4BF',
     gradient: 'linear-gradient(135deg, #0F766E 0%, #0D9488 100%)',
-    softLight: '#F0FDFA',
-    softDark: '#122726',
-    borderLight: '#CCFBF1',
-    borderDark: '#1C3F3D',
+    softLight: '#FDF2F8',
+    softDark: '#261B26',
+    borderLight: '#FADAE9',
+    borderDark: '#3D273B',
     textLight: '#0F766E',
     textDark: '#5EEAD4',
     dot: '#0D9488',
     emoji: '🦾',
+    stageLight: ARMS_STAGE_LIGHT,
+    stageDark: ARMS_STAGE_DARK,
   },
   Legs: {
     id: 'Legs',
@@ -107,14 +179,32 @@ export const MUSCLE_THEMES: Record<MuscleGroup, MuscleTheme> = {
     primary: '#10B981',
     secondary: '#34D399',
     gradient: 'linear-gradient(135deg, #059669 0%, #10B981 100%)',
-    softLight: '#ECFDF5',
-    softDark: '#122620',
+    softLight: '#EFFDF5',
+    softDark: '#162622',
     borderLight: '#CCF6E2',
-    borderDark: '#1D3D33',
+    borderDark: '#213B34',
     textLight: '#047857',
     textDark: '#6EE7B7',
     dot: '#10B981',
     emoji: '🦵',
+    stageLight: {
+      top: '#EFFDF5',
+      bottom: '#D5F5E3',
+      floor: '#BDEBD1',
+      horizon: 'rgba(4, 120, 87, 0.14)',
+      arch: '#FFFFFF',
+      archOpacity: 0.50,
+      detailColor: '#047857',
+    },
+    stageDark: {
+      top: '#162622',
+      bottom: '#121E1C',
+      floor: '#0F1917',
+      horizon: 'rgba(52, 211, 153, 0.16)',
+      arch: '#213B34',
+      archOpacity: 0.88,
+      detailColor: '#34D399',
+    },
   },
   Shoulders: {
     id: 'Shoulders',
@@ -124,13 +214,31 @@ export const MUSCLE_THEMES: Record<MuscleGroup, MuscleTheme> = {
     secondary: '#A78BFA',
     gradient: 'linear-gradient(135deg, #6D4AFF 0%, #8B70FF 100%)',
     softLight: '#F5F3FF',
-    softDark: '#1E1A33',
+    softDark: '#1F1D30',
     borderLight: '#E6E1FF',
-    borderDark: '#302A52',
+    borderDark: '#302C4A',
     textLight: '#5B39E6',
     textDark: '#C4B5FD',
     dot: '#7C5CFF',
     emoji: '🎯',
+    stageLight: {
+      top: '#F5F3FF',
+      bottom: '#E4DFFF',
+      floor: '#D4CCFC',
+      horizon: 'rgba(91, 57, 230, 0.14)',
+      arch: '#FFFFFF',
+      archOpacity: 0.54,
+      detailColor: '#5B39E6',
+    },
+    stageDark: {
+      top: '#1F1D30',
+      bottom: '#181726',
+      floor: '#141320',
+      horizon: 'rgba(167, 139, 250, 0.16)',
+      arch: '#302C4A',
+      archOpacity: 0.90,
+      detailColor: '#A78BFA',
+    },
   },
   Arms: {
     id: 'Arms',
@@ -140,13 +248,15 @@ export const MUSCLE_THEMES: Record<MuscleGroup, MuscleTheme> = {
     secondary: '#F472B6',
     gradient: 'linear-gradient(135deg, #DB2777 0%, #EC4899 100%)',
     softLight: '#FDF2F8',
-    softDark: '#2B1825',
+    softDark: '#261B26',
     borderLight: '#FADAE9',
-    borderDark: '#47253B',
+    borderDark: '#3D273B',
     textLight: '#BE185D',
     textDark: '#F9A8D4',
     dot: '#EC4899',
     emoji: '💪',
+    stageLight: ARMS_STAGE_LIGHT,
+    stageDark: ARMS_STAGE_DARK,
   },
   Core: {
     id: 'Core',
@@ -156,13 +266,31 @@ export const MUSCLE_THEMES: Record<MuscleGroup, MuscleTheme> = {
     secondary: '#F59E0B',
     gradient: 'linear-gradient(135deg, #D97706 0%, #F59E0B 100%)',
     softLight: '#FFFBEB',
-    softDark: '#292112',
+    softDark: '#262118',
     borderLight: '#FCEFC0',
-    borderDark: '#45361B',
+    borderDark: '#3D3422',
     textLight: '#B45309',
     textDark: '#FCD34D',
     dot: '#F59E0B',
     emoji: '⭐',
+    stageLight: {
+      top: '#FFFBEB',
+      bottom: '#FEF0C3',
+      floor: '#FBE29D',
+      horizon: 'rgba(180, 83, 9, 0.13)',
+      arch: '#FFFFFF',
+      archOpacity: 0.50,
+      detailColor: '#B45309',
+    },
+    stageDark: {
+      top: '#262118',
+      bottom: '#1E1A13',
+      floor: '#19150F',
+      horizon: 'rgba(245, 158, 11, 0.16)',
+      arch: '#3D3422',
+      archOpacity: 0.86,
+      detailColor: '#F59E0B',
+    },
   },
 };
 
@@ -171,11 +299,6 @@ const BICEPS_HINT_RE =
 const TRICEPS_HINT_RE =
   /(tricep|triceps|pushdown|push\s*down|skull\s*crusher|skullcrusher|extension|kickback|dip|dips|ट्राइसेप|ट्राइसेप्स|स्कल|पुशडाउन|एक्सटेंशन)/i;
 
-/**
- * Resolves an exercise into one or more concrete muscle categories.
- * Legacy custom exercises tagged "Arms" are inferred as Biceps/Triceps by name/id/aliases,
- * or returned under BOTH ['Biceps', 'Triceps'] if ambiguous so nothing disappears.
- */
 export function resolveExerciseCategories(
   ex: Pick<Exercise, 'id' | 'name' | 'muscleGroup' | 'animationKey' | 'aliases'>
 ): ResolvedMuscleGroup[] {
@@ -190,7 +313,6 @@ export function resolveExerciseCategories(
   return ['Biceps', 'Triceps'];
 }
 
-/** Primary display muscle group label (turns legacy "Arms" into "Biceps" or "Triceps" when clear). */
 export function getDisplayMuscleGroup(
   ex: Pick<Exercise, 'id' | 'name' | 'muscleGroup' | 'animationKey' | 'aliases'>
 ): MuscleGroup {

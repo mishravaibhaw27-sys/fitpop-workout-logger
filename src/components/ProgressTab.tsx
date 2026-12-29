@@ -26,7 +26,7 @@ import {
 } from '../utils/date';
 import { triggerHaptic } from '../utils/haptics';
 import { logMatchesParsedQuery, parseProgressQuery } from '../utils/progressFilter';
-import { ExerciseCartoon } from './ExerciseCartoon';
+import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { SparklineChart } from './SparklineChart';
 
 type ProgressView = 'recent' | 'exercise' | 'prs';
@@ -227,7 +227,7 @@ export function ProgressTab({
   };
 
   return (
-    <div className="pb-28">
+    <div className="pb-island-nav">
       {/* Clean Solid Zero-Blur Sticky Header */}
       <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-3" style={{ borderBottom: 'none' }}>
         <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
@@ -305,11 +305,8 @@ export function ProgressTab({
             })}
           </div>
 
-          {/* Row 3: Dedicated Borderless Search Bar (Month, Exercise, or Day) */}
-          <div
-            className="rounded-full flex items-center gap-2 pl-3.5 pr-2 h-[42px]"
-            style={{ backgroundColor: 'var(--bg-subtle)', border: 'none' }}
-          >
+          {/* Row 3: Dedicated Floating Search Pill (Month, Exercise, or Day) */}
+          <div className="floating-search-pill rounded-full flex items-center gap-2 pl-3.5 pr-2 h-[46px]">
             <Search className="w-[16px] h-[16px] shrink-0" style={{ color: 'var(--text-secondary)' }} />
             <input
               id="progress-search-input"
@@ -398,7 +395,7 @@ export function ProgressTab({
         )}
 
         {filteredLogs.length === 0 ? (
-          <div className="surface-card rounded-2xl p-8 text-center space-y-2 mt-1">
+          <div className="surface-card rounded-[26px] p-8 text-center space-y-2 mt-1">
             <TrendingUp className="w-7 h-7 mx-auto opacity-40" style={{ color: 'var(--text-secondary)' }} />
             <h2 className="font-display text-[17px] font-semibold">
               {hasActiveFilter ? 'No matching workouts found' : 'No logs in this timeframe'}
@@ -412,7 +409,7 @@ export function ProgressTab({
               <button
                 type="button"
                 onClick={clearFilters}
-                className="mt-2 inline-flex items-center px-4 h-9 rounded-full text-xs font-semibold text-white tap-bounce"
+                className="mt-2 inline-flex items-center px-5 h-10 rounded-full text-xs font-semibold text-white tap-bounce"
                 style={{ backgroundColor: '#E5484D' }}
               >
                 Reset Filters
@@ -459,12 +456,11 @@ export function ProgressTab({
                     </span>
                   </div>
 
-                  {/* Flat White Card containing that day's sets */}
-                  <div className="surface-card rounded-2xl overflow-hidden">
+                  {/* Flat Island Card containing that day's sets */}
+                  <div className="surface-card rounded-[26px] overflow-hidden">
                     {dayLogs.map((log, rowIndex) => {
                       const ex = exerciseMap.get(log.exerciseId);
                       const displayGroup = ex ? getDisplayMuscleGroup(ex) : 'Chest';
-                      const mTheme = getMuscleTheme(displayGroup);
                       const cmp = comparisonMap.get(log.id);
                       const shortDayDate = formatWeekdayDateShort(log.date);
 
@@ -476,20 +472,16 @@ export function ProgressTab({
                           }`}
                           style={rowIndex > 0 ? { borderColor: 'var(--border)' } : undefined}
                         >
-                          {/* Mini animated/colored exercise icon */}
-                          <div
-                            className="w-10 h-10 rounded-xl p-1 shrink-0 flex items-center justify-center"
-                            style={{
-                              backgroundColor: isDark ? mTheme.softDark : mTheme.softLight,
-                            }}
-                          >
-                            <ExerciseCartoon
-                              animationKey={ex?.animationKey ?? 'bench_press'}
-                              muscleGroup={displayGroup}
-                              gifUrl={ex?.gifUrl}
-                              alt={ex?.name ?? 'Exercise'}
-                            />
-                          </div>
+                          {/* Mini studio thumbnail */}
+                          <ExerciseStageBackdrop
+                            animationKey={ex?.animationKey ?? 'bench_press'}
+                            muscleGroup={displayGroup}
+                            isDark={isDark}
+                            variant="thumb"
+                            gifUrl={ex?.gifUrl}
+                            alt={ex?.name ?? 'Exercise'}
+                            className="w-11 h-11 rounded-[16px] p-1 shrink-0"
+                          />
 
                           {/* Exercise name + Weight/Reps & Weekday, Date */}
                           <div className="flex-1 min-w-0">
@@ -530,12 +522,12 @@ export function ProgressTab({
                             </p>
                           </div>
 
-                          {/* Edit & Delete actions */}
-                          <div className="flex items-center gap-0.5 shrink-0">
+                          {/* Circular Edit & Delete actions */}
+                          <div className="flex items-center gap-1 shrink-0">
                             <button
                               type="button"
                               onClick={() => onEditLog(log)}
-                              className="w-8 h-8 rounded-full flex items-center justify-center tap-bounce"
+                              className="w-8 h-8 rounded-full surface-soft flex items-center justify-center tap-bounce"
                               style={{ color: 'var(--text-secondary)' }}
                               aria-label={`Edit ${ex?.name ?? 'log'}`}
                             >
@@ -545,7 +537,10 @@ export function ProgressTab({
                               type="button"
                               onClick={() => onDeleteLog(log.id)}
                               className="w-8 h-8 rounded-full flex items-center justify-center tap-bounce"
-                              style={{ color: '#E5484D' }}
+                              style={{
+                                backgroundColor: isDark ? '#2B1F23' : '#FCEAEA',
+                                color: '#E5484D',
+                              }}
                               aria-label={`Delete ${ex?.name ?? 'log'}`}
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -573,19 +568,17 @@ export function ProgressTab({
                     triggerHaptic('tap');
                     onOpenExerciseHistory(ex);
                   }}
-                  className="surface-card rounded-2xl p-3 w-full text-left flex items-center gap-3 tap-bounce"
+                  className="surface-card rounded-[26px] p-3 w-full text-left flex items-center gap-3 tap-bounce"
                 >
-                  <div
-                    className="w-12 h-12 rounded-xl p-1 shrink-0 flex items-center justify-center"
-                    style={{ backgroundColor: isDark ? mTheme.softDark : mTheme.softLight }}
-                  >
-                    <ExerciseCartoon
-                      animationKey={ex.animationKey}
-                      muscleGroup={displayGroup}
-                      gifUrl={ex.gifUrl}
-                      alt={ex.name}
-                    />
-                  </div>
+                  <ExerciseStageBackdrop
+                    animationKey={ex.animationKey}
+                    muscleGroup={displayGroup}
+                    isDark={isDark}
+                    variant="thumb"
+                    gifUrl={ex.gifUrl}
+                    alt={ex.name}
+                    className="w-13 h-12 rounded-[16px] p-1 shrink-0"
+                  />
 
                   <div className="flex-1 min-w-0 space-y-0.5">
                     <div className="flex items-center gap-1.5">
@@ -627,7 +620,7 @@ export function ProgressTab({
             })}
           </div>
         ) : prLogs.length === 0 ? (
-          <div className="surface-card rounded-2xl p-8 text-center space-y-2 mt-1">
+          <div className="surface-card rounded-[26px] p-8 text-center space-y-2 mt-1">
             <Trophy className="w-7 h-7 mx-auto text-amber-500 opacity-80" />
             <h2 className="font-display text-[17px] font-semibold">No PRs match this filter</h2>
             <p className="text-[13px]" style={{ color: 'var(--text-secondary)' }}>
@@ -636,7 +629,7 @@ export function ProgressTab({
           </div>
         ) : (
           /* PRs Only View with full Weekday, Date & Weight/Reps */
-          <div className="surface-card rounded-2xl overflow-hidden">
+          <div className="surface-card rounded-[26px] overflow-hidden">
             {prLogs.map((log, index) => {
               const ex = exerciseMap.get(log.exerciseId);
               const displayGroup = ex ? getDisplayMuscleGroup(ex) : 'Chest';
@@ -648,7 +641,7 @@ export function ProgressTab({
                   style={index > 0 ? { borderColor: 'var(--border)' } : undefined}
                 >
                   <div
-                    className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                    className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
                     style={{
                       backgroundColor: isDark ? '#3A2E14' : '#FEF3C7',
                       color: isDark ? '#FCD34D' : '#D97706',

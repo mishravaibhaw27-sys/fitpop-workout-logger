@@ -18,7 +18,7 @@ import type { Exercise, ThemeMode, WorkoutLog } from '../types/workout';
 import { getTodayStr } from '../utils/date';
 import { triggerHaptic } from '../utils/haptics';
 import { scoreExerciseMatch, smartSortScore } from '../utils/search';
-import { ExerciseCartoon } from './ExerciseCartoon';
+import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 
 type ChipFilter = 'Top Used' | 'All' | ResolvedMuscleGroup;
 
@@ -62,25 +62,22 @@ const ExerciseCard = memo(function ExerciseCard({
           onQuickLog(ex);
         }
       }}
-      className={`surface-card gpu-card observe-anim ${inView ? 'in-view' : ''} rounded-2xl p-2 flex flex-col justify-between cursor-pointer tap-bounce`}
+      className={`surface-card gpu-card observe-anim ${inView ? 'in-view' : ''} rounded-[26px] p-2.5 flex flex-col justify-between cursor-pointer tap-bounce`}
     >
-      {/* Clean unobstructed pastel cartoon stage (zero overlays) */}
-      <div
-        className="rounded-xl h-[112px] overflow-hidden flex items-center justify-center p-1.5"
-        style={{
-          backgroundColor: isDark ? mTheme.softDark : mTheme.softLight,
-        }}
-      >
-        <ExerciseCartoon
-          animationKey={ex.animationKey}
-          muscleGroup={ex.muscleGroup}
-          gifUrl={ex.gifUrl}
-          alt={`${ex.name} animation`}
-        />
-      </div>
+      {/* Clean unobstructed studio-lit stage (zero overlays, zero corner dots) */}
+      <ExerciseStageBackdrop
+        animationKey={ex.animationKey}
+        muscleGroup={ex.muscleGroup}
+        isDark={isDark}
+        variant="card"
+        gifUrl={ex.gifUrl}
+        alt={`${ex.name} animation`}
+        className="rounded-[20px] h-[116px]"
+        cartoonClassName="p-1"
+      />
 
       {/* Clean Card Footer */}
-      <div className="pt-2 pb-0.5 px-1 flex items-center justify-between gap-1.5">
+      <div className="pt-2.5 pb-0.5 px-0.5 flex items-center justify-between gap-1.5">
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-[14.5px] font-semibold leading-snug line-clamp-2">
             {ex.name}
@@ -101,9 +98,9 @@ const ExerciseCard = memo(function ExerciseCard({
             triggerHaptic('tap');
             onQuickLog(ex);
           }}
-          className="w-[34px] h-[34px] rounded-full flex items-center justify-center shrink-0 tap-bounce"
+          className="w-[36px] h-[36px] rounded-full flex items-center justify-center shrink-0 tap-bounce"
           style={{
-            backgroundColor: isDark ? mTheme.softDark : mTheme.softLight,
+            backgroundColor: isDark ? '#232936' : mTheme.stageLight.bottom,
             color: mTheme.primary,
           }}
           aria-label={`Log ${ex.name}`}
@@ -214,17 +211,17 @@ export function HomeTab({
   ];
 
   return (
-    <div className="pb-28">
-      {/* Clean Airy Top Header + Single Borderless Search Pill + Borderless Chips */}
+    <div className="pb-island-nav">
+      {/* Clean Airy Top Header + Single Floating Search Pill + Borderless Chips */}
       <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-3" style={{ borderBottom: 'none' }}>
         <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
-          {/* Row 1: Title + 2 borderless ghost buttons */}
+          {/* Row 1: Title + 2 soft circular icon buttons */}
           <div className="flex items-center justify-between gap-2">
             <h1 className="font-display text-[20px] font-semibold leading-none tracking-tight truncate">
               Grow Day By Day
             </h1>
 
-            <div className="flex items-center gap-1 shrink-0">
+            <div className="flex items-center gap-1.5 shrink-0">
               <button
                 type="button"
                 id="add-custom-exercise-btn"
@@ -232,12 +229,12 @@ export function HomeTab({
                   triggerHaptic('tap');
                   onOpenExerciseModal();
                 }}
-                className="w-10 h-10 rounded-full flex items-center justify-center tap-bounce"
+                className="w-10 h-10 rounded-full surface-soft flex items-center justify-center tap-bounce"
                 style={{ color: 'var(--text-primary)' }}
                 title="Add custom exercise"
                 aria-label="Add custom exercise"
               >
-                <Plus className="w-[21px] h-[21px]" strokeWidth={2.2} />
+                <Plus className="w-[20px] h-[20px]" strokeWidth={2.3} />
               </button>
               <button
                 type="button"
@@ -246,7 +243,7 @@ export function HomeTab({
                   triggerHaptic('tap');
                   onToggleTheme();
                 }}
-                className="w-10 h-10 rounded-full flex items-center justify-center tap-bounce"
+                className="w-10 h-10 rounded-full surface-soft flex items-center justify-center tap-bounce"
                 style={{ color: isDark ? '#F59E0B' : 'var(--text-primary)' }}
                 title={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
                 aria-label={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
@@ -256,11 +253,8 @@ export function HomeTab({
             </div>
           </div>
 
-          {/* Row 2: One clean borderless search pill with Voice Mic tucked inside */}
-          <div
-            className="rounded-full flex items-center gap-2 pl-4 pr-1.5 h-[44px]"
-            style={{ backgroundColor: 'var(--bg-subtle)', border: 'none' }}
-          >
+          {/* Row 2: One clean floating 48px search pill with Voice Mic tucked inside */}
+          <div className="floating-search-pill rounded-full flex items-center gap-2 pl-4 pr-1.5 h-[48px]">
             <Search className="w-[17px] h-[17px] shrink-0" style={{ color: 'var(--text-secondary)' }} />
             <input
               id="exercise-search-input"
@@ -289,7 +283,7 @@ export function HomeTab({
                 triggerHaptic('tap');
                 onOpenVoice();
               }}
-              className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 tap-bounce"
+              className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 tap-bounce"
               style={{
                 backgroundColor: isDark ? '#2B1F23' : '#FCEAEA',
                 color: '#E5484D',

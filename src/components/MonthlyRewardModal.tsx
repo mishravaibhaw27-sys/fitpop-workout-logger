@@ -38,14 +38,14 @@ export function MonthlyRewardModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center animate-backdrop-in"
+      className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center p-2.5 sm:p-4 animate-backdrop-in"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Monthly Workout Reward"
     >
       <div
-        className="w-full max-w-lg rounded-t-[34px] sm:rounded-[34px] max-h-[90dvh] flex flex-col overflow-hidden animate-modal-pop relative"
+        className="w-full max-w-lg rounded-[30px] max-h-[90dvh] flex flex-col overflow-hidden animate-modal-pop relative"
         style={{
           backgroundColor: 'var(--bg-surface)',
           color: 'var(--text-primary)',

@@ -19,7 +19,7 @@ import {
   getTodayStr,
 } from '../utils/date';
 import type { MonthlyRecapData } from '../utils/monthlyRecap';
-import { ExerciseCartoon } from './ExerciseCartoon';
+import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 
 interface CalendarTabProps {
   exercises: Exercise[];
@@ -118,12 +118,12 @@ export function CalendarTab({
   };
 
   return (
-    <div className="pb-24">
-      {/* Airy Soft Light Frosted Glass Header */}
+    <div className="pb-island-nav">
+      {/* Crisp Solid Zero-Blur Header */}
       <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-3">
         <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h1 className="font-display text-[26px] font-bold leading-none flex items-center gap-2">
+            <h1 className="font-display text-[24px] font-bold leading-none flex items-center gap-2">
               <CalendarDays className="w-6 h-6 text-blue-600 dark:text-blue-400" />
               Calendar
             </h1>
@@ -142,7 +142,7 @@ export function CalendarTab({
                 type="button"
                 id="calendar-voice-mic-btn"
                 onClick={onOpenVoice}
-                className="w-10 h-10 rounded-2xl text-white flex items-center justify-center tap-bounce shadow-sm"
+                className="w-10 h-10 rounded-full text-white flex items-center justify-center tap-bounce shadow-sm"
                 style={{ background: 'linear-gradient(135deg, #FF6B4A 0%, #EC4899 100%)' }}
                 aria-label="Open voice workout logger"
                 title="Voice log"
@@ -154,15 +154,15 @@ export function CalendarTab({
 
           {/* Monthly Stats Strip */}
           <div className="grid grid-cols-3 gap-2">
-            <div className="rounded-2xl surface-soft py-2 px-3 text-center">
+            <div className="rounded-[20px] surface-soft py-2 px-3 text-center">
               <p className="font-display text-[19px] font-bold leading-tight tabular-nums">{monthStats.workouts}</p>
               <p className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>Days</p>
             </div>
-            <div className="rounded-2xl surface-soft py-2 px-3 text-center">
+            <div className="rounded-[20px] surface-soft py-2 px-3 text-center">
               <p className="font-display text-[19px] font-bold leading-tight tabular-nums">{monthStats.sets}</p>
               <p className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>Sets</p>
             </div>
-            <div className="rounded-2xl surface-soft py-2 px-3 text-center">
+            <div className="rounded-[20px] surface-soft py-2 px-3 text-center">
               <p className="font-display text-[19px] font-bold leading-tight tabular-nums">
                 {monthStats.volume >= 1000
                   ? `${(monthStats.volume / 1000).toFixed(1)}k`
@@ -183,7 +183,7 @@ export function CalendarTab({
           className="w-full rounded-[26px] p-4 text-white flex items-center gap-3 text-left shadow-lg tap-bounce animate-pop-in shimmer-card"
           style={{ background: monthlyRecap.tier.gradient }}
         >
-          <div className="w-12 h-12 rounded-2xl bg-white/25 flex items-center justify-center shrink-0 animate-trophy-swing">
+          <div className="w-12 h-12 rounded-full bg-white/25 flex items-center justify-center shrink-0 animate-trophy-swing">
             <Trophy className="w-6 h-6" strokeWidth={2.4} />
           </div>
           <div className="flex-1 min-w-0">
@@ -203,7 +203,7 @@ export function CalendarTab({
             <button
               type="button"
               onClick={() => shiftMonth(-1)}
-              className="w-11 h-11 rounded-2xl surface-soft flex items-center justify-center tap-bounce"
+              className="w-11 h-11 rounded-full surface-soft flex items-center justify-center tap-bounce"
               aria-label="Previous month"
             >
               <ChevronLeft className="w-5 h-5" />
@@ -214,7 +214,7 @@ export function CalendarTab({
             <button
               type="button"
               onClick={() => shiftMonth(1)}
-              className="w-11 h-11 rounded-2xl surface-soft flex items-center justify-center tap-bounce"
+              className="w-11 h-11 rounded-full surface-soft flex items-center justify-center tap-bounce"
               aria-label="Next month"
             >
               <ChevronRight className="w-5 h-5" />
@@ -260,7 +260,7 @@ export function CalendarTab({
                       setViewMonth(Number(cell.dateStr.slice(5, 7)) - 1);
                     }
                   }}
-                  className={`relative flex flex-col items-center justify-center rounded-2xl h-[50px] tap-bounce ${
+                  className={`relative mx-auto flex flex-col items-center justify-center rounded-full w-[44px] h-[44px] tap-bounce ${
                     isSelected ? 'animate-chip-pop' : ''
                   }`}
                   style={{
@@ -280,12 +280,12 @@ export function CalendarTab({
                     border: isToday && !isSelected ? '1.5px solid #38BDF8' : '1.5px solid transparent',
                   }}
                 >
-                  <span className="text-[15.5px] font-extrabold leading-none">{cell.day}</span>
-                  <div className="flex items-center justify-center gap-0.5 mt-1 h-2">
+                  <span className="text-[14.5px] font-extrabold leading-none">{cell.day}</span>
+                  <div className="flex items-center justify-center gap-0.5 mt-1 h-1.5">
                     {uniqueMuscles.map((m) => (
                       <span
                         key={m}
-                        className="w-[6.5px] h-[6.5px] rounded-full"
+                        className="w-[5px] h-[5px] rounded-full"
                         style={{
                           backgroundColor: isSelected ? '#FFFFFF' : getMuscleTheme(m).dot,
                         }}
@@ -303,10 +303,10 @@ export function CalendarTab({
           type="button"
           id="calendar-add-workout-btn"
           onClick={() => onAddWorkoutForDate(selectedDate)}
-          className="w-full min-h-[56px] rounded-2xl text-white font-display text-[19px] font-bold flex items-center justify-center gap-2 shadow-lg tap-bounce"
+          className="w-full min-h-[54px] rounded-full text-white font-display text-[18px] font-bold flex items-center justify-center gap-2 shadow-lg tap-bounce"
           style={{
             background: 'linear-gradient(135deg, #FF6B4A 0%, #EC4899 100%)',
-            boxShadow: '0 10px 22px -6px rgba(255, 107, 74, 0.5)',
+            boxShadow: '0 8px 20px -6px rgba(255, 107, 74, 0.45)',
           }}
         >
           <Plus className="w-5 h-5" strokeWidth={3} />
@@ -331,7 +331,7 @@ export function CalendarTab({
           </div>
 
           {groupedByExercise.length === 0 ? (
-            <div className="surface-card rounded-3xl p-6 text-center">
+            <div className="surface-card rounded-[26px] p-6 text-center">
               <p className="font-display text-lg font-bold mb-1">Rest Day or Ready!</p>
               <p className="text-[14px]" style={{ color: 'var(--text-secondary)' }}>
                 No sets logged for {formatFriendlyDate(selectedDate)} yet.
@@ -345,24 +345,19 @@ export function CalendarTab({
               return (
                 <div
                   key={exerciseId}
-                  className="surface-card rounded-3xl p-3.5 space-y-2.5 animate-card-enter"
+                  className="surface-card rounded-[26px] p-3.5 space-y-2.5 animate-card-enter"
                   style={{ ['--stagger' as string]: idx }}
                 >
                   <div className="flex items-center gap-3">
-                    <div
-                      className="w-15 h-13 rounded-2xl p-1 shrink-0"
-                      style={{
-                        backgroundColor: isDark ? mTheme.softDark : mTheme.softLight,
-                        border: `1px solid ${isDark ? mTheme.borderDark : mTheme.borderLight}`,
-                      }}
-                    >
-                      <ExerciseCartoon
-                        animationKey={ex?.animationKey ?? 'bench_press'}
-                        muscleGroup={ex?.muscleGroup ?? 'Chest'}
-                        gifUrl={ex?.gifUrl}
-                        alt={ex?.name ?? 'Exercise'}
-                      />
-                    </div>
+                    <ExerciseStageBackdrop
+                      animationKey={ex?.animationKey ?? 'bench_press'}
+                      muscleGroup={ex?.muscleGroup ?? 'Chest'}
+                      isDark={isDark}
+                      variant="thumb"
+                      gifUrl={ex?.gifUrl}
+                      alt={ex?.name ?? 'Exercise'}
+                      className="w-14 h-12 rounded-[16px] p-1 shrink-0"
+                    />
                     <div className="flex-1 min-w-0">
                       <h4 className="font-display text-[18px] font-bold truncate">
                         {ex?.name ?? 'Deleted Exercise'}

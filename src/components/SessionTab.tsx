@@ -32,7 +32,7 @@ import {
   triggerHaptic,
 } from '../utils/haptics';
 import { scoreExerciseMatch, smartSortScore } from '../utils/search';
-import { ExerciseCartoon } from './ExerciseCartoon';
+import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 
 interface SessionTabProps {
   exercises: Exercise[];
@@ -414,7 +414,7 @@ export function SessionTab({
   const latestSession = sessions[0] ?? null;
 
   return (
-    <div className="pb-28">
+    <div className="pb-island-nav">
       {/* Frosted Sticky Header with Segmented Switch */}
       <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-3">
         <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
@@ -642,17 +642,15 @@ export function SessionTab({
                     >
                       {/* Exercise Header */}
                       <div className="flex items-center gap-2.5">
-                        <div
-                          className="w-12 h-11 rounded-2xl p-1 shrink-0"
-                          style={{ backgroundColor: isDark ? mTheme.softDark : mTheme.softLight }}
-                        >
-                          <ExerciseCartoon
-                            animationKey={ex.animationKey}
-                            muscleGroup={ex.muscleGroup}
-                            gifUrl={ex.gifUrl}
-                            alt={ex.name}
-                          />
-                        </div>
+                        <ExerciseStageBackdrop
+                          animationKey={ex.animationKey}
+                          muscleGroup={ex.muscleGroup}
+                          isDark={isDark}
+                          variant="thumb"
+                          gifUrl={ex.gifUrl}
+                          alt={ex.name}
+                          className="w-12 h-11 rounded-[15px] p-1 shrink-0"
+                        />
                         <div className="flex-1 min-w-0">
                           <h3 className="font-display text-[17px] font-bold truncate">{ex.name}</h3>
                           <span className="text-[11.5px] font-bold tabular-nums" style={{ color: mTheme.primary }}>
@@ -955,7 +953,7 @@ export function SessionTab({
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-              className="w-full max-w-lg rounded-t-[34px] max-h-[82dvh] flex flex-col p-4 pb-safe surface-solid"
+              className="w-full max-w-lg rounded-[30px] max-h-[82dvh] flex flex-col p-4 pb-safe surface-solid m-2"
               style={{ backgroundColor: 'var(--bg-surface-solid)' }}
               onClick={(e) => e.stopPropagation()}
             >
@@ -993,17 +991,15 @@ export function SessionTab({
                       onClick={() => addExerciseToDraft(ex)}
                       className="w-full rounded-2xl p-2 flex items-center gap-3 text-left hover:bg-slate-100/80 dark:hover:bg-slate-800/60 tap-bounce"
                     >
-                      <div
-                        className="w-12 h-11 rounded-xl p-1 shrink-0"
-                        style={{ backgroundColor: isDark ? t.softDark : t.softLight }}
-                      >
-                        <ExerciseCartoon
-                          animationKey={ex.animationKey}
-                          muscleGroup={ex.muscleGroup}
-                          gifUrl={ex.gifUrl}
-                          alt={ex.name}
-                        />
-                      </div>
+                      <ExerciseStageBackdrop
+                        animationKey={ex.animationKey}
+                        muscleGroup={ex.muscleGroup}
+                        isDark={isDark}
+                        variant="thumb"
+                        gifUrl={ex.gifUrl}
+                        alt={ex.name}
+                        className="w-12 h-11 rounded-[15px] p-1 shrink-0"
+                      />
                       <div className="flex-1 min-w-0">
                         <p className="font-display text-[15.5px] font-bold truncate">{ex.name}</p>
                         <p className="text-xs font-semibold" style={{ color: t.primary }}>
@@ -1137,7 +1133,7 @@ export function SessionTab({
               animate={{ y: 0, scale: 1 }}
               exit={{ y: '100%', scale: 0.96 }}
               transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-              className="w-full max-w-lg rounded-t-[34px] sm:rounded-[34px] max-h-[90dvh] overflow-y-auto surface-solid p-5 pb-safe space-y-4"
+              className="w-full max-w-lg rounded-[30px] max-h-[90dvh] overflow-y-auto surface-solid p-5 pb-safe space-y-4 m-2"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="text-center space-y-2 pt-1">
@@ -1231,7 +1227,7 @@ export function SessionTab({
               animate={{ y: 0 }}
               exit={{ y: '100%' }}
               transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-              className="w-full max-w-lg rounded-t-[34px] max-h-[90dvh] overflow-y-auto surface-solid p-5 pb-safe space-y-4"
+              className="w-full max-w-lg rounded-[30px] max-h-[90dvh] overflow-y-auto surface-solid p-5 pb-safe space-y-4 m-2"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-start justify-between gap-2">

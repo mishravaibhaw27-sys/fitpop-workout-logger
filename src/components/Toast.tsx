@@ -12,7 +12,7 @@ interface ToastProps {
 
 function AnimatedCheck() {
   return (
-    <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none">
+    <svg viewBox="0 0 24 24" className="w-4 h-4" fill="none">
       <path
         d="M5 13l4 4L19 7"
         stroke="currentColor"
@@ -28,55 +28,69 @@ function AnimatedCheck() {
 export const Toast = memo(function Toast({ toast, onUndo, onEdit, onDismiss }: ToastProps) {
   if (!toast) return null;
 
+  const isDarkDoc =
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark');
+
   const bg = toast.isPR
-    ? '#D97706'
-    : toast.tone === 'success'
-    ? '#111827'
+    ? '#B45309'
     : toast.tone === 'error'
     ? '#DC2626'
     : toast.tone === 'warning'
-    ? '#D97706'
-    : '#2563EB';
+    ? '#B45309'
+    : toast.tone === 'info'
+    ? isDarkDoc
+      ? '#1F2937'
+      : '#111827'
+    : isDarkDoc
+    ? '#1F2937'
+    : '#111827';
 
   return (
     <div
       aria-live="polite"
-      className="fixed top-0 inset-x-0 z-[60] pt-safe px-3 pointer-events-none flex justify-center"
+      className="fixed inset-x-0 z-[60] px-3 pointer-events-none flex justify-center"
+      style={{ top: 'calc(env(safe-area-inset-top, 0px) + 10px)' }}
     >
       <div
         key={toast.id}
         role="status"
-        className="pointer-events-auto w-full max-w-md rounded-[22px] px-3.5 pt-2.5 pb-3 text-white shadow-lg border border-white/10 overflow-hidden relative animate-modal-pop mt-2.5"
-        style={{ backgroundColor: bg }}
+        className="pointer-events-auto max-w-[390px] w-fit min-w-[240px] rounded-full pl-2 pr-2.5 py-2 text-white overflow-hidden relative animate-modal-pop"
+        style={{
+          backgroundColor: bg,
+          border: '1px solid rgba(255, 255, 255, 0.12)',
+          boxShadow: '0 10px 28px rgba(0, 0, 0, 0.24)',
+        }}
       >
         <div className="relative flex items-center gap-2.5">
           <div
-            className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
+            className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
             style={{
               backgroundColor: toast.isPR
                 ? '#F59E0B'
                 : toast.tone === 'success'
                 ? '#10B981'
-                : 'rgba(255,255,255,0.18)',
+                : toast.tone === 'info'
+                ? '#3B82F6'
+                : 'rgba(255,255,255,0.2)',
             }}
           >
             {toast.isPR ? (
-              <Trophy className="w-4.5 h-4.5 animate-trophy-swing" strokeWidth={2.5} />
+              <Trophy className="w-4 h-4 animate-trophy-swing" strokeWidth={2.5} />
             ) : toast.tone === 'success' ? (
               <AnimatedCheck />
             ) : toast.tone === 'info' ? (
-              <Info className="w-4.5 h-4.5" />
+              <Info className="w-4 h-4" />
             ) : (
-              <AlertTriangle className="w-4.5 h-4.5" />
+              <AlertTriangle className="w-4 h-4" />
             )}
           </div>
 
-          <div className="flex-1 min-w-0">
-            <p className="font-display text-[14.5px] font-bold leading-snug truncate">
+          <div className="flex-1 min-w-0 pr-1">
+            <p className="font-display text-[13.5px] font-semibold leading-tight truncate">
               {toast.isPR ? `NEW PR! ${toast.title}` : toast.title}
             </p>
             {toast.subtitle && (
-              <p className="text-[12px] font-medium text-white/80 leading-snug truncate">
+              <p className="text-[11px] font-medium text-white/75 leading-tight truncate mt-0.5">
                 {toast.subtitle}
               </p>
             )}
@@ -91,9 +105,9 @@ export const Toast = memo(function Toast({ toast, onUndo, onEdit, onDismiss }: T
                   triggerHaptic('tap');
                   onUndo(toast.logId!);
                 }}
-                className="inline-flex items-center gap-1 px-2.5 h-8 rounded-full bg-white/20 text-[11.5px] font-bold tap-bounce"
+                className="inline-flex items-center gap-1 px-2.5 h-7 rounded-full bg-white/18 text-[11px] font-bold tap-bounce"
               >
-                <Undo2 className="w-3.5 h-3.5" /> Undo
+                <Undo2 className="w-3 h-3" /> Undo
               </button>
             )}
             {toast.canEdit && toast.logId && onEdit && (
@@ -104,25 +118,21 @@ export const Toast = memo(function Toast({ toast, onUndo, onEdit, onDismiss }: T
                   triggerHaptic('tap');
                   onEdit(toast.logId!);
                 }}
-                className="w-8 h-8 rounded-full bg-white text-slate-900 flex items-center justify-center tap-bounce"
+                className="w-7 h-7 rounded-full bg-white text-slate-900 flex items-center justify-center tap-bounce"
                 aria-label="Edit set"
               >
-                <Pencil className="w-3.5 h-3.5" />
+                <Pencil className="w-3 h-3" />
               </button>
             )}
             <button
               type="button"
               onClick={onDismiss}
-              className="w-7 h-7 rounded-full flex items-center justify-center tap-bounce"
+              className="w-7 h-7 rounded-full flex items-center justify-center text-white/75 tap-bounce"
               aria-label="Dismiss notification"
             >
               <X className="w-3.5 h-3.5" />
             </button>
           </div>
-        </div>
-
-        <div className="absolute bottom-0 inset-x-0 h-[3px] bg-white/15 overflow-hidden">
-          <div className="h-full bg-white/80 animate-progress-drain" />
         </div>
       </div>
     </div>

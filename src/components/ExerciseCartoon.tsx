@@ -948,10 +948,6 @@ export const ExerciseCartoon = memo(function ExerciseCartoon({
       data-paused={paused ? 'true' : 'false'}
       style={{ ['--tempo-scale' as string]: tempoScale }}
     >
-      <circle cx={20} cy={22} r={4.5} fill={theme.secondary} opacity={0.22} />
-      <circle cx={142} cy={26} r={6} fill={theme.primary} opacity={0.12} />
-      <circle cx={144} cy={88} r={3.5} fill={theme.secondary} opacity={0.2} />
-
       {/* Crisp flat color/opacity active-muscle highlight (NO glow filter) */}
       <ellipse
         cx={glow.cx}
