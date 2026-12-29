@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
+  ArrowLeftRight,
   ArrowUp,
   Copy,
   Droplets,
@@ -11,6 +12,7 @@ import {
   Pencil,
   Play,
   Plus,
+  RotateCcw,
   Search,
   Sparkles,
   Trash2,
@@ -20,11 +22,12 @@ import {
 } from 'lucide-react';
 import { MUSCLE_ORDER, getMuscleTheme, resolveExerciseCategories } from '../data/muscleThemes';
 import {
-  BUILTIN_MODIFIED_PUSH_PULL,
   BUILTIN_ROUTINE_ID,
+  cloneOriginalFixedRoutine,
   createBlankWeekDays,
   getDayTotalSets,
   getRoutineTotalSets,
+  isFixedRoutineCustomized,
 } from '../data/weeklyRoutines';
 import type {
   Exercise,
@@ -47,8 +50,10 @@ interface PlanTabProps {
   onSelectRoutine: (id: string) => void;
   onSaveRoutine: (routine: WeeklyRoutine) => void;
   onDeleteRoutine: (id: string) => void;
+  onResetFixedRoutine: () => void;
   onOpenExerciseDetail: (exercise: Exercise) => void;
   onStartDayInSession: (routine: WeeklyRoutine, day: WeeklyRoutineDay) => void;
+  onNotify: (title: string, subtitle?: string, tone?: 'success' | 'info' | 'warning' | 'error') => void;
 }
 
 const EQUIPMENT_LABELS: Record<string, string> = {
@@ -84,6 +89,12 @@ function cloneDays(days: WeeklyRoutineDay[]): WeeklyRoutineDay[] {
   }));
 }
 
+type PickerTarget =
+  | { kind: 'add_editor' }
+  | { kind: 'add_inline' }
+  | { kind: 'swap_editor'; itemId: string }
+  | { kind: 'swap_inline'; itemId: string };
+
 export function PlanTab({
   exercises,
   routines,
@@ -92,35 +103,74 @@ export function PlanTab({
   onSelectRoutine,
   onSaveRoutine,
   onDeleteRoutine,
+  onResetFixedRoutine,
   onOpenExerciseDetail,
   onStartDayInSession,
+  onNotify,
 }: PlanTabProps) {
   const isDark = theme === 'dark';
   const todayWeekday = useMemo(() => getTodayWeekday(), []);
 
   const activeRoutine = useMemo(
-    () => routines.find((r) => r.id === activeRoutineId) ?? routines[0] ?? BUILTIN_MODIFIED_PUSH_PULL,
+    () => routines.find((r) => r.id === activeRoutineId) ?? routines[0] ?? cloneOriginalFixedRoutine(),
     [routines, activeRoutineId]
+  );
+
+  const isFixedCustomized = useMemo(
+    () => isFixedRoutineCustomized(activeRoutine),
+    [activeRoutine]
   );
 
   const [selectedWeekday, setSelectedWeekday] = useState<0 | 1 | 2 | 3 | 4 | 5 | 6>(todayWeekday);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
+  // Strict 2-Step Reset Confirmation Dialog for fixed routine
+  const [resetStep, setResetStep] = useState<0 | 1 | 2>(0);
+  const [step2Ready, setStep2Ready] = useState(false);
+
   // Add / Edit Routine Bottom Sheet state
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingIsFixed, setEditingIsFixed] = useState(false);
   const [draftName, setDraftName] = useState('');
   const [draftSubtitle, setDraftSubtitle] = useState('');
   const [draftDays, setDraftDays] = useState<WeeklyRoutineDay[]>(() => createBlankWeekDays());
   const [editorDay, setEditorDay] = useState<0 | 1 | 2 | 3 | 4 | 5 | 6>(1);
   const [editorError, setEditorError] = useState<string | null>(null);
 
-  // Searchable Exercise Picker inside editor (or quick inline add for custom routine)
-  const [pickerOpen, setPickerOpen] = useState(false);
+  // Searchable Exercise Picker (supports both Add and 1-tap Swap on fixed & custom routines)
+  const [pickerTarget, setPickerTarget] = useState<PickerTarget | null>(null);
   const [pickerQuery, setPickerQuery] = useState('');
   const [pickerMode, setPickerMode] = useState<'all' | WorkoutMode>('all');
   const [pickerMuscle, setPickerMuscle] = useState<'All' | MuscleGroup>('All');
-  const [quickAddInline, setQuickAddInline] = useState(false);
+
+  // Escape closes dialogs safely without modifying anything
+  useEffect(() => {
+    if (resetStep === 0 && !pickerTarget && !editorOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (resetStep > 0) {
+        setResetStep(0);
+      } else if (pickerTarget) {
+        setPickerTarget(null);
+      } else if (editorOpen) {
+        setEditorOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [resetStep, pickerTarget, editorOpen]);
+
+  // 300ms enable guard on entering Step 2 so rapid double-taps cannot skip reading
+  useEffect(() => {
+    if (resetStep !== 2) {
+      setStep2Ready(false);
+      return;
+    }
+    setStep2Ready(false);
+    const t = window.setTimeout(() => setStep2Ready(true), 300);
+    return () => window.clearTimeout(t);
+  }, [resetStep]);
 
   const exerciseMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
 
@@ -160,47 +210,45 @@ export function PlanTab({
 
   const openNewRoutineEditor = (starter: 'blank' | 'copy_builtin' = 'blank') => {
     setEditingId(null);
+    setEditingIsFixed(false);
     setEditorError(null);
     if (starter === 'copy_builtin') {
-      setDraftName(`${BUILTIN_MODIFIED_PUSH_PULL.name} Copy`);
-      setDraftSubtitle(BUILTIN_MODIFIED_PUSH_PULL.subtitle);
-      setDraftDays(cloneDays(BUILTIN_MODIFIED_PUSH_PULL.days));
+      const orig = cloneOriginalFixedRoutine();
+      setDraftName(`${orig.name} Copy`);
+      setDraftSubtitle(orig.subtitle);
+      setDraftDays(cloneDays(orig.days));
     } else {
       setDraftName('');
       setDraftSubtitle('Custom Weekly Split');
       setDraftDays(createBlankWeekDays());
     }
     setEditorDay(1);
-    setQuickAddInline(false);
-    setPickerOpen(false);
+    setPickerTarget(null);
     setEditorOpen(true);
   };
 
   const openDuplicateRoutine = (source: WeeklyRoutine) => {
     setEditingId(null);
+    setEditingIsFixed(false);
     setEditorError(null);
     setDraftName(`${source.name} Copy`);
     setDraftSubtitle(source.subtitle);
     setDraftDays(cloneDays(source.days));
     setEditorDay(selectedWeekday);
-    setQuickAddInline(false);
-    setPickerOpen(false);
+    setPickerTarget(null);
     setEditorOpen(true);
   };
 
+  // Fixed routine IS now directly editable in-place (never deletable)!
   const openEditRoutine = (source: WeeklyRoutine) => {
-    if (source.isFixed) {
-      openDuplicateRoutine(source);
-      return;
-    }
     setEditingId(source.id);
+    setEditingIsFixed(Boolean(source.isFixed));
     setEditorError(null);
     setDraftName(source.name);
     setDraftSubtitle(source.subtitle);
     setDraftDays(source.days.map((d) => ({ ...d, exercises: d.exercises.map((e) => ({ ...e })) })));
     setEditorDay(selectedWeekday);
-    setQuickAddInline(false);
-    setPickerOpen(false);
+    setPickerTarget(null);
     setEditorOpen(true);
   };
 
@@ -208,8 +256,15 @@ export function PlanTab({
     setDraftDays((prev) => prev.map((d) => (d.weekday === weekday ? updater(d) : d)));
   };
 
-  const handleAddExerciseToDraft = (ex: Exercise) => {
-    if (quickAddInline && !activeRoutine.isFixed) {
+  const openPicker = (target: PickerTarget) => {
+    setPickerQuery('');
+    setPickerTarget(target);
+  };
+
+  const handlePickExercise = (ex: Exercise) => {
+    if (!pickerTarget) return;
+
+    if (pickerTarget.kind === 'add_inline') {
       const nextDays = activeRoutine.days.map((d) =>
         d.weekday === selectedWeekday
           ? {
@@ -220,18 +275,34 @@ export function PlanTab({
           : d
       );
       onSaveRoutine({ ...activeRoutine, days: nextDays, updatedAt: new Date().toISOString() });
-      setPickerOpen(false);
-      setQuickAddInline(false);
-      setPickerQuery('');
-      return;
+    } else if (pickerTarget.kind === 'swap_inline') {
+      const nextDays = activeRoutine.days.map((d) =>
+        d.weekday === selectedWeekday
+          ? {
+              ...d,
+              exercises: d.exercises.map((item) =>
+                item.id === pickerTarget.itemId ? { ...item, exerciseId: ex.id } : item
+              ),
+            }
+          : d
+      );
+      onSaveRoutine({ ...activeRoutine, days: nextDays, updatedAt: new Date().toISOString() });
+    } else if (pickerTarget.kind === 'add_editor') {
+      updateDraftDay(editorDay, (d) => ({
+        ...d,
+        isRestDay: false,
+        exercises: [...d.exercises, { id: createId(), exerciseId: ex.id, sets: 3 }],
+      }));
+    } else if (pickerTarget.kind === 'swap_editor') {
+      updateDraftDay(editorDay, (d) => ({
+        ...d,
+        exercises: d.exercises.map((item) =>
+          item.id === pickerTarget.itemId ? { ...item, exerciseId: ex.id } : item
+        ),
+      }));
     }
 
-    updateDraftDay(editorDay, (d) => ({
-      ...d,
-      isRestDay: false,
-      exercises: [...d.exercises, { id: createId(), exerciseId: ex.id, sets: 3 }],
-    }));
-    setPickerOpen(false);
+    setPickerTarget(null);
     setPickerQuery('');
   };
 
@@ -253,22 +324,36 @@ export function PlanTab({
       return;
     }
     const nowIso = new Date().toISOString();
+    const existing = editingId ? routines.find((r) => r.id === editingId) : undefined;
+    const isFixed = editingIsFixed || editingId === BUILTIN_ROUTINE_ID;
     const routine: WeeklyRoutine = {
       id: editingId ?? `custom_${createId()}`,
       name: cleanName,
-      subtitle: draftSubtitle.trim() || 'Custom Weekly Plan',
-      mode: 'mixed',
-      isFixed: false,
+      subtitle: draftSubtitle.trim() || (isFixed ? 'Hypertrophy & Strength · Gym 6-Day' : 'Custom Weekly Plan'),
+      tag: existing?.tag,
+      mode: isFixed ? existing?.mode ?? 'gym' : 'mixed',
+      isFixed,
       days: draftDays,
-      createdAt:
-        editingId
-          ? routines.find((r) => r.id === editingId)?.createdAt ?? nowIso
-          : nowIso,
+      createdAt: existing?.createdAt ?? nowIso,
       updatedAt: nowIso,
     };
     onSaveRoutine(routine);
     onSelectRoutine(routine.id);
     setEditorOpen(false);
+  };
+
+  const handleResetTap = () => {
+    if (!isFixedCustomized) {
+      onNotify('Already at default routine', 'Modified Push/Pull Split matches the original.', 'info');
+      return;
+    }
+    setResetStep(1);
+  };
+
+  const handleConfirmResetFinal = () => {
+    if (!step2Ready) return;
+    setResetStep(0);
+    onResetFixedRoutine();
   };
 
   const daySets = getDayTotalSets(currentDay);
@@ -287,16 +372,45 @@ export function PlanTab({
                 {activeRoutine.subtitle} · {routineSets} sets/wk
               </p>
             </div>
-            <button
-              id="plan-add-routine-top-btn"
-              type="button"
-              onClick={() => openNewRoutineEditor('blank')}
-              className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-white tap-bounce"
-              style={{ backgroundColor: '#E5484D' }}
-              aria-label="Add new weekly routine"
-            >
-              <Plus className="w-5 h-5" strokeWidth={2.5} />
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              {/* Prominent Top Reset Fixed Routine Button (only on fixed routine view) */}
+              {activeRoutine.isFixed && (
+                <button
+                  id="plan-reset-fixed-top-btn"
+                  type="button"
+                  onClick={handleResetTap}
+                  className="h-10 px-3 rounded-full text-[11.5px] font-semibold flex items-center gap-1.5 tap-bounce"
+                  style={
+                    isFixedCustomized
+                      ? {
+                          backgroundColor: isDark ? '#2B1F23' : '#FCEAEA',
+                          color: '#E5484D',
+                          boxShadow: 'inset 0 0 0 1px rgba(229, 72, 77, 0.35)',
+                        }
+                      : {
+                          backgroundColor: 'var(--bg-subtle)',
+                          color: 'var(--text-secondary)',
+                          opacity: 0.72,
+                        }
+                  }
+                  aria-label="Reset Fixed Routine"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={2.4} />
+                  <span>{isFixedCustomized ? 'Reset Fixed' : 'Default'}</span>
+                </button>
+              )}
+
+              <button
+                id="plan-add-routine-top-btn"
+                type="button"
+                onClick={() => openNewRoutineEditor('blank')}
+                className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-white tap-bounce"
+                style={{ backgroundColor: '#E5484D' }}
+                aria-label="Add new weekly routine"
+              >
+                <Plus className="w-5 h-5" strokeWidth={2.5} />
+              </button>
+            </div>
           </div>
 
           {/* Top Routine Switcher Row */}
@@ -373,9 +487,7 @@ export function PlanTab({
                     aria-label="Today"
                   />
                 ) : (
-                  <span
-                    className="text-[9px] font-medium leading-none tabular-nums opacity-70"
-                  >
+                  <span className="text-[9px] font-medium leading-none tabular-nums opacity-70">
                     {d.isRestDay ? 'Off' : `${getDayTotalSets(d)}`}
                   </span>
                 )}
@@ -417,6 +529,18 @@ export function PlanTab({
                     <Lock className="w-2.5 h-2.5" /> Fixed
                   </span>
                 )}
+                {activeRoutine.isFixed && isFixedCustomized && (
+                  <span
+                    id="plan-customized-pill"
+                    className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                    style={{
+                      backgroundColor: isDark ? '#262118' : '#FEF3C7',
+                      color: isDark ? '#FCD34D' : '#B45309',
+                    }}
+                  >
+                    Customized
+                  </span>
+                )}
               </div>
               <h2 className="font-display text-[21px] font-bold leading-snug mt-0.5">
                 {currentDay.title}
@@ -446,54 +570,45 @@ export function PlanTab({
             )}
           </div>
 
-          {/* Action Row: Fixed => Duplicate & Edit | Custom => Edit / Duplicate / Delete */}
+          {/* Action Row: Fixed => Edit Routine + Duplicate (NO Delete!) | Custom => Edit + Duplicate + Delete */}
           <div className="flex flex-wrap items-center gap-2">
-            {activeRoutine.isFixed ? (
+            <button
+              id="plan-edit-routine-btn"
+              type="button"
+              onClick={() => openEditRoutine(activeRoutine)}
+              className="h-9 px-3.5 rounded-full surface-soft text-[12px] font-semibold flex items-center gap-1.5 tap-bounce"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              <Pencil className="w-3.5 h-3.5" />
+              Edit Routine
+            </button>
+            <button
+              id="plan-duplicate-routine-btn"
+              type="button"
+              onClick={() => openDuplicateRoutine(activeRoutine)}
+              className="h-9 px-3.5 rounded-full surface-soft text-[12px] font-semibold flex items-center gap-1.5 tap-bounce"
+              style={{ color: 'var(--text-primary)' }}
+            >
+              <Copy className="w-3.5 h-3.5" />
+              Duplicate
+            </button>
+            {!activeRoutine.isFixed && (
               <button
-                id="plan-duplicate-fixed-btn"
                 type="button"
-                onClick={() => openDuplicateRoutine(activeRoutine)}
-                className="h-9 px-3.5 rounded-full surface-soft text-[12px] font-semibold flex items-center gap-1.5 tap-bounce"
-                style={{ color: 'var(--text-primary)' }}
+                onClick={() => setConfirmDeleteId(activeRoutine.id)}
+                className="h-9 px-3.5 rounded-full text-[12px] font-semibold flex items-center gap-1.5 tap-bounce"
+                style={{
+                  backgroundColor: isDark ? '#2B1F23' : '#FCEAEA',
+                  color: '#E5484D',
+                }}
               >
-                <Copy className="w-3.5 h-3.5" />
-                Duplicate &amp; Edit
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete
               </button>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => openEditRoutine(activeRoutine)}
-                  className="h-9 px-3.5 rounded-full surface-soft text-[12px] font-semibold flex items-center gap-1.5 tap-bounce"
-                >
-                  <Pencil className="w-3.5 h-3.5" />
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openDuplicateRoutine(activeRoutine)}
-                  className="h-9 px-3.5 rounded-full surface-soft text-[12px] font-semibold flex items-center gap-1.5 tap-bounce"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  Duplicate
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmDeleteId(activeRoutine.id)}
-                  className="h-9 px-3.5 rounded-full text-[12px] font-semibold flex items-center gap-1.5 tap-bounce"
-                  style={{
-                    backgroundColor: isDark ? '#2B1F23' : '#FCEAEA',
-                    color: '#E5484D',
-                  }}
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  Delete
-                </button>
-              </>
             )}
           </div>
 
-          {/* Inline Delete Confirm for Custom Routine */}
+          {/* Inline Delete Confirm for Custom Routine ONLY */}
           {confirmDeleteId === activeRoutine.id && !activeRoutine.isFixed && (
             <div
               className="rounded-[20px] p-3 flex items-center justify-between gap-2"
@@ -575,11 +690,11 @@ export function PlanTab({
                   return (
                     <div
                       key={item.id}
-                      className="py-2.5 flex items-center gap-2.5"
+                      className="py-2.5 flex items-center gap-2"
                       style={idx > 0 ? { borderColor: 'var(--border)' } : undefined}
                     >
                       <span
-                        className="w-5 text-center text-[11.5px] font-bold tabular-nums shrink-0"
+                        className="w-4 text-center text-[11px] font-bold tabular-nums shrink-0"
                         style={{ color: 'var(--text-secondary)' }}
                       >
                         {idx + 1}
@@ -661,8 +776,19 @@ export function PlanTab({
                         </div>
                       </button>
 
+                      <button
+                        type="button"
+                        onClick={() => openPicker({ kind: 'swap_inline', itemId: item.id })}
+                        className="w-8 h-8 rounded-full surface-soft flex items-center justify-center shrink-0 tap-bounce"
+                        style={{ color: 'var(--text-secondary)' }}
+                        title="Swap exercise"
+                        aria-label={`Swap ${ex.name}`}
+                      >
+                        <ArrowLeftRight className="w-3.5 h-3.5" />
+                      </button>
+
                       <span
-                        className="shrink-0 px-2.5 py-1 rounded-full text-[11.5px] font-bold tabular-nums"
+                        className="shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold tabular-nums"
                         style={{
                           backgroundColor: isDark ? '#232936' : 'var(--bg-subtle)',
                           color: 'var(--text-primary)',
@@ -682,21 +808,17 @@ export function PlanTab({
               )}
 
               <div className="space-y-2 pt-1">
-                {!activeRoutine.isFixed && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setQuickAddInline(true);
-                      setPickerQuery('');
-                      setPickerOpen(true);
-                    }}
-                    className="w-full h-10 rounded-full surface-soft text-[13px] font-semibold flex items-center justify-center gap-1.5 tap-bounce"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    <Plus className="w-4 h-4" />
-                    Add Exercise
-                  </button>
-                )}
+                {/* Inline + Add Exercise available on BOTH custom and fixed routines */}
+                <button
+                  id="plan-inline-add-exercise-btn"
+                  type="button"
+                  onClick={() => openPicker({ kind: 'add_inline' })}
+                  className="w-full h-10 rounded-full surface-soft text-[13px] font-semibold flex items-center justify-center gap-1.5 tap-bounce"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  <Plus className="w-4 h-4" />
+                  Add Exercise
+                </button>
 
                 {currentDay.exercises.length > 0 && (
                   <button
@@ -719,6 +841,117 @@ export function PlanTab({
         </section>
       </main>
 
+      {/* ================= STRICT 2-STEP RESET FIXED ROUTINE DIALOG ================= */}
+      {resetStep > 0 && (
+        <div
+          className="fixed inset-0 z-[70] flex items-center justify-center p-5"
+          style={{ backgroundColor: 'rgba(0, 0, 0, 0.55)' }}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setResetStep(0);
+          }}
+        >
+          <div
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="reset-fixed-title"
+            aria-describedby="reset-fixed-desc"
+            className="w-full max-w-sm rounded-[28px] p-5 space-y-4"
+            style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+          >
+            {resetStep === 1 ? (
+              <>
+                <div className="space-y-1.5">
+                  <span
+                    className="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full"
+                    style={{
+                      backgroundColor: isDark ? '#262118' : '#FEF3C7',
+                      color: isDark ? '#FCD34D' : '#B45309',
+                    }}
+                  >
+                    Step 1 of 2
+                  </span>
+                  <h2 id="reset-fixed-title" className="font-display text-[20px] font-bold leading-tight">
+                    Reset Fixed Routine?
+                  </h2>
+                  <p
+                    id="reset-fixed-desc"
+                    className="text-[13.5px] leading-relaxed"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    Yes, do you want to reset &ldquo;Modified Push/Pull Split&rdquo;? All custom exercise and set changes you made inside it will be cleared.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setResetStep(0)}
+                    className="h-11 rounded-full surface-soft text-[13.5px] font-semibold tap-bounce"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    id="reset-fixed-step1-btn"
+                    type="button"
+                    onClick={() => setResetStep(2)}
+                    className="h-11 rounded-full text-[13.5px] font-semibold text-white tap-bounce"
+                    style={{ backgroundColor: '#E5484D' }}
+                  >
+                    Yes, Reset
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="space-y-1.5">
+                  <span
+                    className="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full"
+                    style={{
+                      backgroundColor: isDark ? '#3B1E22' : '#FEE2E2',
+                      color: '#E5484D',
+                    }}
+                  >
+                    Step 2 of 2 · Final check
+                  </span>
+                  <h2 id="reset-fixed-title" className="font-display text-[20px] font-bold leading-tight">
+                    Are You Sure?
+                  </h2>
+                  <p
+                    id="reset-fixed-desc"
+                    className="text-[13.5px] leading-relaxed"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    Confirm to restore the exact original Modified Push/Pull Split (6 days · 88 sets) just as it was. Your changes cannot be undone.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setResetStep(0)}
+                    className="h-11 rounded-full surface-soft text-[13px] font-semibold tap-bounce"
+                    style={{ color: 'var(--text-primary)' }}
+                  >
+                    Keep My Changes
+                  </button>
+                  <button
+                    id="reset-fixed-step2-btn"
+                    type="button"
+                    disabled={!step2Ready}
+                    onClick={handleConfirmResetFinal}
+                    className="h-11 rounded-full text-[13px] font-semibold text-white tap-bounce disabled:opacity-45"
+                    style={{ backgroundColor: '#DC2626' }}
+                  >
+                    Confirm &amp; Restore
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* ================= + ADD / EDIT ROUTINE BOTTOM SHEET ================= */}
       {editorOpen && (
         <div
@@ -736,13 +969,22 @@ export function PlanTab({
             style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
           >
             <div className="px-4 pt-4 pb-3 border-b flex items-center justify-between gap-2" style={{ borderColor: 'var(--border)' }}>
-              <h2 className="font-display text-[18px] font-bold">
-                {editingId ? 'Edit Weekly Routine' : 'New Weekly Routine'}
-              </h2>
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="font-display text-[18px] font-bold truncate">
+                  {editingId
+                    ? editingIsFixed
+                      ? 'Customize Fixed Routine'
+                      : 'Edit Weekly Routine'
+                    : 'New Weekly Routine'}
+                </h2>
+                {editingIsFixed && (
+                  <Lock className="w-3.5 h-3.5 shrink-0 opacity-65" style={{ color: 'var(--text-secondary)' }} />
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => setEditorOpen(false)}
-                className="w-9 h-9 rounded-full surface-soft flex items-center justify-center tap-bounce"
+                className="w-9 h-9 rounded-full surface-soft flex items-center justify-center tap-bounce shrink-0"
                 aria-label="Close routine editor"
               >
                 <X className="w-4.5 h-4.5" />
@@ -798,7 +1040,6 @@ export function PlanTab({
                 )}
               </div>
 
-              {/* Editor Mon–Sun selector */}
               <div className="grid grid-cols-7 gap-1 surface-soft p-1 rounded-full">
                 {draftDays.map((d) => {
                   const active = d.weekday === editorDay;
@@ -820,7 +1061,6 @@ export function PlanTab({
                 })}
               </div>
 
-              {/* Training vs Rest toggle */}
               <div className="grid grid-cols-2 gap-1.5 surface-soft p-1 rounded-full">
                 <button
                   type="button"
@@ -878,6 +1118,16 @@ export function PlanTab({
                             {idx + 1}. {ex?.name ?? item.exerciseId}
                           </span>
                           <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => openPicker({ kind: 'swap_editor', itemId: item.id })}
+                              className="w-7 h-7 rounded-full flex items-center justify-center"
+                              style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-secondary)' }}
+                              title="Swap exercise"
+                              aria-label="Swap exercise"
+                            >
+                              <ArrowLeftRight className="w-3.5 h-3.5" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => moveDraftExercise(idx, -1)}
@@ -994,11 +1244,7 @@ export function PlanTab({
 
                   <button
                     type="button"
-                    onClick={() => {
-                      setQuickAddInline(false);
-                      setPickerQuery('');
-                      setPickerOpen(true);
-                    }}
+                    onClick={() => openPicker({ kind: 'add_editor' })}
                     className="w-full h-10 rounded-full surface-soft text-[13px] font-semibold flex items-center justify-center gap-1.5 tap-bounce"
                     style={{ color: '#E5484D' }}
                   >
@@ -1030,34 +1276,30 @@ export function PlanTab({
         </div>
       )}
 
-      {/* ================= SEARCHABLE EXERCISE PICKER SHEET ================= */}
-      {pickerOpen && (
+      {/* ================= SEARCHABLE EXERCISE PICKER (ADD & SWAP) ================= */}
+      {pickerTarget && (
         <div
           className="fixed inset-0 z-[60] flex items-end justify-center p-2"
           style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}
           onClick={(e) => {
-            if (e.target === e.currentTarget) {
-              setPickerOpen(false);
-              setQuickAddInline(false);
-            }
+            if (e.target === e.currentTarget) setPickerTarget(null);
           }}
         >
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Add exercise to routine"
+            aria-label={pickerTarget.kind.startsWith('swap') ? 'Swap exercise' : 'Add exercise to routine'}
             className="w-full max-w-lg max-h-[82dvh] rounded-[30px] flex flex-col overflow-hidden"
             style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
           >
             <div className="px-4 pt-4 pb-2.5 space-y-2.5 border-b" style={{ borderColor: 'var(--border)' }}>
               <div className="flex items-center justify-between">
-                <h3 className="font-display text-[17px] font-bold">Add Exercise</h3>
+                <h3 className="font-display text-[17px] font-bold">
+                  {pickerTarget.kind.startsWith('swap') ? 'Swap Exercise' : 'Add Exercise'}
+                </h3>
                 <button
                   type="button"
-                  onClick={() => {
-                    setPickerOpen(false);
-                    setQuickAddInline(false);
-                  }}
+                  onClick={() => setPickerTarget(null)}
                   className="w-8 h-8 rounded-full surface-soft flex items-center justify-center"
                 >
                   <X className="w-4 h-4" />
@@ -1076,7 +1318,6 @@ export function PlanTab({
                 />
               </div>
 
-              {/* Mode filter */}
               <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
                 {(
                   [
@@ -1102,7 +1343,6 @@ export function PlanTab({
                 ))}
               </div>
 
-              {/* Muscle filter */}
               <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
                 {(['All', ...MUSCLE_ORDER] as const).map((m) => (
                   <button
@@ -1127,7 +1367,7 @@ export function PlanTab({
                 <button
                   key={ex.id}
                   type="button"
-                  onClick={() => handleAddExerciseToDraft(ex)}
+                  onClick={() => handlePickExercise(ex)}
                   className="w-full py-2.5 px-1 flex items-center justify-between gap-2 text-left tap-bounce"
                 >
                   <div className="min-w-0">
@@ -1137,7 +1377,11 @@ export function PlanTab({
                       {ex.requiresBar ? ' · Pull-up bar' : ex.equipment ? ` · ${EQUIPMENT_LABELS[ex.equipment] ?? ex.equipment}` : ''}
                     </p>
                   </div>
-                  <Plus className="w-4 h-4 shrink-0" style={{ color: '#E5484D' }} />
+                  {pickerTarget.kind.startsWith('swap') ? (
+                    <ArrowLeftRight className="w-4 h-4 shrink-0" style={{ color: '#E5484D' }} />
+                  ) : (
+                    <Plus className="w-4 h-4 shrink-0" style={{ color: '#E5484D' }} />
+                  )}
                 </button>
               ))}
               {filteredPickerExercises.length === 0 && (

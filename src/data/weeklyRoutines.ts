@@ -128,8 +128,27 @@ export const BUILTIN_MODIFIED_PUSH_PULL: WeeklyRoutine = {
   ],
 };
 
+function deepCloneRoutine(src: WeeklyRoutine): WeeklyRoutine {
+  return {
+    ...src,
+    days: src.days.map((d) => ({
+      ...d,
+      restTips: d.restTips ? [...d.restTips] : undefined,
+      exercises: d.exercises.map((ex) => ({ ...ex })),
+    })),
+  };
+}
+
+// Pristine frozen blueprint — NEVER mutated directly. Always deep-clone when seeding or resetting!
+export const ORIGINAL_MODIFIED_PUSH_PULL_SPLIT: WeeklyRoutine = BUILTIN_MODIFIED_PUSH_PULL;
+Object.freeze(ORIGINAL_MODIFIED_PUSH_PULL_SPLIT);
+
+export function cloneOriginalFixedRoutine(): WeeklyRoutine {
+  return deepCloneRoutine(ORIGINAL_MODIFIED_PUSH_PULL_SPLIT);
+}
+
 // STRICTLY ONLY ONE built-in weekly routine (no pre-generated home bodyweight or dumbbell routines!)
-export const BUILTIN_WEEKLY_ROUTINES: WeeklyRoutine[] = [BUILTIN_MODIFIED_PUSH_PULL];
+export const BUILTIN_WEEKLY_ROUTINES: WeeklyRoutine[] = [ORIGINAL_MODIFIED_PUSH_PULL_SPLIT];
 
 export function createBlankWeekDays(): WeeklyRoutineDay[] {
   const defs: Array<[1 | 2 | 3 | 4 | 5 | 6 | 0, string, string]> = [
@@ -158,12 +177,62 @@ export function createBlankWeekDays(): WeeklyRoutineDay[] {
 }
 
 /**
- * Ensures ONLY the single fixed built-in Modified Push/Pull Split is always present
- * alongside whatever custom routines the user created. Strips any stale unauthorized built-ins.
+ * Normalizes any fixed override so it always preserves id=BUILTIN_ROUTINE_ID, isFixed=true, and 7 days.
  */
-export function ensureBuiltinRoutine(routines: WeeklyRoutine[]): WeeklyRoutine[] {
+export function normalizeFixedRoutineOverride(override: WeeklyRoutine | null | undefined): WeeklyRoutine | null {
+  if (!override || typeof override !== 'object' || !Array.isArray(override.days) || override.days.length !== 7) {
+    return null;
+  }
+  const cloned = deepCloneRoutine(override);
+  return {
+    ...cloned,
+    id: BUILTIN_ROUTINE_ID,
+    isFixed: true,
+    mode: cloned.mode || 'gym',
+  };
+}
+
+/**
+ * Compares the active fixed routine against the pristine ORIGINAL_MODIFIED_PUSH_PULL_SPLIT blueprint.
+ */
+export function isFixedRoutineCustomized(routine: WeeklyRoutine | null | undefined): boolean {
+  if (!routine || routine.id !== BUILTIN_ROUTINE_ID) return false;
+  const orig = ORIGINAL_MODIFIED_PUSH_PULL_SPLIT;
+  if (routine.name !== orig.name) return true;
+  if (routine.subtitle !== orig.subtitle) return true;
+  if (routine.days.length !== orig.days.length) return true;
+  for (let i = 0; i < orig.days.length; i++) {
+    const a = routine.days[i];
+    const b = orig.days[i];
+    if (a.weekday !== b.weekday) return true;
+    if (a.title !== b.title) return true;
+    if ((a.focus ?? '') !== (b.focus ?? '')) return true;
+    if (Boolean(a.isRestDay) !== Boolean(b.isRestDay)) return true;
+    if (a.exercises.length !== b.exercises.length) return true;
+    for (let j = 0; j < b.exercises.length; j++) {
+      const ea = a.exercises[j];
+      const eb = b.exercises[j];
+      if (ea.exerciseId !== eb.exerciseId) return true;
+      if (ea.sets !== eb.sets) return true;
+      if ((ea.repNote ?? '') !== (eb.repNote ?? '')) return true;
+      if (Boolean(ea.isFinisher) !== Boolean(eb.isFinisher)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Ensures ONLY the single fixed Modified Push/Pull Split (merged with optional fixed override)
+ * is present alongside whatever custom routines the user created. Strips any stale unauthorized built-ins.
+ */
+export function ensureBuiltinRoutine(
+  routines: WeeklyRoutine[],
+  fixedOverride?: WeeklyRoutine | null
+): WeeklyRoutine[] {
   const customs = routines.filter((r) => !r.isFixed && r.id !== BUILTIN_ROUTINE_ID);
-  return [BUILTIN_MODIFIED_PUSH_PULL, ...customs];
+  const safeFixed =
+    normalizeFixedRoutineOverride(fixedOverride) ?? cloneOriginalFixedRoutine();
+  return [safeFixed, ...customs];
 }
 
 export function getRoutineTotalSets(routine: WeeklyRoutine): number {

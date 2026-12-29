@@ -202,31 +202,67 @@ export function saveSavedGuidesSync(guides: SavedWorkoutGuide[]): void {
 /* =========================================================
    Weekly Routines Storage (ONLY builtin_modified_push_pull seeded!)
    ========================================================= */
-import { BUILTIN_ROUTINE_ID, ensureBuiltinRoutine } from '../data/weeklyRoutines';
+import {
+  BUILTIN_ROUTINE_ID,
+  ensureBuiltinRoutine,
+  isFixedRoutineCustomized,
+  normalizeFixedRoutineOverride,
+} from '../data/weeklyRoutines';
 import type { WeeklyRoutine } from '../types/workout';
 
 const WEEKLY_ROUTINES_KEY = 'weeklyRoutines_v1';
+const FIXED_ROUTINE_OVERRIDE_KEY = 'fixedWeeklyRoutineOverride_v1';
 const ACTIVE_ROUTINE_KEY = 'activeWeeklyRoutineId';
 
+export function loadFixedRoutineOverrideSync(): WeeklyRoutine | null {
+  try {
+    const raw = localStorage.getItem(FIXED_ROUTINE_OVERRIDE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as WeeklyRoutine;
+    const normalized = normalizeFixedRoutineOverride(parsed);
+    return normalized && isFixedRoutineCustomized(normalized) ? normalized : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveFixedRoutineOverrideSync(override: WeeklyRoutine | null): void {
+  try {
+    const normalized = normalizeFixedRoutineOverride(override);
+    if (!normalized || !isFixedRoutineCustomized(normalized)) {
+      localStorage.removeItem(FIXED_ROUTINE_OVERRIDE_KEY);
+    } else {
+      localStorage.setItem(FIXED_ROUTINE_OVERRIDE_KEY, JSON.stringify(normalized));
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function loadWeeklyRoutinesSync(): WeeklyRoutine[] {
+  const fixedOverride = loadFixedRoutineOverrideSync();
   try {
     const raw = localStorage.getItem(WEEKLY_ROUTINES_KEY);
-    if (!raw) return ensureBuiltinRoutine([]);
+    if (!raw) return ensureBuiltinRoutine([], fixedOverride);
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return ensureBuiltinRoutine([]);
+    if (!Array.isArray(parsed)) return ensureBuiltinRoutine([], fixedOverride);
     const valid = parsed.filter(
       (r): r is WeeklyRoutine =>
         Boolean(r && typeof r === 'object' && typeof r.id === 'string' && Array.isArray(r.days))
     );
-    return ensureBuiltinRoutine(valid);
+    return ensureBuiltinRoutine(valid, fixedOverride);
   } catch {
-    return ensureBuiltinRoutine([]);
+    return ensureBuiltinRoutine([], fixedOverride);
   }
 }
 
 export function saveWeeklyRoutinesSync(routines: WeeklyRoutine[]): void {
   try {
-    localStorage.setItem(WEEKLY_ROUTINES_KEY, JSON.stringify(ensureBuiltinRoutine(routines)));
+    const fixed = routines.find((r) => r.id === BUILTIN_ROUTINE_ID) ?? null;
+    const fixedToStore = fixed && isFixedRoutineCustomized(fixed) ? fixed : null;
+    saveFixedRoutineOverrideSync(fixedToStore);
+    const customsOnly = routines.filter((r) => !r.isFixed && r.id !== BUILTIN_ROUTINE_ID);
+    localStorage.setItem(WEEKLY_ROUTINES_KEY, JSON.stringify(customsOnly));
   } catch {
     // ignore storage errors
   }

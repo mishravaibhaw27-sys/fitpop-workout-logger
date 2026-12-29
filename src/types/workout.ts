@@ -273,6 +273,7 @@ export interface BackupPayload {
   workoutSessions?: WorkoutSession[];
   savedWorkoutGuides?: SavedWorkoutGuide[];
   weeklyRoutines?: WeeklyRoutine[];
+  fixedWeeklyRoutineOverride?: WeeklyRoutine | null;
   activeWeeklyRoutineId?: string | null;
   settings: AppSettings;
 }

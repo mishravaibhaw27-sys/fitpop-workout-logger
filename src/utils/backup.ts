@@ -7,7 +7,12 @@ import type {
   WorkoutLog,
   WorkoutSession,
 } from '../types/workout';
-import { ensureBuiltinRoutine } from '../data/weeklyRoutines';
+import {
+  BUILTIN_ROUTINE_ID,
+  ensureBuiltinRoutine,
+  isFixedRoutineCustomized,
+  normalizeFixedRoutineOverride,
+} from '../data/weeklyRoutines';
 import { createEmptyState, type PersistedState } from './storage';
 
 // Keep WLK1: prefix for 100% backward compatibility with older backups!
@@ -52,6 +57,9 @@ export function buildBackupPayload(
   weeklyRoutines: WeeklyRoutine[] = [],
   activeWeeklyRoutineId: string | null = null
 ): BackupPayload {
+  const fixed = weeklyRoutines.find((r) => r.id === BUILTIN_ROUTINE_ID) ?? null;
+  const fixedOverride = fixed && isFixedRoutineCustomized(fixed) ? fixed : null;
+  const customRoutines = weeklyRoutines.filter((r) => !r.isFixed && r.id !== BUILTIN_ROUTINE_ID);
   return {
     schemaVersion: 1,
     app: 'Grow Day By Day',
@@ -61,7 +69,8 @@ export function buildBackupPayload(
     logs: state.logs,
     workoutSessions,
     savedWorkoutGuides,
-    weeklyRoutines: weeklyRoutines.length > 0 ? weeklyRoutines : undefined,
+    weeklyRoutines: customRoutines.length > 0 ? customRoutines : undefined,
+    fixedWeeklyRoutineOverride: fixedOverride,
     activeWeeklyRoutineId,
     settings: state.settings,
   };
@@ -211,6 +220,11 @@ export function parseBackupInput(rawInput: string): {
   const overrides: Record<string, ExerciseOverride> =
     obj.exercises && typeof obj.exercises === 'object' ? obj.exercises : {};
 
+  const validFixedOverride =
+    obj.fixedWeeklyRoutineOverride && typeof obj.fixedWeeklyRoutineOverride === 'object'
+      ? normalizeFixedRoutineOverride(obj.fixedWeeklyRoutineOverride as WeeklyRoutine)
+      : null;
+
   const fallback = createEmptyState().settings;
   const payload: BackupPayload = {
     schemaVersion: 1,
@@ -222,6 +236,7 @@ export function parseBackupInput(rawInput: string): {
     workoutSessions: validSessions,
     savedWorkoutGuides: validGuides,
     weeklyRoutines: validRoutines.length > 0 ? validRoutines : undefined,
+    fixedWeeklyRoutineOverride: validFixedOverride,
     activeWeeklyRoutineId:
       typeof obj.activeWeeklyRoutineId === 'string' ? obj.activeWeeklyRoutineId : null,
     settings: {
@@ -362,16 +377,26 @@ export function mergeSavedGuides(
 
 export function mergeWeeklyRoutines(
   current: WeeklyRoutine[],
-  incoming: WeeklyRoutine[] = []
+  incoming: WeeklyRoutine[] = [],
+  incomingFixedOverride?: WeeklyRoutine | null
 ): WeeklyRoutine[] {
   const map = new Map<string, WeeklyRoutine>();
+  let currentFixed: WeeklyRoutine | null = null;
   for (const r of current) {
-    if (!r.isFixed) map.set(r.id, r);
+    if (r.id === BUILTIN_ROUTINE_ID) {
+      currentFixed = r;
+    } else if (!r.isFixed) {
+      map.set(r.id, r);
+    }
   }
   for (const r of incoming) {
-    if (!r.isFixed && !map.has(r.id)) map.set(r.id, r);
+    if (!r.isFixed && r.id !== BUILTIN_ROUTINE_ID && !map.has(r.id)) map.set(r.id, r);
   }
-  return ensureBuiltinRoutine(Array.from(map.values()));
+  const resolvedFixed =
+    currentFixed && isFixedRoutineCustomized(currentFixed)
+      ? currentFixed
+      : incomingFixedOverride ?? null;
+  return ensureBuiltinRoutine(Array.from(map.values()), resolvedFixed);
 }
 
 export function applyBackupReplace(payload: BackupPayload): PersistedState {

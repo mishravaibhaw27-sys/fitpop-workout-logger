@@ -15,7 +15,11 @@ import { SessionTab } from './components/SessionTab';
 import { Toast } from './components/Toast';
 import { VoiceOverlay } from './components/VoiceOverlay';
 import { SEEDED_EXERCISES } from './data/exercises';
-import { BUILTIN_ROUTINE_ID, ensureBuiltinRoutine } from './data/weeklyRoutines';
+import {
+  BUILTIN_ROUTINE_ID,
+  cloneOriginalFixedRoutine,
+  ensureBuiltinRoutine,
+} from './data/weeklyRoutines';
 import { useAutoHideBars } from './hooks/useAutoHideBars';
 import type {
   ActiveWorkoutSession,
@@ -53,6 +57,7 @@ import {
   readStateFromIDB,
   saveActiveRoutineIdSync,
   saveActiveSessionDraft,
+  saveFixedRoutineOverrideSync,
   saveSavedGuidesSync,
   saveSessionsSync,
   saveStateSync,
@@ -576,8 +581,10 @@ export function App() {
     if (payload.savedWorkoutGuides && payload.savedWorkoutGuides.length > 0) {
       setSavedGuides((prev) => mergeSavedGuides(prev, payload.savedWorkoutGuides));
     }
-    if (payload.weeklyRoutines && payload.weeklyRoutines.length > 0) {
-      setWeeklyRoutines((prev) => mergeWeeklyRoutines(prev, payload.weeklyRoutines));
+    if (payload.weeklyRoutines && payload.weeklyRoutines.length > 0 || payload.fixedWeeklyRoutineOverride) {
+      setWeeklyRoutines((prev) =>
+        mergeWeeklyRoutines(prev, payload.weeklyRoutines ?? [], payload.fixedWeeklyRoutineOverride)
+      );
     }
   };
 
@@ -595,27 +602,56 @@ export function App() {
         [...payload.savedWorkoutGuides].sort((a, b) => b.lastViewedAt.localeCompare(a.lastViewedAt))
       );
     }
-    if (Array.isArray(payload.weeklyRoutines)) {
-      setWeeklyRoutines(ensureBuiltinRoutine(payload.weeklyRoutines));
+    if (Array.isArray(payload.weeklyRoutines) || payload.fixedWeeklyRoutineOverride) {
+      setWeeklyRoutines(
+        ensureBuiltinRoutine(payload.weeklyRoutines ?? [], payload.fixedWeeklyRoutineOverride)
+      );
       if (payload.activeWeeklyRoutineId) setActiveRoutineId(payload.activeWeeklyRoutineId);
     }
   };
 
   const handleSaveRoutine = useCallback((routine: WeeklyRoutine) => {
-    if (routine.isFixed || routine.id === BUILTIN_ROUTINE_ID) return;
+    const isFixed = routine.isFixed || routine.id === BUILTIN_ROUTINE_ID;
+    const normalized: WeeklyRoutine = isFixed
+      ? { ...routine, id: BUILTIN_ROUTINE_ID, isFixed: true }
+      : { ...routine, isFixed: false };
+
     setWeeklyRoutines((prev) => {
-      const exists = prev.some((r) => r.id === routine.id);
+      if (isFixed) {
+        const customs = prev.filter((r) => !r.isFixed && r.id !== BUILTIN_ROUTINE_ID);
+        return [normalized, ...customs];
+      }
+      const exists = prev.some((r) => r.id === normalized.id);
       const next = exists
-        ? prev.map((r) => (r.id === routine.id ? routine : r))
-        : [...prev, routine];
-      return ensureBuiltinRoutine(next);
+        ? prev.map((r) => (r.id === normalized.id ? normalized : r))
+        : [...prev, normalized];
+      return ensureBuiltinRoutine(
+        next,
+        prev.find((r) => r.id === BUILTIN_ROUTINE_ID) ?? null
+      );
     });
-    showToast({ title: `Saved ${routine.name}`, tone: 'success' }, 2200);
+    showToast({ title: `Saved ${normalized.name}`, tone: 'success' }, 2200);
+  }, [showToast]);
+
+  const handleResetFixedRoutine = useCallback(() => {
+    saveFixedRoutineOverrideSync(null);
+    const freshOriginal = cloneOriginalFixedRoutine();
+    setWeeklyRoutines((prev) => {
+      const customs = prev.filter((r) => !r.isFixed && r.id !== BUILTIN_ROUTINE_ID);
+      return [freshOriginal, ...customs];
+    });
+    setActiveRoutineId(BUILTIN_ROUTINE_ID);
+    showToast({ title: 'Fixed routine restored to original', tone: 'success' }, 2600);
   }, [showToast]);
 
   const handleDeleteRoutine = useCallback((id: string) => {
     if (id === BUILTIN_ROUTINE_ID) return;
-    setWeeklyRoutines((prev) => ensureBuiltinRoutine(prev.filter((r) => r.id !== id)));
+    setWeeklyRoutines((prev) =>
+      ensureBuiltinRoutine(
+        prev.filter((r) => r.id !== id),
+        prev.find((r) => r.id === BUILTIN_ROUTINE_ID) ?? null
+      )
+    );
     setActiveRoutineId((cur) => (cur === id ? BUILTIN_ROUTINE_ID : cur));
     showToast({ title: 'Routine deleted', tone: 'info' }, 2200);
   }, [showToast]);
@@ -859,8 +895,10 @@ export function App() {
               onSelectRoutine={setActiveRoutineId}
               onSaveRoutine={handleSaveRoutine}
               onDeleteRoutine={handleDeleteRoutine}
+              onResetFixedRoutine={handleResetFixedRoutine}
               onOpenExerciseDetail={(ex) => openQuickLoggerForExercise(ex, 'history')}
               onStartDayInSession={handleStartPlanDayInSession}
+              onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone: tone ?? 'info' })}
             />
           )}
 
