@@ -1,7 +1,6 @@
 import { memo } from 'react';
 import { AlertTriangle, Info, Pencil, Trophy, Undo2, X } from 'lucide-react';
 import type { ToastData } from '../types/workout';
-import { triggerHaptic } from '../utils/haptics';
 
 interface ToastProps {
   toast: ToastData | null;
@@ -102,7 +101,6 @@ export const Toast = memo(function Toast({ toast, onUndo, onEdit, onDismiss }: T
                 type="button"
                 id="toast-undo-btn"
                 onClick={() => {
-                  triggerHaptic('tap');
                   onUndo(toast.logId!);
                 }}
                 className="inline-flex items-center gap-1 px-2.5 h-7 rounded-full bg-white/18 text-[11px] font-bold tap-bounce"
@@ -115,7 +113,6 @@ export const Toast = memo(function Toast({ toast, onUndo, onEdit, onDismiss }: T
                 type="button"
                 id="toast-edit-btn"
                 onClick={() => {
-                  triggerHaptic('tap');
                   onEdit(toast.logId!);
                 }}
                 className="w-7 h-7 rounded-full bg-white text-slate-900 flex items-center justify-center tap-bounce"

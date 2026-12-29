@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Mic, MicOff, Send, Sparkles, X } from 'lucide-react';
 import type { ThemeMode, VoiceLang } from '../types/workout';
-import { triggerHaptic } from '../utils/haptics';
 
 interface SpeechRecognitionInstance {
   lang: string;
@@ -160,7 +159,6 @@ export function VoiceOverlay({
     e.preventDefault();
     const cleaned = textInput.trim() || liveTranscript.trim();
     if (!cleaned) return;
-    triggerHaptic('tap');
     stopListening();
     onSubmitTranscript(cleaned);
   };
@@ -243,7 +241,6 @@ export function VoiceOverlay({
                     whileTap={{ scale: 0.95 }}
                     id={`voice-lang-${lang}`}
                     onClick={() => {
-                      triggerHaptic('tap');
                       onChangeLang(lang);
                     }}
                     className="px-4 min-h-[40px] rounded-full text-xs font-bold transition-colors"
@@ -297,7 +294,6 @@ export function VoiceOverlay({
                   animate={listening ? { scale: [1, 1.06, 1] } : { scale: 1 }}
                   transition={listening ? { duration: 1.4, repeat: Infinity } : { duration: 0.2 }}
                   onClick={() => {
-                    triggerHaptic('tap');
                     if (listening) stopListening();
                     else startListening();
                   }}
@@ -385,7 +381,6 @@ export function VoiceOverlay({
                     type="button"
                     whileTap={{ scale: 0.94 }}
                     onClick={() => {
-                      triggerHaptic('tap');
                       stopListening();
                       onSubmitTranscript(cmd);
                     }}

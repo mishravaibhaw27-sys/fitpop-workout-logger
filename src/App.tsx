@@ -30,7 +30,6 @@ import {
   mergeWorkoutSessions,
 } from './utils/backup';
 import { createId, daysSince, formatFriendlyDate, getTodayStr } from './utils/date';
-import { triggerHaptic } from './utils/haptics';
 import { buildMonthlyRecap, getMonthKey } from './utils/monthlyRecap';
 import {
   createEmptyState,
@@ -45,6 +44,14 @@ import {
   saveUserNameDirect,
   type PersistedState,
 } from './utils/storage';
+import {
+  installAudioUnlock,
+  isSoundEnabled,
+  playCelebrateSound,
+  playDoneSound,
+  playSwipeSound,
+  setSoundEnabled,
+} from './utils/sound';
 import { parseVoiceCommand } from './utils/voiceParser';
 
 function computeUsageMap(logs: WorkoutLog[]): Map<string, { count: number; last: string }> {
@@ -105,6 +112,63 @@ export function App() {
     const t = window.setTimeout(() => setPopDone(true), 320);
     return () => window.clearTimeout(t);
   }, [appRevealed, popDone]);
+
+  // Subtle offline Web Audio sound effects (default ON, persisted separately)
+  const [soundEnabled, setSoundEnabledState] = useState<boolean>(() =>
+    typeof state.settings.soundEnabled === 'boolean'
+      ? state.settings.soundEnabled
+      : isSoundEnabled()
+  );
+
+  useEffect(() => {
+    return installAudioUnlock();
+  }, []);
+
+  const toggleSound = useCallback(() => {
+    setSoundEnabledState((prev) => {
+      const next = !prev;
+      setSoundEnabled(next);
+      setState((cur) => ({
+        ...cur,
+        settings: { ...cur.settings, soundEnabled: next },
+      }));
+      return next;
+    });
+  }, []);
+
+  const handleChangeTab = useCallback(
+    (nextTab: AppTab) => {
+      if (nextTab === activeTab) return;
+      playSwipeSound();
+      setActiveTab(nextTab);
+    },
+    [activeTab]
+  );
+
+  // Subtle swipe sound on main bottom sheet open/close transitions
+  const prevSheetStateRef = useRef({
+    logger: loggerOpen,
+    voice: voiceOpen,
+    exercise: exerciseModalOpen,
+    reward: rewardModalOpen,
+  });
+  useEffect(() => {
+    const prev = prevSheetStateRef.current;
+    if (
+      prev.logger !== loggerOpen ||
+      prev.voice !== voiceOpen ||
+      prev.exercise !== exerciseModalOpen ||
+      prev.reward !== rewardModalOpen
+    ) {
+      prevSheetStateRef.current = {
+        logger: loggerOpen,
+        voice: voiceOpen,
+        exercise: exerciseModalOpen,
+        reward: rewardModalOpen,
+      };
+      playSwipeSound();
+    }
+  }, [loggerOpen, voiceOpen, exerciseModalOpen, rewardModalOpen]);
 
   // Hydrate from IndexedDB if localStorage was evicted
   useEffect(() => {
@@ -355,7 +419,11 @@ export function App() {
         };
       });
 
-      triggerHaptic(isPR ? 'pr' : 'done');
+      if (isPR) {
+        playCelebrateSound();
+      } else {
+        playDoneSound();
+      }
 
       const weightLabel =
         data.isBodyweight || data.weight === 0 ? 'Bodyweight' : `${data.weight} ${data.unit}`;
@@ -663,8 +731,10 @@ export function App() {
               showReminder={showBackupReminder}
               userName={state.settings.userName ?? null}
               voiceLang={state.settings.voiceLang}
+              soundEnabled={soundEnabled}
               onToggleTheme={toggleTheme}
               onToggleVoiceLang={toggleVoiceLang}
+              onToggleSound={toggleSound}
               onChangeName={saveUserName}
               onDismissReminder={() =>
                 setState((prev) => ({
@@ -704,7 +774,7 @@ export function App() {
       {(appRevealed || !introMounted) && (
         <BottomNav
           activeTab={activeTab}
-          onChange={setActiveTab}
+          onChange={handleChangeTab}
           showBackupReminder={showBackupReminder}
           hasActiveSession={Boolean(activeDraft)}
         />

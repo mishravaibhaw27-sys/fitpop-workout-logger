@@ -135,6 +135,7 @@ export interface AppSettings {
   theme: ThemeMode;
   themeVersion?: number;
   userName?: string | null;
+  soundEnabled?: boolean;
   voiceLang: VoiceLang;
   defaultUnit: WeightUnit;
   weightStep: 1 | 2.5 | 5;

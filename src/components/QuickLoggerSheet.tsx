@@ -16,7 +16,6 @@ import {
 import { getMuscleTheme } from '../data/muscleThemes';
 import type { Exercise, ThemeMode, WeightUnit, WorkoutLog } from '../types/workout';
 import { getTodayStr, getYesterdayStr, parseLocalDate } from '../utils/date';
-import { triggerHaptic } from '../utils/haptics';
 import { scoreExerciseMatch, smartSortScore } from '../utils/search';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { SparklineChart } from './SparklineChart';
@@ -281,7 +280,6 @@ export function QuickLoggerSheet({
   const mTheme = getMuscleTheme(selectedExercise.muscleGroup);
 
   const handleSelectExercise = (ex: Exercise) => {
-    triggerHaptic('tap');
     setExerciseId(ex.id);
     setDropdownOpen(false);
     setDropdownSearch('');
@@ -306,7 +304,6 @@ export function QuickLoggerSheet({
   };
 
   const applyWeight = (next: number) => {
-    triggerHaptic('tap');
     const clamped = Math.max(0, Math.min(500, Math.round(next * 10) / 10));
     setWeight(clamped);
     setWeightText(String(clamped));
@@ -314,7 +311,6 @@ export function QuickLoggerSheet({
   };
 
   const applyReps = (next: number) => {
-    triggerHaptic('tap');
     const clamped = Math.max(1, Math.min(500, Math.round(next)));
     setReps(clamped);
     setRepsText(String(clamped));
@@ -428,7 +424,6 @@ export function QuickLoggerSheet({
                       type="button"
                       id="logger-edit-exercise-btn"
                       onClick={() => {
-                        triggerHaptic('tap');
                         onEditExercise(selectedExercise);
                       }}
                       className="w-9 h-9 rounded-full surface-soft flex items-center justify-center tap-bounce"
@@ -524,7 +519,6 @@ export function QuickLoggerSheet({
                     id="anim-speed-toggle"
                     whileTap={{ scale: 0.9 }}
                     onClick={() => {
-                      triggerHaptic('tap');
                       setAnimSpeed((s) => (s === 1 ? 0.5 : 1));
                     }}
                     className="h-8 px-2.5 rounded-full text-[11.5px] font-extrabold tabular-nums shadow-sm"
@@ -545,7 +539,6 @@ export function QuickLoggerSheet({
                     id="anim-play-pause-btn"
                     whileTap={{ scale: 0.9 }}
                     onClick={() => {
-                      triggerHaptic('tap');
                       setAnimPaused((p) => !p);
                     }}
                     className="w-8 h-8 rounded-full flex items-center justify-center shadow-sm"
@@ -620,7 +613,6 @@ export function QuickLoggerSheet({
                       type="button"
                       id={`sheet-mode-${m}`}
                       onClick={() => {
-                        triggerHaptic('tap');
                         setSheetMode(m);
                       }}
                       className="relative min-h-[38px] rounded-xl text-[13px] font-bold"

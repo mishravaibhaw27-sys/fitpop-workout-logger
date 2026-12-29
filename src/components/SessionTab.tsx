@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowDown,
@@ -29,9 +29,9 @@ import {
   formatDuration,
   formatDurationShort,
   formatTimeDisplay,
-  triggerHaptic,
 } from '../utils/haptics';
 import { scoreExerciseMatch, smartSortScore } from '../utils/search';
+import { playCelebrateSound, playDoneSound, playSwipeSound } from '../utils/sound';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 
 interface SessionTabProps {
@@ -146,6 +146,31 @@ export function SessionTab({
     [sessions, selectedSessionId]
   );
 
+  // Subtle swipe sound when opening or dismissing Session sheets
+  const prevPickerRef = useRef(pickerOpen);
+  const prevSummaryRef = useRef(Boolean(completedSummary));
+  const prevDetailRef = useRef(Boolean(selectedSessionId));
+  useEffect(() => {
+    if (prevPickerRef.current !== pickerOpen) {
+      prevPickerRef.current = pickerOpen;
+      playSwipeSound();
+    }
+  }, [pickerOpen]);
+  useEffect(() => {
+    const isOpen = Boolean(completedSummary);
+    if (prevSummaryRef.current !== isOpen) {
+      prevSummaryRef.current = isOpen;
+      if (!isOpen) playSwipeSound(); // On open, playCelebrateSound plays from finalizeSession
+    }
+  }, [completedSummary]);
+  useEffect(() => {
+    const isOpen = Boolean(selectedSessionId);
+    if (prevDetailRef.current !== isOpen) {
+      prevDetailRef.current = isOpen;
+      playSwipeSound();
+    }
+  }, [selectedSessionId]);
+
   // Rest timer ticking
   useEffect(() => {
     if (!restActive) return;
@@ -153,7 +178,6 @@ export function SessionTab({
       setRestSec((prev) => {
         if (restMode === 'up') return prev + 1;
         if (prev <= 1) {
-          triggerHaptic('done');
           setRestActive(false);
           return 0;
         }
@@ -187,7 +211,6 @@ export function SessionTab({
   );
 
   const startNewSession = (customTitle?: string, preloadExercises?: SessionExercise[]) => {
-    triggerHaptic('done');
     const now = new Date();
     const chosenTitle = (customTitle ?? titleInput).trim() || 'Workout Session';
     const draft: ActiveWorkoutSession = {
@@ -207,7 +230,6 @@ export function SessionTab({
 
   const addExerciseToDraft = (ex: Exercise) => {
     if (!activeDraft) return;
-    triggerHaptic('tap');
     const newRow: SessionExercise = {
       id: createId(),
       exerciseId: ex.id,
@@ -254,7 +276,7 @@ export function SessionTab({
 
   const toggleSetDone = (exRowId: string, setRow: SessionSet) => {
     const nextDone = !setRow.completed;
-    triggerHaptic(nextDone ? 'done' : 'tap');
+    if (nextDone) playDoneSound();
     updateSetField(exRowId, setRow.id, {
       completed: nextDone,
       completedAt: nextDone ? new Date().toISOString() : null,
@@ -268,7 +290,6 @@ export function SessionTab({
 
   const addSetToExercise = (exRowId: string) => {
     if (!activeDraft) return;
-    triggerHaptic('tap');
     const nextExercises = activeDraft.exercises.map((ex) => {
       if (ex.id !== exRowId) return ex;
       const prevSet = ex.sets[ex.sets.length - 1];
@@ -288,7 +309,6 @@ export function SessionTab({
 
   const deleteSetFromExercise = (exRowId: string, setId: string) => {
     if (!activeDraft) return;
-    triggerHaptic('tap');
     const nextExercises = activeDraft.exercises.map((ex) => {
       if (ex.id !== exRowId) return ex;
       const filtered = ex.sets
@@ -303,7 +323,6 @@ export function SessionTab({
     if (!activeDraft) return;
     const target = index + delta;
     if (target < 0 || target >= activeDraft.exercises.length) return;
-    triggerHaptic('tap');
     const copy = [...activeDraft.exercises];
     const [item] = copy.splice(index, 1);
     copy.splice(target, 0, item);
@@ -312,7 +331,6 @@ export function SessionTab({
 
   const removeExercise = (exRowId: string) => {
     if (!activeDraft) return;
-    triggerHaptic('tap');
     onUpdateDraft({
       ...activeDraft,
       exercises: activeDraft.exercises.filter((e) => e.id !== exRowId),
@@ -350,8 +368,7 @@ export function SessionTab({
       note: activeDraft.note,
       summary,
     };
-
-    triggerHaptic('pr');
+    playCelebrateSound();
     onSaveSession(saved);
     onUpdateDraft(null, true);
     setRestActive(false);
@@ -472,7 +489,6 @@ export function SessionTab({
                   id={`session-subtab-${tab.id}`}
                   type="button"
                   onClick={() => {
-                    triggerHaptic('tap');
                     setSubTab(tab.id);
                   }}
                   className="relative min-h-[38px] rounded-xl text-[13px] font-bold"
@@ -829,7 +845,6 @@ export function SessionTab({
                 id="session-add-exercise-btn"
                 whileTap={{ scale: 0.96 }}
                 onClick={() => {
-                  triggerHaptic('tap');
                   setPickerOpen(true);
                 }}
                 className="w-full min-h-[54px] rounded-2xl text-white font-display text-[17px] font-bold flex items-center justify-center gap-2 shadow-lg"
@@ -901,7 +916,6 @@ export function SessionTab({
                   transition={{ }}
                   whileTap={{ scale: 0.97 }}
                   onClick={() => {
-                    triggerHaptic('tap');
                     setSelectedSessionId(session.id);
                   }}
                   className="surface-card rounded-[26px] p-4 w-full text-left space-y-2"

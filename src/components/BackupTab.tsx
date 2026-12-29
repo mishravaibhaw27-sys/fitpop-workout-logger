@@ -32,7 +32,6 @@ import {
   type BackupPreview,
 } from '../utils/backup';
 import { daysSince, formatFriendlyDate, getTodayStr } from '../utils/date';
-import { triggerHaptic } from '../utils/haptics';
 import type { PersistedState } from '../utils/storage';
 
 interface BackupTabProps {
@@ -43,8 +42,10 @@ interface BackupTabProps {
   showReminder: boolean;
   userName: string | null;
   voiceLang: 'hi-IN' | 'en-IN';
+  soundEnabled: boolean;
   onToggleTheme: () => void;
   onToggleVoiceLang: () => void;
+  onToggleSound: () => void;
   onChangeName: (nextName: string) => void;
   onDismissReminder: () => void;
   onMarkBackupDone: () => void;
@@ -62,8 +63,10 @@ export function BackupTab({
   showReminder,
   userName,
   voiceLang,
+  soundEnabled,
   onToggleTheme,
   onToggleVoiceLang,
+  onToggleSound,
   onChangeName,
   onDismissReminder,
   onMarkBackupDone,
@@ -108,7 +111,6 @@ export function BackupTab({
     .slice(0, 3);
 
   const handleCopyAll = async () => {
-    triggerHaptic('done');
     setErrorMsg(null);
     const code = encodeTransferCode(state, workoutSessions);
     setGeneratedCode(code);
@@ -129,7 +131,6 @@ export function BackupTab({
   };
 
   const handlePreviewPaste = () => {
-    triggerHaptic('tap');
     setErrorMsg(null);
     const { payload, error } = parseBackupInput(pasteInput);
     if (error || !payload) {
@@ -165,7 +166,6 @@ export function BackupTab({
   };
 
   const handleDownloadJson = () => {
-    triggerHaptic('done');
     const payload = buildBackupPayload(state, workoutSessions);
     const filename = `grow-day-by-day-backup-${getTodayStr()}.json`;
     triggerFileDownload(filename, JSON.stringify(payload, null, 2), 'application/json');
@@ -174,7 +174,6 @@ export function BackupTab({
   };
 
   const handleDownloadCsv = () => {
-    triggerHaptic('done');
     const csv = exportLogsToCSV(state.logs, allExercises);
     const filename = `grow-day-by-day-logs-${getTodayStr()}.csv`;
     triggerFileDownload(filename, csv, 'text/csv;charset=utf-8');
@@ -183,7 +182,6 @@ export function BackupTab({
 
   const confirmMerge = () => {
     if (!preview) return;
-    triggerHaptic('done');
     onRestoreMerge(preview.payload);
     setPreview(null);
     setPreviewSource(null);
@@ -199,7 +197,6 @@ export function BackupTab({
 
   const confirmReplace = () => {
     if (!preview) return;
-    triggerHaptic('done');
     onRestoreReplace(preview.payload);
     setPreview(null);
     setPreviewSource(null);
@@ -229,7 +226,6 @@ export function BackupTab({
             type="button"
             id="backup-theme-toggle-btn"
             onClick={() => {
-              triggerHaptic('tap');
               onToggleTheme();
             }}
             className="h-10 px-3.5 rounded-full surface-soft flex items-center gap-1.5 text-xs font-bold shrink-0 tap-bounce"
@@ -299,7 +295,6 @@ export function BackupTab({
                   type="button"
                   id="backup-change-name-btn"
                   onClick={() => {
-                    triggerHaptic('tap');
                     setNameDraft(userName ?? '');
                     setEditingName(true);
                     window.requestAnimationFrame(() => {
@@ -326,13 +321,42 @@ export function BackupTab({
               type="button"
               id="backup-voice-lang-btn"
               onClick={() => {
-                triggerHaptic('tap');
                 onToggleVoiceLang();
               }}
               className="px-3 h-8 rounded-full surface-soft text-[12px] font-semibold shrink-0 tap-bounce"
               style={{ color: '#E5484D' }}
             >
               {voiceLang === 'hi-IN' ? 'HI / EN' : 'EN / HI'}
+            </button>
+          </div>
+
+          <div className="py-2.5 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[13px] font-semibold">Sound Effects</p>
+              <p className="text-[11.5px]" style={{ color: 'var(--text-secondary)' }}>
+                {soundEnabled ? 'Subtle tones ON (intro, swipe, done, PR)' : 'All sounds muted'}
+              </p>
+            </div>
+            <button
+              type="button"
+              id="backup-sound-toggle-btn"
+              role="switch"
+              aria-checked={soundEnabled}
+              onClick={onToggleSound}
+              className="relative w-12 h-7 rounded-full shrink-0 tap-bounce"
+              style={{
+                backgroundColor: soundEnabled ? '#E5484D' : isDark ? '#262E3D' : '#D5DAE3',
+                transition: 'background-color 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+              }}
+              aria-label={soundEnabled ? 'Turn sound effects off' : 'Turn sound effects on'}
+            >
+              <span
+                className="absolute top-0.5 left-0.5 w-6 h-6 rounded-full bg-white shadow-sm"
+                style={{
+                  transform: soundEnabled ? 'translate3d(20px, 0, 0)' : 'translate3d(0, 0, 0)',
+                  transition: 'transform 180ms cubic-bezier(0.22, 1, 0.36, 1)',
+                }}
+              />
             </button>
           </div>
         </section>

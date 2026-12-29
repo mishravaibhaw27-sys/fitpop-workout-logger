@@ -16,7 +16,6 @@ import {
 import { useInViewRef } from '../hooks/useInView';
 import type { Exercise, ThemeMode, WorkoutLog } from '../types/workout';
 import { getTodayStr } from '../utils/date';
-import { triggerHaptic } from '../utils/haptics';
 import { scoreExerciseMatch, smartSortScore } from '../utils/search';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 
@@ -51,7 +50,6 @@ const ExerciseCard = memo(function ExerciseCard({
       ref={ref}
       id={`exercise-card-${ex.id}`}
       onClick={() => {
-        triggerHaptic('tap');
         onQuickLog(ex);
       }}
       role="button"
@@ -95,7 +93,6 @@ const ExerciseCard = memo(function ExerciseCard({
           id={`quick-add-${ex.id}`}
           onClick={(e) => {
             e.stopPropagation();
-            triggerHaptic('tap');
             onQuickLog(ex);
           }}
           className="w-[36px] h-[36px] rounded-full flex items-center justify-center shrink-0 tap-bounce"
@@ -226,7 +223,6 @@ export function HomeTab({
                 type="button"
                 id="add-custom-exercise-btn"
                 onClick={() => {
-                  triggerHaptic('tap');
                   onOpenExerciseModal();
                 }}
                 className="w-10 h-10 rounded-full surface-soft flex items-center justify-center tap-bounce"
@@ -240,7 +236,6 @@ export function HomeTab({
                 type="button"
                 id="theme-toggle-btn"
                 onClick={() => {
-                  triggerHaptic('tap');
                   onToggleTheme();
                 }}
                 className="w-10 h-10 rounded-full surface-soft flex items-center justify-center tap-bounce"
@@ -280,7 +275,6 @@ export function HomeTab({
               type="button"
               id="search-voice-mic-btn"
               onClick={() => {
-                triggerHaptic('tap');
                 onOpenVoice();
               }}
               className="w-9 h-9 rounded-full flex items-center justify-center shrink-0 tap-bounce"
@@ -305,7 +299,6 @@ export function HomeTab({
                   type="button"
                   id={`chip-${chip.id.toLowerCase().replace(/\s+/g, '-')}`}
                   onClick={() => {
-                    triggerHaptic('tap');
                     setSelectedChip(chip.id);
                     if (searchQuery) setSearchQuery('');
                   }}
@@ -337,7 +330,6 @@ export function HomeTab({
           type="button"
           id="home-summary-line"
           onClick={() => {
-            triggerHaptic('tap');
             onJumpToProgress();
           }}
           className="w-full text-left px-0.5 py-1 text-[13px] font-medium tabular-nums truncate tap-bounce"

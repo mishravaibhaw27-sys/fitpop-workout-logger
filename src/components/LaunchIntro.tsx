@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { triggerHaptic } from '../utils/haptics';
+import { playLaunchSound, unlockAudio } from '../utils/sound';
 
 interface LaunchIntroProps {
   savedName: string | null;
@@ -100,6 +100,7 @@ export function LaunchIntro({
       meta.setAttribute('content', '#0B0D12');
     }
     if (savedName) {
+      playLaunchSound();
       startRevealSequence();
     } else {
       const tFocus = window.setTimeout(() => {
@@ -118,12 +119,12 @@ export function LaunchIntro({
     e.preventDefault();
     const cleaned = inputValue.trim();
     if (!cleaned) {
-      triggerHaptic('error');
       setShake(false);
       window.requestAnimationFrame(() => setShake(true));
       return;
     }
-    triggerHaptic('done');
+    unlockAudio();
+    playLaunchSound();
     onSaveName(cleaned);
     setDisplayName(cleaned);
     setPhase('enter');
@@ -132,7 +133,6 @@ export function LaunchIntro({
 
   const handleSkip = () => {
     if (phase === 'ask' || phase === 'skip') return;
-    triggerHaptic('tap');
     clearAllTimers();
     setPhase('skip');
     triggerRevealOnce();

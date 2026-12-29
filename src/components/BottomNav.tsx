@@ -7,7 +7,6 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import type { AppTab } from '../types/workout';
-import { triggerHaptic } from '../utils/haptics';
 
 interface BottomNavProps {
   activeTab: AppTab;
@@ -61,7 +60,6 @@ export const BottomNav = memo(function BottomNav({
                 id={`nav-tab-${tab.id}`}
                 type="button"
                 onClick={() => {
-                  triggerHaptic('tap');
                   onChange(tab.id);
                 }}
                 className="relative z-10 flex flex-col items-center justify-center gap-0.5 h-[48px] rounded-full select-none tap-bounce"

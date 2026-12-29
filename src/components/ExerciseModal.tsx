@@ -5,7 +5,6 @@ import { ANIMATION_TEMPLATE_OPTIONS } from '../data/exercises';
 import { MUSCLE_ORDER, getDisplayMuscleGroup, getMuscleTheme } from '../data/muscleThemes';
 import type { AnimationKey, Exercise, MuscleGroup, ThemeMode } from '../types/workout';
 import { createId } from '../utils/date';
-import { triggerHaptic } from '../utils/haptics';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 
 interface ExerciseModalProps {
@@ -61,7 +60,6 @@ export function ExerciseModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    triggerHaptic('done');
     if (isBuiltInEdit && editingExercise) {
       onSaveBuiltInOverride(editingExercise.id, gifUrl.trim());
       onClose();

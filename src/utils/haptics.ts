@@ -1,34 +1,12 @@
-export function triggerHaptic(pattern: 'tap' | 'done' | 'pr' | 'error' = 'tap'): void {
-  if (typeof navigator === 'undefined' || typeof navigator.vibrate !== 'function') {
-    return;
-  }
-  try {
-    switch (pattern) {
-      case 'tap':
-        navigator.vibrate(10);
-        break;
-      case 'done':
-        navigator.vibrate(12);
-        break;
-      case 'pr':
-        navigator.vibrate([14, 42, 24]);
-        break;
-      case 'error':
-        navigator.vibrate([22, 30, 22]);
-        break;
-    }
-  } catch {
-    // Ignore devices or browsers blocking vibrate
-  }
-}
-
 export function formatTimeDisplay(isoOrDate: string | Date): string {
   const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
-  return d.toLocaleTimeString('en-IN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true,
-  }).toUpperCase();
+  return d
+    .toLocaleTimeString('en-IN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    })
+    .toUpperCase();
 }
 
 export function formatDuration(seconds: number): string {

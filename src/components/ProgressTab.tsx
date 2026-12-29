@@ -24,7 +24,6 @@ import {
   getYesterdayStr,
   parseLocalDate,
 } from '../utils/date';
-import { triggerHaptic } from '../utils/haptics';
 import { logMatchesParsedQuery, parseProgressQuery } from '../utils/progressFilter';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { SparklineChart } from './SparklineChart';
@@ -221,7 +220,6 @@ export function ProgressTab({
   }, [hasActiveFilter, parsedQuery, selectedCategory, view, prLogs.length, byExercise.length, filteredLogs.length]);
 
   const clearFilters = () => {
-    triggerHaptic('tap');
     setSearchQuery('');
     setSelectedCategory('All');
   };
@@ -246,7 +244,6 @@ export function ProgressTab({
                     id={`progress-tf-${tf}`}
                     type="button"
                     onClick={() => {
-                      triggerHaptic('tap');
                       setTimeframe(tf);
                     }}
                     className={`px-2.5 h-7 rounded-full text-[11px] font-semibold uppercase tap-bounce ${
@@ -284,7 +281,6 @@ export function ProgressTab({
                   id={`progress-view-${pill.id}`}
                   type="button"
                   onClick={() => {
-                    triggerHaptic('tap');
                     setView(pill.id);
                   }}
                   className={`h-[34px] rounded-full text-[12.5px] font-semibold tap-bounce ${
@@ -322,7 +318,6 @@ export function ProgressTab({
                 type="button"
                 id="progress-search-clear"
                 onClick={() => {
-                  triggerHaptic('tap');
                   setSearchQuery('');
                 }}
                 className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 tap-bounce"
@@ -345,7 +340,6 @@ export function ProgressTab({
                   id={`progress-cat-${cat.toLowerCase()}`}
                   type="button"
                   onClick={() => {
-                    triggerHaptic('tap');
                     setSelectedCategory(cat);
                   }}
                   className="shrink-0 h-[32px] px-3.5 rounded-full text-[12.5px] font-medium flex items-center tap-bounce"
@@ -565,7 +559,6 @@ export function ProgressTab({
                   key={ex.id}
                   type="button"
                   onClick={() => {
-                    triggerHaptic('tap');
                     onOpenExerciseHistory(ex);
                   }}
                   className="surface-card rounded-[26px] p-3 w-full text-left flex items-center gap-3 tap-bounce"
