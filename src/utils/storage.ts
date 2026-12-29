@@ -199,6 +199,57 @@ export function saveSavedGuidesSync(guides: SavedWorkoutGuide[]): void {
   }
 }
 
+/* =========================================================
+   Weekly Routines Storage (ONLY builtin_modified_push_pull seeded!)
+   ========================================================= */
+import { BUILTIN_ROUTINE_ID, ensureBuiltinRoutine } from '../data/weeklyRoutines';
+import type { WeeklyRoutine } from '../types/workout';
+
+const WEEKLY_ROUTINES_KEY = 'weeklyRoutines_v1';
+const ACTIVE_ROUTINE_KEY = 'activeWeeklyRoutineId';
+
+export function loadWeeklyRoutinesSync(): WeeklyRoutine[] {
+  try {
+    const raw = localStorage.getItem(WEEKLY_ROUTINES_KEY);
+    if (!raw) return ensureBuiltinRoutine([]);
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return ensureBuiltinRoutine([]);
+    const valid = parsed.filter(
+      (r): r is WeeklyRoutine =>
+        Boolean(r && typeof r === 'object' && typeof r.id === 'string' && Array.isArray(r.days))
+    );
+    return ensureBuiltinRoutine(valid);
+  } catch {
+    return ensureBuiltinRoutine([]);
+  }
+}
+
+export function saveWeeklyRoutinesSync(routines: WeeklyRoutine[]): void {
+  try {
+    localStorage.setItem(WEEKLY_ROUTINES_KEY, JSON.stringify(ensureBuiltinRoutine(routines)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadActiveRoutineIdSync(): string {
+  try {
+    const raw = localStorage.getItem(ACTIVE_ROUTINE_KEY);
+    if (raw && raw.trim()) return raw.trim();
+  } catch {
+    // ignore
+  }
+  return BUILTIN_ROUTINE_ID;
+}
+
+export function saveActiveRoutineIdSync(id: string): void {
+  try {
+    localStorage.setItem(ACTIVE_ROUTINE_KEY, id);
+  } catch {
+    // ignore
+  }
+}
+
 function openDB(): Promise<IDBDatabase | null> {
   return new Promise((resolve) => {
     if (typeof indexedDB === 'undefined') {

@@ -3,8 +3,8 @@ import {
   BookOpen,
   CalendarDays,
   Dumbbell,
+  ListChecks,
   PlayCircle,
-  ShieldCheck,
   TrendingUp,
 } from 'lucide-react';
 import type { AppTab } from '../types/workout';
@@ -12,29 +12,26 @@ import type { AppTab } from '../types/workout';
 interface BottomNavProps {
   activeTab: AppTab;
   onChange: (tab: AppTab) => void;
-  showBackupReminder: boolean;
+  showBackupReminder?: boolean;
   hasActiveSession: boolean;
 }
 
 const TABS: Array<{ id: AppTab; label: string; icon: typeof Dumbbell }> = [
   { id: 'workouts', label: 'Workouts', icon: Dumbbell },
   { id: 'session', label: 'Session', icon: PlayCircle },
+  { id: 'plan', label: 'Plan', icon: ListChecks },
   { id: 'guide', label: 'Guide', icon: BookOpen },
   { id: 'progress', label: 'Progress', icon: TrendingUp },
   { id: 'calendar', label: 'Calendar', icon: CalendarDays },
-  { id: 'backup', label: 'Backup', icon: ShieldCheck },
 ];
 
 export const BottomNav = memo(function BottomNav({
   activeTab,
   onChange,
-  showBackupReminder,
   hasActiveSession,
 }: BottomNavProps) {
-  const activeIndex = Math.max(
-    0,
-    TABS.findIndex((t) => t.id === activeTab)
-  );
+  const activeIndex = TABS.findIndex((t) => t.id === activeTab);
+  const showActivePill = activeIndex >= 0;
 
   return (
     <div className="bottom-nav-shell">
@@ -49,8 +46,9 @@ export const BottomNav = memo(function BottomNav({
             className="island-nav-active-pill absolute top-0 bottom-0 left-0 rounded-full pointer-events-none"
             style={{
               width: `${100 / TABS.length}%`,
-              transform: `translate3d(${activeIndex * 100}%, 0, 0)`,
-              transition: 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)',
+              opacity: showActivePill ? 1 : 0,
+              transform: `translate3d(${Math.max(0, activeIndex) * 100}%, 0, 0)`,
+              transition: 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out',
             }}
           />
 
@@ -75,13 +73,6 @@ export const BottomNav = memo(function BottomNav({
                   }`}
                 >
                   <Icon className="w-[18.5px] h-[18.5px]" strokeWidth={active ? 2.4 : 1.85} />
-                  {tab.id === 'backup' && showBackupReminder && (
-                    <span
-                      className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full"
-                      style={{ backgroundColor: '#F59E0B' }}
-                      aria-label="Backup recommended"
-                    />
-                  )}
                   {tab.id === 'session' && hasActiveSession && (
                     <span
                       className="absolute -top-0.5 -right-1 w-2 h-2 rounded-full animate-live-dot"

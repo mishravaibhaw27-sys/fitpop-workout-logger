@@ -4,6 +4,7 @@ import {
   Moon,
   Plus,
   Search,
+  ShieldCheck,
   Sun,
   X,
 } from 'lucide-react';
@@ -118,6 +119,8 @@ interface HomeTabProps {
   onQuickLog: (exercise: Exercise) => void;
   onOpenExerciseModal: (exercise?: Exercise) => void;
   onJumpToProgress: () => void;
+  onOpenBackup: () => void;
+  showBackupReminder?: boolean;
 }
 
 export function HomeTab({
@@ -129,6 +132,8 @@ export function HomeTab({
   onQuickLog,
   onOpenExerciseModal,
   onJumpToProgress,
+  onOpenBackup,
+  showBackupReminder = false,
 }: HomeTabProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const deferredQuery = useDeferredValue(searchQuery);
@@ -231,6 +236,24 @@ export function HomeTab({
                 aria-label="Add custom exercise"
               >
                 <Plus className="w-[20px] h-[20px]" strokeWidth={2.3} />
+              </button>
+              <button
+                type="button"
+                id="header-backup-btn"
+                onClick={onOpenBackup}
+                className="relative w-10 h-10 rounded-full surface-soft flex items-center justify-center tap-bounce"
+                style={{ color: 'var(--text-primary)' }}
+                title="Backup & Settings"
+                aria-label="Open backup and settings"
+              >
+                <ShieldCheck className="w-[19px] h-[19px]" strokeWidth={2.1} />
+                {showBackupReminder && (
+                  <span
+                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full"
+                    style={{ backgroundColor: '#F59E0B' }}
+                    aria-label="Backup recommended"
+                  />
+                )}
               </button>
               <button
                 type="button"

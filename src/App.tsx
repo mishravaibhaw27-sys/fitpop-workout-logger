@@ -8,12 +8,14 @@ import { GuideTab } from './components/GuideTab';
 import { HomeTab } from './components/HomeTab';
 import { LaunchIntro } from './components/LaunchIntro';
 import { MonthlyRewardModal } from './components/MonthlyRewardModal';
+import { PlanTab } from './components/PlanTab';
 import { ProgressTab } from './components/ProgressTab';
 import { QuickLoggerSheet } from './components/QuickLoggerSheet';
 import { SessionTab } from './components/SessionTab';
 import { Toast } from './components/Toast';
 import { VoiceOverlay } from './components/VoiceOverlay';
 import { SEEDED_EXERCISES } from './data/exercises';
+import { BUILTIN_ROUTINE_ID, ensureBuiltinRoutine } from './data/weeklyRoutines';
 import { useAutoHideBars } from './hooks/useAutoHideBars';
 import type {
   ActiveWorkoutSession,
@@ -23,6 +25,8 @@ import type {
   SavedWorkoutGuide,
   SessionExercise,
   ToastData,
+  WeeklyRoutine,
+  WeeklyRoutineDay,
   WeightUnit,
   WorkoutLog,
   WorkoutSession,
@@ -31,6 +35,7 @@ import {
   applyBackupMerge,
   applyBackupReplace,
   mergeSavedGuides,
+  mergeWeeklyRoutines,
   mergeWorkoutSessions,
 } from './utils/backup';
 import { createId, daysSince, formatFriendlyDate, getTodayStr } from './utils/date';
@@ -38,17 +43,21 @@ import { formatTimeDisplay } from './utils/haptics';
 import { buildMonthlyRecap, getMonthKey } from './utils/monthlyRecap';
 import {
   createEmptyState,
+  loadActiveRoutineIdSync,
   loadActiveSessionDraft,
   loadSavedGuidesSync,
   loadSessionsSync,
   loadStateSync,
+  loadWeeklyRoutinesSync,
   readSessionsFromIDB,
   readStateFromIDB,
+  saveActiveRoutineIdSync,
   saveActiveSessionDraft,
   saveSavedGuidesSync,
   saveSessionsSync,
   saveStateSync,
   saveUserNameDirect,
+  saveWeeklyRoutinesSync,
   type PersistedState,
 } from './utils/storage';
 import {
@@ -78,6 +87,8 @@ export function App() {
   const [state, setState] = useState<PersistedState>(() => loadStateSync());
   const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>(() => loadSessionsSync());
   const [savedGuides, setSavedGuides] = useState<SavedWorkoutGuide[]>(() => loadSavedGuidesSync());
+  const [weeklyRoutines, setWeeklyRoutines] = useState<WeeklyRoutine[]>(() => loadWeeklyRoutinesSync());
+  const [activeRoutineId, setActiveRoutineId] = useState<string>(() => loadActiveRoutineIdSync());
   const [activeDraft, setActiveDraft] = useState<ActiveWorkoutSession | null>(() =>
     loadActiveSessionDraft()
   );
@@ -197,6 +208,14 @@ export function App() {
   useEffect(() => {
     saveSavedGuidesSync(savedGuides);
   }, [savedGuides]);
+
+  useEffect(() => {
+    saveWeeklyRoutinesSync(weeklyRoutines);
+  }, [weeklyRoutines]);
+
+  useEffect(() => {
+    saveActiveRoutineIdSync(activeRoutineId);
+  }, [activeRoutineId]);
 
   // Debounced draft persistence (250ms on rapid typing, instant flush on discrete actions/pagehide)
   const draftTimerRef = useRef<number | null>(null);
@@ -557,6 +576,9 @@ export function App() {
     if (payload.savedWorkoutGuides && payload.savedWorkoutGuides.length > 0) {
       setSavedGuides((prev) => mergeSavedGuides(prev, payload.savedWorkoutGuides));
     }
+    if (payload.weeklyRoutines && payload.weeklyRoutines.length > 0) {
+      setWeeklyRoutines((prev) => mergeWeeklyRoutines(prev, payload.weeklyRoutines));
+    }
   };
 
   const handleRestoreReplace = (payload: BackupPayload) => {
@@ -573,7 +595,80 @@ export function App() {
         [...payload.savedWorkoutGuides].sort((a, b) => b.lastViewedAt.localeCompare(a.lastViewedAt))
       );
     }
+    if (Array.isArray(payload.weeklyRoutines)) {
+      setWeeklyRoutines(ensureBuiltinRoutine(payload.weeklyRoutines));
+      if (payload.activeWeeklyRoutineId) setActiveRoutineId(payload.activeWeeklyRoutineId);
+    }
   };
+
+  const handleSaveRoutine = useCallback((routine: WeeklyRoutine) => {
+    if (routine.isFixed || routine.id === BUILTIN_ROUTINE_ID) return;
+    setWeeklyRoutines((prev) => {
+      const exists = prev.some((r) => r.id === routine.id);
+      const next = exists
+        ? prev.map((r) => (r.id === routine.id ? routine : r))
+        : [...prev, routine];
+      return ensureBuiltinRoutine(next);
+    });
+    showToast({ title: `Saved ${routine.name}`, tone: 'success' }, 2200);
+  }, [showToast]);
+
+  const handleDeleteRoutine = useCallback((id: string) => {
+    if (id === BUILTIN_ROUTINE_ID) return;
+    setWeeklyRoutines((prev) => ensureBuiltinRoutine(prev.filter((r) => r.id !== id)));
+    setActiveRoutineId((cur) => (cur === id ? BUILTIN_ROUTINE_ID : cur));
+    showToast({ title: 'Routine deleted', tone: 'info' }, 2200);
+  }, [showToast]);
+
+  const handleStartPlanDayInSession = useCallback(
+    (routine: WeeklyRoutine, day: WeeklyRoutineDay) => {
+      const now = new Date();
+      const preloaded: SessionExercise[] = [];
+      for (const item of day.exercises) {
+        const ex = exerciseMap.get(item.exerciseId);
+        if (!ex) continue;
+        const setsCount = Math.max(1, Math.min(10, item.sets));
+        preloaded.push({
+          id: createId(),
+          exerciseId: ex.id,
+          name: ex.name,
+          muscleGroup: ex.muscleGroup,
+          animationKey: ex.animationKey,
+          gifUrl: ex.gifUrl,
+          sets: Array.from({ length: setsCount }, (_, i) => ({
+            id: createId(),
+            setNumber: i + 1,
+            reps: null,
+            weight: null,
+            weightUnit: state.settings.defaultUnit,
+            completed: false,
+            completedAt: null,
+            label: item.isFinisher ? item.repNote || '1 Set to Failure' : undefined,
+          })),
+        });
+      }
+      const draft: ActiveWorkoutSession = {
+        id: createId(),
+        title: `${day.title}`,
+        date: getTodayStr(),
+        startTime: now.toISOString(),
+        startTimeDisplay: formatTimeDisplay(now),
+        exercises: preloaded,
+        note: `${routine.name} · ${day.dayLabel}`,
+      };
+      updateActiveDraft(draft, true);
+      setActiveTab('session');
+      showToast(
+        {
+          title: `Loaded ${day.title}`,
+          subtitle: `${preloaded.length} exercises ready in Live Session`,
+          tone: 'info',
+        },
+        3000
+      );
+    },
+    [exerciseMap, state.settings.defaultUnit, updateActiveDraft, showToast]
+  );
 
   const handleSaveGuide = useCallback((guide: SavedWorkoutGuide) => {
     setSavedGuides((prev) => {
@@ -712,6 +807,8 @@ export function App() {
                 setExerciseModalOpen(true);
               }}
               onJumpToProgress={() => setActiveTab('progress')}
+              onOpenBackup={() => setActiveTab('backup')}
+              showBackupReminder={showBackupReminder}
             />
           )}
 
@@ -750,6 +847,20 @@ export function App() {
                 setEditingExercise(null);
                 setExerciseModalOpen(true);
               }}
+            />
+          )}
+
+          {activeTab === 'plan' && (
+            <PlanTab
+              exercises={allExercises}
+              routines={weeklyRoutines}
+              activeRoutineId={activeRoutineId}
+              theme={state.settings.theme}
+              onSelectRoutine={setActiveRoutineId}
+              onSaveRoutine={handleSaveRoutine}
+              onDeleteRoutine={handleDeleteRoutine}
+              onOpenExerciseDetail={(ex) => openQuickLoggerForExercise(ex, 'history')}
+              onStartDayInSession={handleStartPlanDayInSession}
             />
           )}
 
@@ -813,6 +924,8 @@ export function App() {
               state={state}
               workoutSessions={workoutSessions}
               savedWorkoutGuides={savedGuides}
+              weeklyRoutines={weeklyRoutines}
+              activeWeeklyRoutineId={activeRoutineId}
               allExercises={allExercises}
               theme={state.settings.theme}
               showReminder={showBackupReminder}
@@ -842,6 +955,8 @@ export function App() {
                 setState(createEmptyState());
                 setWorkoutSessions([]);
                 setSavedGuides([]);
+                setWeeklyRoutines(ensureBuiltinRoutine([]));
+                setActiveRoutineId(BUILTIN_ROUTINE_ID);
                 updateActiveDraft(null, true);
               }}
               onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone })}

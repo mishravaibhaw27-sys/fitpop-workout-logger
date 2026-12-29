@@ -20,6 +20,7 @@ import type {
   Exercise,
   SavedWorkoutGuide,
   ThemeMode,
+  WeeklyRoutine,
   WorkoutLog,
   WorkoutSession,
 } from '../types/workout';
@@ -39,6 +40,8 @@ interface BackupTabProps {
   state: PersistedState;
   workoutSessions: WorkoutSession[];
   savedWorkoutGuides: SavedWorkoutGuide[];
+  weeklyRoutines?: WeeklyRoutine[];
+  activeWeeklyRoutineId?: string | null;
   allExercises: Exercise[];
   theme: ThemeMode;
   showReminder: boolean;
@@ -61,6 +64,8 @@ export function BackupTab({
   state,
   workoutSessions,
   savedWorkoutGuides,
+  weeklyRoutines = [],
+  activeWeeklyRoutineId = null,
   allExercises,
   theme,
   showReminder,
@@ -115,7 +120,13 @@ export function BackupTab({
 
   const handleCopyAll = async () => {
     setErrorMsg(null);
-    const code = encodeTransferCode(state, workoutSessions, savedWorkoutGuides);
+    const code = encodeTransferCode(
+      state,
+      workoutSessions,
+      savedWorkoutGuides,
+      weeklyRoutines,
+      activeWeeklyRoutineId
+    );
     setGeneratedCode(code);
     try {
       await navigator.clipboard.writeText(code);
@@ -169,7 +180,13 @@ export function BackupTab({
   };
 
   const handleDownloadJson = () => {
-    const payload = buildBackupPayload(state, workoutSessions, savedWorkoutGuides);
+    const payload = buildBackupPayload(
+      state,
+      workoutSessions,
+      savedWorkoutGuides,
+      weeklyRoutines,
+      activeWeeklyRoutineId
+    );
     const filename = `grow-day-by-day-backup-${getTodayStr()}.json`;
     triggerFileDownload(filename, JSON.stringify(payload, null, 2), 'application/json');
     onMarkBackupDone();

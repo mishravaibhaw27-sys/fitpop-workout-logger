@@ -26,7 +26,8 @@ export type GuideMuscle =
   | 'Glutes'
   | 'Calves';
 
-export type GuideLocation = 'home' | 'gym';
+export type WorkoutMode = 'gym' | 'home_bodyweight' | 'home_dumbbells';
+export type GuideLocation = 'home' | 'gym' | 'home_bodyweight' | 'home_dumbbells';
 export type GuideLevel = 'beginner' | 'intermediate' | 'advanced';
 export type GuideIntensity = 'low' | 'medium' | 'high';
 export type GuideFocus = 'muscle' | 'strength';
@@ -40,6 +41,7 @@ export type ExerciseEquipment =
   | 'machine'
   | 'band'
   | 'bench'
+  | 'chair-bench'
   | 'pullup-bar';
 export type ExerciseDifficulty = 'beginner' | 'intermediate' | 'advanced';
 export type MovementRole = 'primary' | 'secondary' | 'isolation';
@@ -77,7 +79,7 @@ export type AnimationKey =
 export type WeightUnit = 'kg' | 'lbs';
 export type VoiceLang = 'hi-IN' | 'en-IN';
 export type ThemeMode = 'light' | 'dark';
-export type AppTab = 'workouts' | 'session' | 'guide' | 'progress' | 'calendar' | 'backup';
+export type AppTab = 'workouts' | 'session' | 'plan' | 'guide' | 'progress' | 'calendar' | 'backup';
 
 export interface Exercise {
   id: string;
@@ -91,6 +93,8 @@ export interface Exercise {
   tip?: string;
   formCue?: string;
   location?: ExerciseLocation;
+  modes?: WorkoutMode[];
+  requiresBar?: boolean;
   equipment?: ExerciseEquipment;
   isEssential?: boolean;
   difficulty?: ExerciseDifficulty;
@@ -167,6 +171,7 @@ export interface SessionSet {
   completed: boolean;
   completedAt: string | null;
   tag?: 'top' | 'backoff' | 'work';
+  label?: string; // e.g. "1 Set to Failure"
 }
 
 export interface SessionExercise {
@@ -210,6 +215,41 @@ export interface ActiveWorkoutSession {
   note?: string;
 }
 
+/* =========================================================
+   Weekly Routine Planner (Plan Tab)
+   ========================================================= */
+export interface WeeklyRoutineExercise {
+  id: string;
+  exerciseId: string;
+  sets: number;
+  repNote?: string;
+  isFinisher?: boolean;
+}
+
+export interface WeeklyRoutineDay {
+  weekday: 1 | 2 | 3 | 4 | 5 | 6 | 0; // 1=Mon ... 6=Sat, 0=Sun
+  dayLabel: string;
+  shortLabel: string;
+  title: string;
+  focus?: string;
+  isRestDay?: boolean;
+  restQuote?: string;
+  restTips?: string[];
+  exercises: WeeklyRoutineExercise[];
+}
+
+export interface WeeklyRoutine {
+  id: string;
+  name: string;
+  subtitle: string;
+  tag?: string;
+  mode: WorkoutMode | 'mixed';
+  isFixed: boolean;
+  days: WeeklyRoutineDay[];
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface AppSettings {
   theme: ThemeMode;
   themeVersion?: number;
@@ -232,6 +272,8 @@ export interface BackupPayload {
   logs: WorkoutLog[];
   workoutSessions?: WorkoutSession[];
   savedWorkoutGuides?: SavedWorkoutGuide[];
+  weeklyRoutines?: WeeklyRoutine[];
+  activeWeeklyRoutineId?: string | null;
   settings: AppSettings;
 }
 

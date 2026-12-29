@@ -756,6 +756,15 @@ export function SessionTab({
                                   BO
                                 </span>
                               )}
+                              {s.label && (
+                                <span
+                                  className="text-[7.5px] font-bold tracking-wider uppercase leading-none"
+                                  style={{ color: '#E5484D' }}
+                                  title={s.label}
+                                >
+                                  FAIL
+                                </span>
+                              )}
                             </div>
 
                             <div className="relative">

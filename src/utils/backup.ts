@@ -3,9 +3,11 @@ import type {
   Exercise,
   ExerciseOverride,
   SavedWorkoutGuide,
+  WeeklyRoutine,
   WorkoutLog,
   WorkoutSession,
 } from '../types/workout';
+import { ensureBuiltinRoutine } from '../data/weeklyRoutines';
 import { createEmptyState, type PersistedState } from './storage';
 
 // Keep WLK1: prefix for 100% backward compatibility with older backups!
@@ -46,7 +48,9 @@ function base64ToUtf8(b64: string): string {
 export function buildBackupPayload(
   state: PersistedState,
   workoutSessions: WorkoutSession[] = [],
-  savedWorkoutGuides: SavedWorkoutGuide[] = []
+  savedWorkoutGuides: SavedWorkoutGuide[] = [],
+  weeklyRoutines: WeeklyRoutine[] = [],
+  activeWeeklyRoutineId: string | null = null
 ): BackupPayload {
   return {
     schemaVersion: 1,
@@ -57,6 +61,8 @@ export function buildBackupPayload(
     logs: state.logs,
     workoutSessions,
     savedWorkoutGuides,
+    weeklyRoutines: weeklyRoutines.length > 0 ? weeklyRoutines : undefined,
+    activeWeeklyRoutineId,
     settings: state.settings,
   };
 }
@@ -64,9 +70,17 @@ export function buildBackupPayload(
 export function encodeTransferCode(
   state: PersistedState,
   workoutSessions: WorkoutSession[] = [],
-  savedWorkoutGuides: SavedWorkoutGuide[] = []
+  savedWorkoutGuides: SavedWorkoutGuide[] = [],
+  weeklyRoutines: WeeklyRoutine[] = [],
+  activeWeeklyRoutineId: string | null = null
 ): string {
-  const payload = buildBackupPayload(state, workoutSessions, savedWorkoutGuides);
+  const payload = buildBackupPayload(
+    state,
+    workoutSessions,
+    savedWorkoutGuides,
+    weeklyRoutines,
+    activeWeeklyRoutineId
+  );
   const json = JSON.stringify(payload);
   return `${TRANSFER_PREFIX}${utf8ToBase64(json)}`;
 }
@@ -169,6 +183,19 @@ export function parseBackupInput(rawInput: string): {
       )
     : [];
 
+  // Backward-compatible: older backups without weeklyRoutines still restore cleanly
+  const validRoutines: WeeklyRoutine[] = Array.isArray(obj.weeklyRoutines)
+    ? obj.weeklyRoutines.filter(
+        (r): r is WeeklyRoutine =>
+          Boolean(
+            r &&
+              typeof r === 'object' &&
+              typeof r.id === 'string' &&
+              Array.isArray(r.days)
+          )
+      )
+    : [];
+
   const validCustom: Exercise[] = Array.isArray(obj.customExercises)
     ? obj.customExercises.filter(
         (ex): ex is Exercise =>
@@ -194,6 +221,9 @@ export function parseBackupInput(rawInput: string): {
     logs: validLogs,
     workoutSessions: validSessions,
     savedWorkoutGuides: validGuides,
+    weeklyRoutines: validRoutines.length > 0 ? validRoutines : undefined,
+    activeWeeklyRoutineId:
+      typeof obj.activeWeeklyRoutineId === 'string' ? obj.activeWeeklyRoutineId : null,
     settings: {
       ...fallback,
       ...(obj.settings && typeof obj.settings === 'object' ? obj.settings : {}),
@@ -328,6 +358,20 @@ export function mergeSavedGuides(
     if (!map.has(g.key)) map.set(g.key, g);
   }
   return Array.from(map.values()).sort((a, b) => b.lastViewedAt.localeCompare(a.lastViewedAt));
+}
+
+export function mergeWeeklyRoutines(
+  current: WeeklyRoutine[],
+  incoming: WeeklyRoutine[] = []
+): WeeklyRoutine[] {
+  const map = new Map<string, WeeklyRoutine>();
+  for (const r of current) {
+    if (!r.isFixed) map.set(r.id, r);
+  }
+  for (const r of incoming) {
+    if (!r.isFixed && !map.has(r.id)) map.set(r.id, r);
+  }
+  return ensureBuiltinRoutine(Array.from(map.values()));
 }
 
 export function applyBackupReplace(payload: BackupPayload): PersistedState {

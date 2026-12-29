@@ -6,6 +6,7 @@ import type {
   ExerciseLocation,
   MovementRole,
   MuscleGroup,
+  WorkoutMode,
 } from '../types/workout';
 
 type ExSpec = [
@@ -25,13 +26,78 @@ type ExSpec = [
   aliases: string[],
 ];
 
+// Exact 35 Pure Bodyweight exercises (zero dumbbells, machines, cables, or barbells)
+export const HOME_BODYWEIGHT_IDS = new Set<string>([
+  // Chest (5)
+  'push-ups', 'wide-push-ups', 'incline-push-ups', 'decline-push-ups', 'archer-push-ups',
+  // Back (5)
+  'pull-ups', 'chin-ups', 'inverted-row', 'superman-hold', 'reverse-snow-angels',
+  // Shoulders (3)
+  'pike-push-ups', 'elevated-pike-push-up', 'prone-ytw-raises',
+  // Traps (2)
+  'scapular-wall-shrugs', 'prone-w-hold',
+  // Biceps (2)
+  'negative-chin-ups', 'towel-isometric-curl',
+  // Triceps (3)
+  'diamond-push-ups', 'bench-dips', 'bodyweight-tricep-ext',
+  // Forearms (2)
+  'dead-hang', 'towel-squeeze-hold',
+  // Abs / Core (5)
+  'plank', 'side-plank', 'crunches', 'lying-leg-raise', 'mountain-climbers',
+  // Legs (4)
+  'bodyweight-squat', 'reverse-lunges', 'bulgarian-split-squat-bw', 'wall-sit',
+  // Glutes (2)
+  'glute-bridge', 'single-leg-glute-bridge',
+  // Calves (2)
+  'single-leg-calf-raise', 'bent-knee-calf-raise',
+]);
+
+// Exact 32 Home Dumbbell exercises (dumbbells + floor/chair only; zero gym machines/cables/barbells)
+export const HOME_DUMBBELL_IDS = new Set<string>([
+  // Chest (4)
+  'flat-db-press', 'incline-db-press', 'dumbbell-fly', 'db-squeeze-press',
+  // Back (4)
+  'bent-over-db-row', 'single-arm-row', 'db-pullover', 'chest-supported-row',
+  // Shoulders (4)
+  'seated-db-shoulder-press', 'arnold-press', 'lateral-raises', 'rear-delt-fly',
+  // Traps (2)
+  'db-shrugs', 'db-upright-row',
+  // Biceps (3)
+  'alternating-db-curl', 'hammer-curls', 'concentration-curl',
+  // Triceps (3)
+  'overhead-db-tricep', 'db-kickback', 'db-skull-crusher',
+  // Forearms (2)
+  'db-wrist-curl', 'reverse-wrist-curl',
+  // Abs / Core (3)
+  'weighted-db-crunch', 'db-russian-twist', 'db-suitcase-carry',
+  // Legs (4)
+  'goblet-squat', 'db-rdl', 'db-reverse-lunges', 'bulgarian-split-squat',
+  // Glutes (1)
+  'db-hip-thrust',
+  // Calves (2)
+  'single-leg-db-calf-raise', 'seated-db-calf-raise',
+]);
+
+const BAR_REQUIRED_IDS = new Set<string>([
+  'pull-ups', 'chin-ups', 'negative-chin-ups', 'dead-hang',
+]);
+
 function mkEx(s: ExSpec): Exercise {
+  const id = s[0];
+  const loc = s[4];
+  const modes: WorkoutMode[] = [];
+  if (loc === 'gym' || loc === 'both') modes.push('gym');
+  if (HOME_BODYWEIGHT_IDS.has(id)) modes.push('home_bodyweight');
+  if (HOME_DUMBBELL_IDS.has(id)) modes.push('home_dumbbells');
+
   return {
-    id: s[0],
+    id,
     name: s[1],
     muscleGroup: s[2],
     animationKey: s[3],
-    location: s[4],
+    location: loc,
+    modes,
+    requiresBar: BAR_REQUIRED_IDS.has(id) || undefined,
     equipment: s[5],
     difficulty: s[6],
     isEssential: s[7],
@@ -565,6 +631,116 @@ const SPECS: ExSpec[] = [
     'gastrocnemius', 'Standing · Gastroc', 'isolation',
     'Hold a wall for balance and perform smooth full-range calf raises.',
     ['single leg calf raise', 'home calf raise', 'one leg calf', 'सिंगल लेग काफ रेज', 'एक पैर काफ रेज']],
+
+  // ================= NEW PURE BODYWEIGHT HOME EXERCISES =================
+  ['incline-push-ups', 'Incline Push-Ups', 'Chest', 'pushup', 'home', 'chair-bench', 'beginner', true, true,
+    'lower', 'Lower Chest', 'secondary',
+    'Place hands on a sturdy bed or chair and lower chest smoothly.',
+    ['incline push ups', 'incline pushup', 'elevated hands pushup', 'इन्क्लाइन पुश अप्स', 'बेंच पुश अप']],
+  ['archer-push-ups', 'Archer Push-Ups', 'Chest', 'pushup', 'home', 'bodyweight', 'advanced', true, true,
+    'mid', 'Unilateral / Strength', 'primary',
+    'Extend one arm wide while pressing mainly through the bent arm.',
+    ['archer push ups', 'archer pushup', 'one arm pushup progression', 'आर्चर पुश अप्स']],
+  ['reverse-snow-angels', 'Reverse Snow Angels', 'Back', 'rear_delt_fly', 'home', 'bodyweight', 'beginner', true, true,
+    'mid-back', 'Mid / Upper Back', 'isolation',
+    'Lie face down, lift chest slightly, and sweep arms wide with palms down.',
+    ['reverse snow angels', 'floor snow angels', 'रिवर्स स्नो एंजल्स']],
+  ['prone-ytw-raises', 'Prone Y-T-W Raises', 'Shoulders', 'rear_delt_fly', 'home', 'bodyweight', 'beginner', true, true,
+    'rear-delt', 'Side & Rear Delt', 'isolation',
+    'Lift thumbs up smoothly into Y, T, and W shapes squeezing upper back.',
+    ['prone ytw', 'ytw raises', 'y t w raises', 'प्रोन वाई टी डब्ल्यू']],
+  ['scapular-wall-shrugs', 'Scapular Wall Shrugs', 'Traps', 'rdl', 'home', 'bodyweight', 'beginner', true, true,
+    'upper-traps', 'Upper / Mid Traps', 'secondary',
+    'Stand tall against a wall and gently shrug and retract shoulder blades.',
+    ['scapular wall shrugs', 'wall shrugs', 'वॉल श्रग्स', 'स्कैपुलर श्रग्स']],
+  ['prone-w-hold', 'Prone W-Hold', 'Traps', 'plank', 'home', 'bodyweight', 'beginner', true, true,
+    'mid-traps', 'Mid Traps', 'isolation',
+    'Lie prone pulling elbows back into a W shape and hold 25–40s.',
+    ['prone w hold', 'w hold traps', 'प्रोन डब्ल्यू होल्ड']],
+  ['negative-chin-ups', 'Negative Chin-Ups', 'Biceps', 'pullup', 'home', 'pullup-bar', 'beginner', true, true,
+    'short-head', 'Eccentric · Biceps', 'primary',
+    'Jump to the top of the bar and lower yourself slowly for 3–5 seconds.',
+    ['negative chin ups', 'eccentric chin ups', 'नेगेटिव चिन अप्स']],
+  ['bodyweight-tricep-ext', 'Bodyweight Tricep Extensions', 'Triceps', 'pushup', 'home', 'chair-bench', 'intermediate', true, true,
+    'long-head', 'Long Head', 'secondary',
+    'Hands on wall or table, bend elbows lowering forehead forward then extend.',
+    ['bodyweight tricep extension', 'wall tricep extension', 'बॉडीवेट ट्राइसेप एक्सटेंशन']],
+  ['towel-squeeze-hold', 'Towel Squeeze Hold', 'Forearms', 'hammer_curl', 'home', 'bodyweight', 'beginner', true, true,
+    'grip', 'Grip · Zero Bar', 'isolation',
+    'Crush-grip a rolled towel with maximal squeeze for 25–40 seconds.',
+    ['towel squeeze hold', 'towel grip hold', 'टॉवेल स्क्वीज होल्ड']],
+  ['bulgarian-split-squat-bw', 'Bulgarian Split Squat (Bodyweight)', 'Legs', 'lunges', 'home', 'chair-bench', 'intermediate', true, true,
+    'quads', 'Quads / Glutes', 'primary',
+    'Back foot on chair, lower straight down with a calm 3-second eccentric.',
+    ['bodyweight bulgarian split squat', 'bw split squat', 'chair split squat', 'बॉडीवेट स्प्लिट स्क्वाट']],
+  ['wall-sit', 'Wall Sit', 'Legs', 'squat', 'home', 'bodyweight', 'beginner', true, true,
+    'quads', 'Quads Isometric', 'isolation',
+    'Slide down a wall until thighs are parallel and hold steady breathing.',
+    ['wall sit', 'wall squat hold', 'वॉल सिट', 'वॉल होल्ड']],
+  ['single-leg-glute-bridge', 'Single-Leg Glute Bridge', 'Glutes', 'rdl', 'home', 'bodyweight', 'intermediate', true, true,
+    'glute-med', 'Glute Max / Med', 'secondary',
+    'Drive through one heel keeping hips level and pause 1 second at top.',
+    ['single leg glute bridge', 'one leg bridge', 'सिंगल लेग ग्लूट ब्रिज']],
+  ['bent-knee-calf-raise', 'Bent-Knee Calf Raise', 'Calves', 'squat', 'home', 'bodyweight', 'beginner', true, true,
+    'soleus', 'Seated / Bent · Soleus', 'isolation',
+    'Hold a soft knee bend against a wall to isolate deeper soleus calf.',
+    ['bent knee calf raise', 'soleus calf raise bw', 'बेंट नी काफ रेज']],
+
+  // ================= NEW HOME DUMBBELL EXERCISES =================
+  ['db-squeeze-press', 'Dumbbell Squeeze Press', 'Chest', 'bench_press', 'both', 'dumbbell', 'intermediate', true, false,
+    'lower', 'Lower / Inner Chest', 'secondary',
+    'Press dumbbells firmly together over chest and lower smoothly to ribs.',
+    ['dumbbell squeeze press', 'hex press', 'db squeeze press', 'डंबल स्क्वीज प्रेस']],
+  ['bent-over-db-row', 'Bent-Over Dumbbell Row', 'Back', 'bent_row', 'both', 'dumbbell', 'beginner', true, false,
+    'mid-back', 'Mid Back', 'primary',
+    'Hinge flat at hips and drive both dumbbells smoothly toward lower ribs.',
+    ['bent over dumbbell row', 'bent over db row', 'two arm db row', 'बेंट ओवर डंबल रो']],
+  ['db-pullover', 'Dumbbell Pullover', 'Back', 'db_fly', 'both', 'dumbbell', 'intermediate', true, false,
+    'lats', 'Lats', 'secondary',
+    'Lie on bench or floor, arc one dumbbell behind head keeping arms long.',
+    ['dumbbell pullover', 'db pullover', 'डंबल पुलओवर']],
+  ['db-upright-row', 'Dumbbell Upright Row', 'Traps', 'lateral_raise', 'both', 'dumbbell', 'intermediate', true, false,
+    'mid-traps', 'Upper / Mid Traps', 'secondary',
+    'Lead gently with elbows up to chest/shoulder height, never shrugging neck.',
+    ['dumbbell upright row', 'db upright row', 'डंबल अपराइट रो']],
+  ['db-skull-crusher', 'Dumbbell Skull Crusher', 'Triceps', 'skull_crusher', 'both', 'dumbbell', 'intermediate', true, false,
+    'compound', 'Long / Overall', 'secondary',
+    'Lie on floor or bench, lower dumbbells beside ears and extend calmly.',
+    ['dumbbell skull crusher', 'db skull crusher', 'lying db tricep ext', 'डंबल स्कल क्रशर']],
+  ['weighted-db-crunch', 'Weighted Dumbbell Crunch', 'Abs', 'crunches', 'both', 'dumbbell', 'intermediate', true, false,
+    'upper-abs', 'Upper Abs', 'secondary',
+    'Hold dumbbell gently at chest and curl upper spine up without jerking.',
+    ['weighted dumbbell crunch', 'db crunch', 'weighted crunch', 'वेटेड डंबल क्रंच']],
+  ['db-russian-twist', 'Dumbbell Russian Twist', 'Abs', 'crunches', 'both', 'dumbbell', 'intermediate', true, false,
+    'obliques', 'Obliques', 'isolation',
+    'Sit tall holding one dumbbell and rotate ribcage smoothly side to side.',
+    ['dumbbell russian twist', 'db russian twist', 'डंबल रशियन ट्विस्ट']],
+  ['db-suitcase-carry', "Dumbbell Farmer's Walk / Suitcase Carry", 'Abs', 'deadlift', 'both', 'dumbbell', 'beginner', true, false,
+    'obliques', 'Grip / Core / Obliques', 'secondary',
+    'Carry heavy dumbbell(s) tall without leaning sideways; log steps or seconds.',
+    ['suitcase carry', 'db suitcase carry', 'dumbbell farmers walk', 'सूटकेस कैरी']],
+  ['db-rdl', 'Dumbbell Romanian Deadlift (RDL)', 'Legs', 'rdl', 'both', 'dumbbell', 'beginner', true, false,
+    'hamstrings', 'Hamstrings', 'primary',
+    'Keep dumbbells close to thighs, push hips far back, drive up via hamstrings.',
+    ['dumbbell romanian deadlift', 'db rdl', 'dumbbell rdl', 'डंबल आरडीएल']],
+  ['db-reverse-lunges', 'Dumbbell Reverse Lunges', 'Legs', 'lunges', 'both', 'dumbbell', 'beginner', true, false,
+    'quads', 'Quads / Glutes', 'secondary',
+    'Hold dumbbells at sides, step back smoothly, and drive up through front heel.',
+    ['dumbbell reverse lunges', 'db reverse lunge', 'डंबल रिवर्स लंजेस']],
+  ['single-leg-db-calf-raise', 'Single-Leg Dumbbell Calf Raise', 'Calves', 'squat', 'both', 'dumbbell', 'intermediate', true, false,
+    'gastrocnemius', 'Standing · Gastroc', 'primary',
+    'Hold dumbbell on working side, drop heel deep, and pause at the top.',
+    ['single leg dumbbell calf raise', 'single leg db calf raise', 'सिंगल लेग डंबल काफ रेज']],
+  ['db-hip-thrust', 'Dumbbell Weighted Glute Bridge / Hip Thrust', 'Glutes', 'rdl', 'both', 'dumbbell', 'beginner', true, false,
+    'glute-max', 'Glute Max', 'primary',
+    'Rest dumbbell across hips, drive through heels, and pause squeezing glutes.',
+    ['dumbbell hip thrust', 'db hip thrust', 'weighted glute bridge', 'डंबल हिप थ्रस्ट']],
+
+  // ================= MODIFIED PUSH/PULL GYM FINISHER =================
+  ['v-bar-pushdown', 'V-Bar Cable Pushdown', 'Triceps', 'tricep_pushdown', 'gym', 'cable', 'beginner', true, false,
+    'lateral-medial', 'Lateral & Medial', 'isolation',
+    'Pin elbows to sides on V-bar attachment and lock out cleanly.',
+    ['v bar pushdown', 'v-bar cable pushdown', 'v bar tricep pushdown', 'वी बार पुशडाउन']],
 ];
 
 export const SEEDED_EXERCISES: Exercise[] = SPECS.map(mkEx);
