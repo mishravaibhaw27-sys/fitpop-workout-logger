@@ -12,6 +12,7 @@ import { SessionTab } from './components/SessionTab';
 import { Toast } from './components/Toast';
 import { VoiceOverlay } from './components/VoiceOverlay';
 import { SEEDED_EXERCISES } from './data/exercises';
+import { useAutoHideBars } from './hooks/useAutoHideBars';
 import type {
   ActiveWorkoutSession,
   AppTab,
@@ -494,6 +495,9 @@ export function App() {
         voiceLang: prev.settings.voiceLang === 'hi-IN' ? 'en-IN' : 'hi-IN',
       },
     }));
+
+  const anyOverlayOpen = loggerOpen || voiceOpen || rewardModalOpen || exerciseModalOpen;
+  useAutoHideBars(anyOverlayOpen);
 
   const toggleTheme = useCallback(() => {
     setState((prev) => ({

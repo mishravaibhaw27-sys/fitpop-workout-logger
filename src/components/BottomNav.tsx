@@ -34,7 +34,7 @@ export const BottomNav = memo(function BottomNav({
   const activeColor = TABS[activeIndex]?.color ?? '#FF6B4A';
 
   return (
-    <div className="fixed bottom-0 inset-x-0 z-40 pb-safe px-2.5 pt-1 pointer-events-none">
+    <div className="bottom-nav-shell fixed bottom-0 inset-x-0 z-40 pb-safe px-2.5 pt-1 pointer-events-none">
       <nav
         aria-label="Primary navigation"
         className="glass-nav pointer-events-auto max-w-md mx-auto mb-2.5 rounded-[26px] p-1.5"

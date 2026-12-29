@@ -118,6 +118,27 @@
 .glass-header {
   background-color: var(--bg-surface);
   border-bottom: 1px solid var(--border);
+  transform: translate3d(0, 0, 0);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.bottom-nav-shell {
+  transform: translate3d(0, 0, 0);
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html.scrolling-bars-hidden .glass-header {
+  transform: translate3d(0, calc(-100% - 4px - env(safe-area-inset-top, 0px)), 0);
+  pointer-events: none;
+}
+
+html.scrolling-bars-hidden .bottom-nav-shell {
+  transform: translate3d(0, calc(120% + env(safe-area-inset-bottom, 0px)), 0);
+  pointer-events: none;
+}
+
+html.scrolling-bars-hidden .bottom-nav-shell nav {
+  pointer-events: none;
 }
 
 .glass-nav {
