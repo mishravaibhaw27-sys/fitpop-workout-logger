@@ -82,6 +82,7 @@ export interface AppSettings {
   weightStep: 1 | 2.5 | 5;
   lastBackupAt: string | null;
   backupReminderDismissedAt: string | null;
+  lastSeenRewardMonth?: string | null;
 }
 
 export interface BackupPayload {

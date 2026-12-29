@@ -6,14 +6,14 @@
   :root {
     --bg-canvas: #f7f8fc;
     --bg-surface: #ffffff;
-    --bg-surface-2: #f1f3fa;
-    --bg-nav: rgba(255, 255, 255, 0.92);
+    --bg-surface-2: #f0f3fa;
+    --bg-nav: rgba(255, 255, 255, 0.94);
     --border-subtle: rgba(15, 23, 42, 0.08);
     --text-primary: #15192c;
-    --text-secondary: #535c78;
-    --text-muted: #7c85a2;
-    --shadow-card: 0 6px 20px -6px rgba(21, 25, 44, 0.1), 0 2px 6px -2px rgba(21, 25, 44, 0.05);
-    --shadow-pop: 0 12px 28px -8px rgba(255, 107, 74, 0.42);
+    --text-secondary: #4c5570;
+    --text-muted: #76809e;
+    --shadow-card: 0 8px 24px -8px rgba(21, 25, 44, 0.1), 0 2px 8px -2px rgba(21, 25, 44, 0.05);
+    --shadow-pop: 0 12px 28px -8px rgba(255, 107, 74, 0.44);
     --font-display: 'Fredoka', ui-rounded, 'SF Pro Rounded', system-ui, -apple-system, sans-serif;
     --font-sans: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   }
@@ -22,13 +22,17 @@
     --bg-canvas: #0f1320;
     --bg-surface: #181e32;
     --bg-surface-2: #222943;
-    --bg-nav: rgba(20, 25, 42, 0.94);
-    --border-subtle: rgba(255, 255, 255, 0.09);
+    --bg-nav: rgba(20, 25, 42, 0.95);
+    --border-subtle: rgba(255, 255, 255, 0.1);
     --text-primary: #f6f8ff;
-    --text-secondary: #b5bedb;
-    --text-muted: #828cad;
-    --shadow-card: 0 10px 26px -10px rgba(0, 0, 0, 0.55), 0 2px 6px -2px rgba(0, 0, 0, 0.35);
-    --shadow-pop: 0 12px 28px -8px rgba(255, 107, 74, 0.48);
+    --text-secondary: #bcc5e2;
+    --text-muted: #8a94b5;
+    --shadow-card: 0 10px 28px -10px rgba(0, 0, 0, 0.55), 0 2px 8px -2px rgba(0, 0, 0, 0.35);
+    --shadow-pop: 0 12px 28px -8px rgba(255, 107, 74, 0.5);
+  }
+
+  html {
+    font-size: 16.5px;
   }
 
   html,
@@ -47,7 +51,7 @@
   input,
   select,
   textarea {
-    font-size: 16px;
+    font-size: 16.5px;
   }
 }
 
@@ -65,10 +69,14 @@
   background-color: var(--bg-surface);
   border: 1.5px solid var(--border-subtle);
   box-shadow: var(--shadow-card);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.25s ease;
 }
 
 .surface-soft {
   background-color: var(--bg-surface-2);
+  transition: background-color 0.22s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pt-safe {
@@ -79,10 +87,6 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
-.bottom-nav-offset {
-  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
-}
-
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -91,11 +95,37 @@
   display: none;
 }
 
-/* Tactile bounce & micro-interactions */
+/* =========================================================
+   Soft, Expressive UI Micro-Interactions & Open Animations
+   ========================================================= */
+@keyframes backdropIn {
+  0% { opacity: 0; }
+  100% { opacity: 1; }
+}
+
 @keyframes popIn {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.96);
+    transform: translateY(18px) scale(0.94);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.015);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cardEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(20px) scale(0.92);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.02);
   }
   100% {
     opacity: 1;
@@ -105,17 +135,64 @@
 
 @keyframes sheetUp {
   0% {
-    transform: translateY(100%);
+    opacity: 0.4;
+    transform: translateY(100%) scale(0.97);
+  }
+  75% {
+    opacity: 1;
+    transform: translateY(-6px) scale(1.005);
   }
   100% {
-    transform: translateY(0);
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes modalPop {
+  0% {
+    opacity: 0;
+    transform: translateY(22px) scale(0.88);
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(-3px) scale(1.02);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes tabIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes dropdownIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
   }
 }
 
 @keyframes toastIn {
   0% {
     opacity: 0;
-    transform: translate(-50%, 24px) scale(0.95);
+    transform: translate(-50%, 30px) scale(0.9);
+  }
+  70% {
+    opacity: 1;
+    transform: translate(-50%, -4px) scale(1.02);
   }
   100% {
     opacity: 1;
@@ -126,39 +203,185 @@
 @keyframes pulseRing {
   0% {
     transform: scale(0.92);
-    opacity: 0.7;
+    opacity: 0.72;
   }
   70% {
-    transform: scale(1.48);
+    transform: scale(1.52);
     opacity: 0;
   }
   100% {
-    transform: scale(1.48);
+    transform: scale(1.52);
     opacity: 0;
   }
 }
 
+@keyframes micGlow {
+  0%, 100% {
+    box-shadow: 0 6px 18px -4px rgba(236, 72, 153, 0.45);
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 8px 24px -2px rgba(255, 107, 74, 0.65);
+    transform: scale(1.045);
+  }
+}
+
+@keyframes floatOrb {
+  0%, 100% { transform: translate(0px, 0px) scale(1); }
+  50% { transform: translate(8px, -10px) scale(1.08); }
+}
+
+@keyframes floatOrbAlt {
+  0%, 100% { transform: translate(0px, 0px) scale(1); }
+  50% { transform: translate(-10px, 8px) scale(0.94); }
+}
+
+@keyframes badgeBounce {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-2.5px) scale(1.05); }
+}
+
+@keyframes iconWiggle {
+  0%, 100% { transform: rotate(0deg) scale(1); }
+  25% { transform: rotate(-10deg) scale(1.08); }
+  75% { transform: rotate(10deg) scale(1.08); }
+}
+
+@keyframes confettiFloat {
+  0% {
+    transform: translateY(0) rotate(0deg) scale(0.9);
+    opacity: 0;
+  }
+  15% { opacity: 1; }
+  85% { opacity: 1; }
+  100% {
+    transform: translateY(150px) rotate(320deg) scale(0.75);
+    opacity: 0;
+  }
+}
+
+@keyframes shimmerSweep {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes chipSelectPop {
+  0% { transform: scale(0.92); }
+  60% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+@keyframes numberPop {
+  0% { transform: scale(0.84); opacity: 0.7; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes navIconPop {
+  0% { transform: scale(0.85) translateY(2px); }
+  60% { transform: scale(1.14) translateY(-2px); }
+  100% { transform: scale(1) translateY(0); }
+}
+
+.animate-backdrop-in {
+  animation: backdropIn 0.24s ease-out both;
+}
+
 .animate-pop-in {
-  animation: popIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: popIn 0.36s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+}
+
+.animate-card-enter {
+  animation: cardEnter 0.42s cubic-bezier(0.22, 1.25, 0.36, 1) both;
+  animation-delay: calc(var(--stagger, 0) * 32ms);
 }
 
 .animate-sheet-up {
-  animation: sheetUp 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: sheetUp 0.4s cubic-bezier(0.2, 1.15, 0.3, 1) both;
+}
+
+.animate-modal-pop {
+  animation: modalPop 0.38s cubic-bezier(0.2, 1.25, 0.3, 1) both;
+}
+
+.animate-tab-in {
+  animation: tabIn 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-dropdown-in {
+  animation: dropdownIn 0.28s cubic-bezier(0.22, 1.15, 0.36, 1) both;
 }
 
 .animate-toast-in {
-  animation: toastIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: toastIn 0.36s cubic-bezier(0.2, 1.25, 0.3, 1) both;
 }
 
 .animate-pulse-ring {
-  animation: pulseRing 1.5s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+  animation: pulseRing 1.45s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+}
+
+.animate-mic-glow {
+  animation: micGlow 2.4s ease-in-out infinite;
+}
+
+.animate-float-orb {
+  animation: floatOrb 5.5s ease-in-out infinite;
+}
+
+.animate-float-orb-alt {
+  animation: floatOrbAlt 6.5s ease-in-out infinite;
+}
+
+.animate-badge-bounce {
+  animation: badgeBounce 2.2s ease-in-out infinite;
+}
+
+.animate-icon-wiggle {
+  animation: iconWiggle 1.8s ease-in-out infinite;
+}
+
+.animate-chip-pop {
+  animation: chipSelectPop 0.32s cubic-bezier(0.22, 1.3, 0.36, 1) both;
+}
+
+.animate-number-pop {
+  animation: numberPop 0.28s cubic-bezier(0.22, 1.3, 0.36, 1) both;
+}
+
+.animate-nav-pop {
+  animation: navIconPop 0.35s cubic-bezier(0.22, 1.3, 0.36, 1) both;
+}
+
+.shimmer-card {
+  background-size: 200% 100%;
+  animation: shimmerSweep 3.8s linear infinite;
+}
+
+.tap-bounce {
+  transition: transform 0.18s cubic-bezier(0.22, 1.35, 0.36, 1),
+    filter 0.18s ease,
+    box-shadow 0.2s ease;
+}
+.tap-bounce:active {
+  transform: scale(0.92);
+}
+
+.card-lift {
+  transition: transform 0.24s cubic-bezier(0.22, 1.25, 0.36, 1),
+    box-shadow 0.24s ease;
+}
+.card-lift:hover {
+  transform: translateY(-2px);
+}
+.card-lift:active {
+  transform: scale(0.95);
 }
 
 /* Playful Range Slider */
 input[type='range'].fitpop-slider {
   -webkit-appearance: none;
   appearance: none;
-  height: 10px;
+  height: 11px;
   border-radius: 999px;
   outline: none;
 }
@@ -166,186 +389,195 @@ input[type='range'].fitpop-slider {
 input[type='range'].fitpop-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 999px;
   background: #ffffff;
   border: 4px solid var(--slider-accent, #ff6b4a);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22);
   cursor: pointer;
-  transition: transform 0.12s ease;
+  transition: transform 0.16s cubic-bezier(0.22, 1.3, 0.36, 1);
 }
 
 input[type='range'].fitpop-slider::-webkit-slider-thumb:active {
-  transform: scale(1.15);
+  transform: scale(1.22);
 }
 
 input[type='range'].fitpop-slider::-moz-range-thumb {
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 999px;
   background: #ffffff;
   border: 4px solid var(--slider-accent, #ff6b4a);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.22);
   cursor: pointer;
 }
 
 /* =========================================================
-   Cartoon Exercise SVG Animations (Smooth looping keyframes)
+   Cartoon Exercise SVG Animations (Livelier, smoother loops)
    ========================================================= */
 .cartoon-svg .anim {
   transform-box: view-box;
 }
 
-/* Vertical lift/press loops */
+@keyframes animStageBreath {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.03); }
+}
+
+.cartoon-svg {
+  animation: animStageBreath 3.2s ease-in-out infinite;
+}
+
 @keyframes animPressUpDown {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-20px); }
+  0%, 100% { transform: translateY(2px); }
+  50% { transform: translateY(-22px); }
 }
 @keyframes animPressUpDownSmall {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-13px); }
+  0%, 100% { transform: translateY(2px); }
+  50% { transform: translateY(-15px); }
 }
 @keyframes animPullDownBar {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(22px); }
+  0%, 100% { transform: translateY(-2px); }
+  50% { transform: translateY(24px); }
 }
 @keyframes animBodyPullUp {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-18px); }
+  0%, 100% { transform: translateY(2px); }
+  50% { transform: translateY(-20px); }
 }
 @keyframes animPushupBody {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(10px); }
+  0%, 100% { transform: translateY(-2px); }
+  50% { transform: translateY(12px); }
 }
 @keyframes animSquatDrop {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(17px); }
+  0%, 100% { transform: translateY(-1px); }
+  50% { transform: translateY(19px); }
 }
 @keyframes animLungeDrop {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(14px); }
+  0%, 100% { transform: translateY(-1px); }
+  50% { transform: translateY(16px); }
 }
 @keyframes animDeadliftPull {
-  0%, 100% { transform: translateY(16px); }
-  50% { transform: translateY(-4px); }
+  0%, 100% { transform: translateY(18px); }
+  50% { transform: translateY(-6px); }
 }
 @keyframes animRowPull {
-  0%, 100% { transform: translateY(8px); }
-  50% { transform: translateY(-10px); }
+  0%, 100% { transform: translateY(10px); }
+  50% { transform: translateY(-12px); }
 }
 @keyframes animSeatedRowPull {
-  0%, 100% { transform: translateX(12px); }
-  50% { transform: translateX(-10px); }
+  0%, 100% { transform: translateX(13px); }
+  50% { transform: translateX(-12px); }
 }
 @keyframes animLegPressPush {
-  0%, 100% { transform: translate(0px, 0px); }
-  50% { transform: translate(14px, -11px); }
+  0%, 100% { transform: translate(-2px, 2px); }
+  50% { transform: translate(16px, -13px); }
 }
 @keyframes animFlyCloseL {
-  0%, 100% { transform: rotate(-28deg); }
-  50% { transform: rotate(10deg); }
-}
-@keyframes animFlyCloseR {
-  0%, 100% { transform: rotate(28deg); }
-  50% { transform: rotate(-10deg); }
-}
-@keyframes animCableFlyL {
-  0%, 100% { transform: rotate(22deg); }
-  50% { transform: rotate(-18deg); }
-}
-@keyframes animCableFlyR {
-  0%, 100% { transform: rotate(-22deg); }
-  50% { transform: rotate(18deg); }
-}
-@keyframes animCurlArm {
-  0%, 100% { transform: rotate(12deg); }
-  50% { transform: rotate(-78deg); }
-}
-@keyframes animCurlArmAlt {
-  0%, 100% { transform: rotate(-72deg); }
+  0%, 100% { transform: rotate(-30deg); }
   50% { transform: rotate(12deg); }
 }
+@keyframes animFlyCloseR {
+  0%, 100% { transform: rotate(30deg); }
+  50% { transform: rotate(-12deg); }
+}
+@keyframes animCableFlyL {
+  0%, 100% { transform: rotate(24deg); }
+  50% { transform: rotate(-20deg); }
+}
+@keyframes animCableFlyR {
+  0%, 100% { transform: rotate(-24deg); }
+  50% { transform: rotate(20deg); }
+}
+@keyframes animCurlArm {
+  0%, 100% { transform: rotate(14deg); }
+  50% { transform: rotate(-82deg); }
+}
+@keyframes animCurlArmAlt {
+  0%, 100% { transform: rotate(-76deg); }
+  50% { transform: rotate(14deg); }
+}
 @keyframes animLatRaiseL {
-  0%, 100% { transform: rotate(10deg); }
-  50% { transform: rotate(84deg); }
+  0%, 100% { transform: rotate(8deg); }
+  50% { transform: rotate(88deg); }
 }
 @keyframes animLatRaiseR {
-  0%, 100% { transform: rotate(-10deg); }
-  50% { transform: rotate(-84deg); }
+  0%, 100% { transform: rotate(-8deg); }
+  50% { transform: rotate(-88deg); }
 }
 @keyframes animFrontRaise {
   0%, 100% { transform: rotate(8deg); }
-  50% { transform: rotate(-78deg); }
+  50% { transform: rotate(-82deg); }
 }
 @keyframes animTricepPush {
-  0%, 100% { transform: rotate(-38deg); }
-  50% { transform: rotate(18deg); }
+  0%, 100% { transform: rotate(-42deg); }
+  50% { transform: rotate(20deg); }
 }
 @keyframes animSkullCrush {
-  0%, 100% { transform: rotate(4deg); }
-  50% { transform: rotate(-72deg); }
+  0%, 100% { transform: rotate(6deg); }
+  50% { transform: rotate(-76deg); }
 }
 @keyframes animHingeTorso {
-  0%, 100% { transform: rotate(4deg); }
-  50% { transform: rotate(36deg); }
+  0%, 100% { transform: rotate(3deg); }
+  50% { transform: rotate(38deg); }
 }
 @keyframes animCrunchUp {
-  0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(30deg); }
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(34deg); }
 }
 @keyframes animLegLiftUp {
   0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(-68deg); }
+  50% { transform: rotate(-72deg); }
 }
 @keyframes animLegCurlSwing {
   0%, 100% { transform: rotate(0deg); }
-  50% { transform: rotate(72deg); }
+  50% { transform: rotate(76deg); }
 }
 @keyframes animCoreShimmer {
-  0%, 100% { opacity: 0.45; transform: scale(0.95); }
-  50% { opacity: 1; transform: scale(1.12); }
+  0%, 100% { opacity: 0.4; transform: scale(0.88); }
+  50% { opacity: 1; transform: scale(1.22); }
 }
 @keyframes animBreath {
   0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-2.5px); }
+  50% { transform: translateY(-3.5px); }
 }
 @keyframes animFloorShadow {
-  0%, 100% { opacity: 0.16; transform: scaleX(1); }
-  50% { opacity: 0.25; transform: scaleX(1.08); }
+  0%, 100% { opacity: 0.14; transform: scaleX(0.96); }
+  50% { opacity: 0.28; transform: scaleX(1.12); }
 }
 
-.anim-press { animation: animPressUpDown 1.7s ease-in-out infinite; }
-.anim-press-sm { animation: animPressUpDownSmall 1.6s ease-in-out infinite; }
-.anim-pulldown { animation: animPullDownBar 1.8s ease-in-out infinite; }
-.anim-pullup { animation: animBodyPullUp 1.9s ease-in-out infinite; }
-.anim-pushup { animation: animPushupBody 1.6s ease-in-out infinite; }
-.anim-squat { animation: animSquatDrop 1.85s ease-in-out infinite; }
-.anim-lunge { animation: animLungeDrop 1.8s ease-in-out infinite; }
-.anim-deadlift { animation: animDeadliftPull 2.0s ease-in-out infinite; }
-.anim-row { animation: animRowPull 1.65s ease-in-out infinite; }
-.anim-seated-row { animation: animSeatedRowPull 1.7s ease-in-out infinite; }
-.anim-leg-press { animation: animLegPressPush 1.9s ease-in-out infinite; }
-.anim-fly-l { animation: animFlyCloseL 1.8s ease-in-out infinite; }
-.anim-fly-r { animation: animFlyCloseR 1.8s ease-in-out infinite; }
-.anim-cable-l { animation: animCableFlyL 1.8s ease-in-out infinite; }
-.anim-cable-r { animation: animCableFlyR 1.8s ease-in-out infinite; }
-.anim-curl { animation: animCurlArm 1.55s ease-in-out infinite; }
-.anim-curl-alt { animation: animCurlArmAlt 1.55s ease-in-out infinite; }
-.anim-lat-l { animation: animLatRaiseL 1.75s ease-in-out infinite; }
-.anim-lat-r { animation: animLatRaiseR 1.75s ease-in-out infinite; }
-.anim-front-raise { animation: animFrontRaise 1.75s ease-in-out infinite; }
-.anim-tricep { animation: animTricepPush 1.55s ease-in-out infinite; }
-.anim-skull { animation: animSkullCrush 1.75s ease-in-out infinite; }
-.anim-hinge { animation: animHingeTorso 2.0s ease-in-out infinite; }
-.anim-crunch { animation: animCrunchUp 1.6s ease-in-out infinite; }
-.anim-leg-lift { animation: animLegLiftUp 1.85s ease-in-out infinite; }
-.anim-leg-curl { animation: animLegCurlSwing 1.7s ease-in-out infinite; }
-.anim-shimmer { animation: animCoreShimmer 1.4s ease-in-out infinite; }
-.anim-breath { animation: animBreath 2.0s ease-in-out infinite; }
-.anim-shadow { animation: animFloorShadow 1.8s ease-in-out infinite; transform-origin: center; }
+.anim-press { animation: animPressUpDown 1.3s ease-in-out infinite; }
+.anim-press-sm { animation: animPressUpDownSmall 1.25s ease-in-out infinite; }
+.anim-pulldown { animation: animPullDownBar 1.4s ease-in-out infinite; }
+.anim-pullup { animation: animBodyPullUp 1.45s ease-in-out infinite; }
+.anim-pushup { animation: animPushupBody 1.25s ease-in-out infinite; }
+.anim-squat { animation: animSquatDrop 1.4s ease-in-out infinite; }
+.anim-lunge { animation: animLungeDrop 1.4s ease-in-out infinite; }
+.anim-deadlift { animation: animDeadliftPull 1.5s ease-in-out infinite; }
+.anim-row { animation: animRowPull 1.3s ease-in-out infinite; }
+.anim-seated-row { animation: animSeatedRowPull 1.35s ease-in-out infinite; }
+.anim-leg-press { animation: animLegPressPush 1.45s ease-in-out infinite; }
+.anim-fly-l { animation: animFlyCloseL 1.4s ease-in-out infinite; }
+.anim-fly-r { animation: animFlyCloseR 1.4s ease-in-out infinite; }
+.anim-cable-l { animation: animCableFlyL 1.4s ease-in-out infinite; }
+.anim-cable-r { animation: animCableFlyR 1.4s ease-in-out infinite; }
+.anim-curl { animation: animCurlArm 1.2s ease-in-out infinite; }
+.anim-curl-alt { animation: animCurlArmAlt 1.2s ease-in-out infinite; }
+.anim-lat-l { animation: animLatRaiseL 1.4s ease-in-out infinite; }
+.anim-lat-r { animation: animLatRaiseR 1.4s ease-in-out infinite; }
+.anim-front-raise { animation: animFrontRaise 1.4s ease-in-out infinite; }
+.anim-tricep { animation: animTricepPush 1.2s ease-in-out infinite; }
+.anim-skull { animation: animSkullCrush 1.4s ease-in-out infinite; }
+.anim-hinge { animation: animHingeTorso 1.55s ease-in-out infinite; }
+.anim-crunch { animation: animCrunchUp 1.25s ease-in-out infinite; }
+.anim-leg-lift { animation: animLegLiftUp 1.45s ease-in-out infinite; }
+.anim-leg-curl { animation: animLegCurlSwing 1.35s ease-in-out infinite; }
+.anim-shimmer { animation: animCoreShimmer 1.1s ease-in-out infinite; }
+.anim-breath { animation: animBreath 1.5s ease-in-out infinite; }
+.anim-shadow { animation: animFloorShadow 1.35s ease-in-out infinite; transform-origin: center; }
 
 @media (prefers-reduced-motion: reduce) {
+  .cartoon-svg,
   .cartoon-svg .anim {
     animation-duration: 5s !important;
   }

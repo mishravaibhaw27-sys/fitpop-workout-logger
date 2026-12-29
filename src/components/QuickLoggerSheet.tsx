@@ -249,7 +249,7 @@ export function QuickLoggerSheet({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-end justify-center"
+      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[2px] flex items-end justify-center animate-backdrop-in"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -343,7 +343,7 @@ export function QuickLoggerSheet({
 
           {/* Searchable Exercise Dropdown */}
           {dropdownOpen && (
-            <div className="surface-soft rounded-3xl p-3 space-y-2 border" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="surface-soft rounded-3xl p-3 space-y-2 border animate-dropdown-in" style={{ borderColor: 'var(--border-subtle)' }}>
               <div className="flex items-center gap-2 bg-white dark:bg-[#181E32] rounded-2xl px-3 h-[44px]">
                 <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
                 <input

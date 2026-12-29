@@ -90,14 +90,14 @@ export function ExerciseModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center"
+      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-end sm:items-center justify-center animate-backdrop-in"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label={editingExercise ? 'Edit exercise' : 'Create custom exercise'}
     >
       <div
-        className="w-full max-w-lg rounded-t-[32px] sm:rounded-[32px] p-5 pb-safe max-h-[90dvh] overflow-y-auto space-y-4 animate-sheet-up"
+        className="w-full max-w-lg rounded-t-[32px] sm:rounded-[32px] p-5 pb-safe max-h-[90dvh] overflow-y-auto space-y-4 animate-modal-pop"
         style={{
           backgroundColor: 'var(--bg-surface)',
           color: 'var(--text-primary)',

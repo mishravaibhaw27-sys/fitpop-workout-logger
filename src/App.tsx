@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Mic } from 'lucide-react';
 import { BackupTab } from './components/BackupTab';
 import { BottomNav } from './components/BottomNav';
 import { CalendarTab } from './components/CalendarTab';
 import { ExerciseModal } from './components/ExerciseModal';
 import { HomeTab } from './components/HomeTab';
+import { MonthlyRewardModal } from './components/MonthlyRewardModal';
 import { QuickLoggerSheet } from './components/QuickLoggerSheet';
 import { Toast } from './components/Toast';
 import { VoiceOverlay } from './components/VoiceOverlay';
@@ -19,6 +19,7 @@ import type {
 } from './types/workout';
 import { applyBackupMerge, applyBackupReplace } from './utils/backup';
 import { createId, daysSince, formatFriendlyDate, getTodayStr } from './utils/date';
+import { buildMonthlyRecap, getMonthKey } from './utils/monthlyRecap';
 import {
   createEmptyState,
   loadStateSync,
@@ -62,6 +63,10 @@ export function App() {
 
   // Voice overlay state
   const [voiceOpen, setVoiceOpen] = useState(false);
+
+  // Monthly reward modal state
+  const [rewardModalOpen, setRewardModalOpen] = useState(false);
+  const autoRewardCheckedRef = useRef(false);
 
   // Custom exercise / GIF override modal state
   const [exerciseModalOpen, setExerciseModalOpen] = useState(false);
@@ -139,6 +144,40 @@ export function App() {
     [allExercises]
   );
 
+  // Build Monthly Reward Recap comparing last month vs current month
+  const currentMonthKey = useMemo(() => getMonthKey(new Date()), []);
+  const monthlyRecap = useMemo(
+    () => buildMonthlyRecap(currentMonthKey, state.logs, allExercises),
+    [currentMonthKey, state.logs, allExercises]
+  );
+
+  // Automatically show the Monthly Reward modal once when a new month starts & previous month had workouts
+  useEffect(() => {
+    if (autoRewardCheckedRef.current) return;
+    const prevKey = monthlyRecap.prevMonth.monthKey;
+    if (monthlyRecap.prevMonth.sets > 0 && state.settings.lastSeenRewardMonth !== prevKey) {
+      autoRewardCheckedRef.current = true;
+      const t = window.setTimeout(() => {
+        setRewardModalOpen(true);
+      }, 650);
+      return () => window.clearTimeout(t);
+    }
+  }, [monthlyRecap.prevMonth.monthKey, monthlyRecap.prevMonth.sets, state.settings.lastSeenRewardMonth]);
+
+  const closeRewardModal = () => {
+    setRewardModalOpen(false);
+    const prevKey = monthlyRecap.prevMonth.monthKey;
+    if (monthlyRecap.prevMonth.sets > 0 && state.settings.lastSeenRewardMonth !== prevKey) {
+      setState((prev) => ({
+        ...prev,
+        settings: {
+          ...prev.settings,
+          lastSeenRewardMonth: prevKey,
+        },
+      }));
+    }
+  };
+
   // Backup reminder: 7+ days since lastBackupAt and there are sets logged after backup
   const showBackupReminder = useMemo(() => {
     if (state.logs.length === 0) return false;
@@ -168,11 +207,10 @@ export function App() {
       const ex = exerciseMap.get(data.exerciseId);
       const nowIso = new Date().toISOString();
 
-      let createdLogId = data.editingLogId ?? createId();
+      const createdLogId = data.editingLogId ?? createId();
       let isPR = false;
 
       setState((prev) => {
-        // Compute PR check against existing logs for this exercise
         const priorWeighted = prev.logs.filter(
           (l) =>
             l.exerciseId === data.exerciseId &&
@@ -296,11 +334,14 @@ export function App() {
       });
       setToast(null);
       if (removed) {
-        showToast({
-          title: 'Set removed',
-          subtitle: exerciseMap.get(removed.exerciseId)?.name,
-          tone: 'info',
-        }, 2500);
+        showToast(
+          {
+            title: 'Set removed',
+            subtitle: exerciseMap.get(removed.exerciseId)?.name,
+            tone: 'info',
+          },
+          2500
+        );
       }
     },
     [state.logs, exerciseMap, showToast]
@@ -353,7 +394,6 @@ export function App() {
         return;
       }
 
-      // Low / medium confidence -> open tactile Manual Logger pre-filled so nothing is lost
       setEditingLog(null);
       setLoggerExerciseId(parsed.matchedExercise?.id ?? allExercises[0]?.id ?? null);
       setLoggerDate(getTodayStr());
@@ -393,123 +433,97 @@ export function App() {
     setState(applyBackupReplace(payload));
   };
 
+  const toggleVoiceLang = () =>
+    setState((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        voiceLang: prev.settings.voiceLang === 'hi-IN' ? 'en-IN' : 'hi-IN',
+      },
+    }));
+
   return (
     <div className="app-shell">
-      {activeTab === 'workouts' && (
-        <HomeTab
-          exercises={allExercises}
-          logs={state.logs}
-          theme={state.settings.theme}
-          onToggleTheme={() =>
-            setState((prev) => ({
-              ...prev,
-              settings: {
-                ...prev.settings,
-                theme: prev.settings.theme === 'dark' ? 'light' : 'dark',
-              },
-            }))
-          }
-          onQuickLog={openQuickLoggerForExercise}
-          onOpenExerciseModal={(ex) => {
-            setEditingExercise(ex ?? null);
-            setExerciseModalOpen(true);
-          }}
-        />
-      )}
-
-      {activeTab === 'calendar' && (
-        <CalendarTab
-          exercises={allExercises}
-          logs={state.logs}
-          theme={state.settings.theme}
-          selectedDate={selectedDate}
-          onSelectDate={setSelectedDate}
-          onAddWorkoutForDate={openQuickLoggerForDate}
-          onEditLog={(log) => {
-            setEditingLog(log);
-            setLoggerExerciseId(log.exerciseId);
-            setLoggerDate(log.date);
-            setLoggerPrefill({});
-            setLoggerOpen(true);
-          }}
-          onDuplicateLog={handleDuplicateLog}
-          onDeleteLog={handleDeleteLog}
-        />
-      )}
-
-      {activeTab === 'backup' && (
-        <BackupTab
-          state={state}
-          allExercises={allExercises}
-          theme={state.settings.theme}
-          showReminder={showBackupReminder}
-          onDismissReminder={() =>
-            setState((prev) => ({
-              ...prev,
-              settings: {
-                ...prev.settings,
-                backupReminderDismissedAt: new Date().toISOString(),
-              },
-            }))
-          }
-          onMarkBackupDone={() =>
-            setState((prev) => ({
-              ...prev,
-              settings: {
-                ...prev.settings,
-                lastBackupAt: new Date().toISOString(),
-              },
-            }))
-          }
-          onRestoreMerge={handleRestoreMerge}
-          onRestoreReplace={handleRestoreReplace}
-          onResetAll={() => setState(createEmptyState())}
-          onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone })}
-        />
-      )}
-
-      {/* Floating Voice Mic Button (Accessible above bottom nav on Home & Calendar) */}
-      {activeTab !== 'backup' && (
-        <div
-          className="fixed right-4 z-40 flex flex-col items-end gap-1.5"
-          style={{
-            bottom: 'calc(84px + env(safe-area-inset-bottom, 0px))',
-          }}
-        >
-          <button
-            type="button"
-            id="fab-lang-toggle"
-            onClick={() =>
+      <div key={activeTab} className="animate-tab-in">
+        {activeTab === 'workouts' && (
+          <HomeTab
+            exercises={allExercises}
+            logs={state.logs}
+            theme={state.settings.theme}
+            voiceLang={state.settings.voiceLang}
+            onToggleTheme={() =>
               setState((prev) => ({
                 ...prev,
                 settings: {
                   ...prev.settings,
-                  voiceLang: prev.settings.voiceLang === 'hi-IN' ? 'en-IN' : 'hi-IN',
+                  theme: prev.settings.theme === 'dark' ? 'light' : 'dark',
                 },
               }))
             }
-            className="px-2.5 py-1 rounded-full text-[11px] font-extrabold shadow-md surface-card active:scale-90 transition-transform"
-            style={{ color: '#FF6B4A' }}
-            title="Toggle voice language"
-          >
-            {state.settings.voiceLang === 'hi-IN' ? 'HI' : 'EN'}
-          </button>
-
-          <button
-            type="button"
-            id="fab-voice-mic"
-            onClick={() => setVoiceOpen(true)}
-            className="w-[62px] h-[62px] rounded-full text-white flex items-center justify-center shadow-2xl active:scale-90 transition-transform"
-            style={{
-              background: 'linear-gradient(135deg, #FF6B4A 0%, #EC4899 60%, #7C5CFF 100%)',
-              boxShadow: '0 12px 26px -6px rgba(236, 72, 153, 0.6)',
+            onToggleVoiceLang={toggleVoiceLang}
+            onOpenVoice={() => setVoiceOpen(true)}
+            onQuickLog={openQuickLoggerForExercise}
+            onOpenExerciseModal={(ex) => {
+              setEditingExercise(ex ?? null);
+              setExerciseModalOpen(true);
             }}
-            aria-label="Open voice workout logger"
-          >
-            <Mic className="w-7 h-7" strokeWidth={2.6} />
-          </button>
-        </div>
-      )}
+          />
+        )}
+
+        {activeTab === 'calendar' && (
+          <CalendarTab
+            exercises={allExercises}
+            logs={state.logs}
+            theme={state.settings.theme}
+            selectedDate={selectedDate}
+            monthlyRecap={monthlyRecap}
+            onSelectDate={setSelectedDate}
+            onAddWorkoutForDate={openQuickLoggerForDate}
+            onOpenVoice={() => setVoiceOpen(true)}
+            onOpenMonthlyReward={() => setRewardModalOpen(true)}
+            onEditLog={(log) => {
+              setEditingLog(log);
+              setLoggerExerciseId(log.exerciseId);
+              setLoggerDate(log.date);
+              setLoggerPrefill({});
+              setLoggerOpen(true);
+            }}
+            onDuplicateLog={handleDuplicateLog}
+            onDeleteLog={handleDeleteLog}
+          />
+        )}
+
+        {activeTab === 'backup' && (
+          <BackupTab
+            state={state}
+            allExercises={allExercises}
+            theme={state.settings.theme}
+            showReminder={showBackupReminder}
+            onDismissReminder={() =>
+              setState((prev) => ({
+                ...prev,
+                settings: {
+                  ...prev.settings,
+                  backupReminderDismissedAt: new Date().toISOString(),
+                },
+              }))
+            }
+            onMarkBackupDone={() =>
+              setState((prev) => ({
+                ...prev,
+                settings: {
+                  ...prev.settings,
+                  lastBackupAt: new Date().toISOString(),
+                },
+              }))
+            }
+            onRestoreMerge={handleRestoreMerge}
+            onRestoreReplace={handleRestoreReplace}
+            onResetAll={() => setState(createEmptyState())}
+            onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone })}
+          />
+        )}
+      </div>
 
       {/* Toast Notification */}
       <Toast
@@ -524,6 +538,14 @@ export function App() {
         activeTab={activeTab}
         onChange={setActiveTab}
         showBackupReminder={showBackupReminder}
+      />
+
+      {/* Monthly Reward Recap Modal */}
+      <MonthlyRewardModal
+        isOpen={rewardModalOpen}
+        recap={monthlyRecap}
+        theme={state.settings.theme}
+        onClose={closeRewardModal}
       />
 
       {/* Tactile Quick Logger Bottom Sheet */}
@@ -590,10 +612,13 @@ export function App() {
                 : [...prev.customExercises, ex],
             };
           });
-          showToast({
-            title: editingExercise ? 'Exercise updated' : `Added ${ex.name}!`,
-            tone: 'success',
-          }, 2500);
+          showToast(
+            {
+              title: editingExercise ? 'Exercise updated' : `Added ${ex.name}!`,
+              tone: 'success',
+            },
+            2500
+          );
         }}
         onSaveBuiltInOverride={(exerciseId, gifUrl) => {
           setState((prev) => {
@@ -609,10 +634,13 @@ export function App() {
               },
             };
           });
-          showToast({
-            title: gifUrl ? 'Custom GIF saved!' : 'Reverted to cartoon SVG',
-            tone: 'info',
-          }, 2500);
+          showToast(
+            {
+              title: gifUrl ? 'Custom GIF saved!' : 'Reverted to cartoon SVG',
+              tone: 'info',
+            },
+            2500
+          );
         }}
         onDeleteCustom={(exerciseId) => {
           setState((prev) => ({

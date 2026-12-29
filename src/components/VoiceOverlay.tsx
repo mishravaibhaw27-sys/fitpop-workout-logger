@@ -166,7 +166,7 @@ export function VoiceOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end justify-center"
+      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end justify-center animate-backdrop-in"
       onClick={() => {
         stopListening();
         onClose();

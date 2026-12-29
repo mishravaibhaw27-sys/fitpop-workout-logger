@@ -23,7 +23,7 @@ export function BottomNav({ activeTab, onChange, showBackupReminder }: BottomNav
         borderColor: 'var(--border-subtle)',
       }}
     >
-      <div className="max-w-lg mx-auto grid grid-cols-3 h-[68px] px-2">
+      <div className="max-w-lg mx-auto grid grid-cols-3 h-[72px] px-2">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -33,28 +33,30 @@ export function BottomNav({ activeTab, onChange, showBackupReminder }: BottomNav
               id={`nav-tab-${tab.id}`}
               type="button"
               onClick={() => onChange(tab.id)}
-              className="relative flex flex-col items-center justify-center gap-1 min-h-[48px] rounded-2xl transition-transform active:scale-95"
+              className="relative flex flex-col items-center justify-center gap-1 min-h-[52px] rounded-2xl tap-bounce"
               style={{
                 color: active ? tab.color : 'var(--text-muted)',
               }}
             >
               <span
-                className="relative flex items-center justify-center w-12 h-8 rounded-full transition-all duration-200"
+                className={`relative flex items-center justify-center w-14 h-9 rounded-full transition-all duration-300 ${
+                  active ? 'animate-nav-pop' : ''
+                }`}
                 style={{
-                  backgroundColor: active ? `${tab.color}1F` : 'transparent',
+                  backgroundColor: active ? `${tab.color}20` : 'transparent',
                 }}
               >
-                <Icon className="w-[22px] h-[22px]" strokeWidth={active ? 2.6 : 2.1} />
+                <Icon className="w-[24px] h-[24px]" strokeWidth={active ? 2.6 : 2.1} />
                 {tab.id === 'backup' && showBackupReminder && (
                   <span
-                    className="absolute top-1 right-2 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-[#14192a]"
+                    className="absolute top-1 right-2.5 w-2.5 h-2.5 rounded-full border-2 border-white dark:border-[#14192a] animate-badge-bounce"
                     style={{ backgroundColor: '#F59E0B' }}
                     aria-label="Backup recommended"
                   />
                 )}
               </span>
               <span
-                className={`text-[11px] leading-none font-bold tracking-tight ${
+                className={`text-[12.5px] leading-none font-bold tracking-tight transition-opacity ${
                   active ? 'opacity-100' : 'opacity-80'
                 }`}
               >

@@ -24,6 +24,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   weightStep: 2.5,
   lastBackupAt: null,
   backupReminderDismissedAt: null,
+  lastSeenRewardMonth: null,
 };
 
 export function createEmptyState(): PersistedState {
