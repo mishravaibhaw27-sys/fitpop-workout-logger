@@ -756,23 +756,31 @@ export function SessionTab({
                               style={{ borderColor: 'var(--border-subtle)' }}
                             />
 
-                            <motion.button
-                              type="button"
-                              id={`session-done-${idx}-${s.setNumber}`}
-                              whileTap={{ scale: 0.86 }}
-                              animate={s.completed ? { scale: [1, 1.14, 1] } : { scale: 1 }}
-                              transition={{ type: 'spring', stiffness: 520, damping: 22 }}
-                              onClick={() => toggleSetDone(ex.id, s)}
-                              className="h-11 rounded-xl flex items-center justify-center shadow-sm"
-                              style={{
-                                backgroundColor: s.completed ? '#10B981' : 'var(--bg-surface-solid)',
-                                color: s.completed ? '#FFFFFF' : 'var(--text-muted)',
-                                border: s.completed ? 'none' : '1px solid var(--border-strong)',
-                              }}
-                              aria-label={s.completed ? 'Mark set incomplete' : 'Mark set done'}
-                            >
-                              <AnimatedSetCheck checked={s.completed} />
-                            </motion.button>
+                            <div className="relative">
+                              {s.completed && (
+                                <span
+                                  key={`burst-${s.id}`}
+                                  className="absolute inset-0 rounded-xl border-2 border-emerald-500 pointer-events-none animate-burst-ring"
+                                />
+                              )}
+                              <motion.button
+                                type="button"
+                                id={`session-done-${idx}-${s.setNumber}`}
+                                whileTap={{ scale: 0.82 }}
+                                animate={s.completed ? { scale: [1, 1.2, 1], rotate: [0, -6, 4, 0] } : { scale: 1, rotate: 0 }}
+                                transition={{ type: 'spring', stiffness: 560, damping: 20 }}
+                                onClick={() => toggleSetDone(ex.id, s)}
+                                className="relative w-full h-11 rounded-xl flex items-center justify-center shadow-sm"
+                                style={{
+                                  backgroundColor: s.completed ? '#10B981' : 'var(--bg-surface-solid)',
+                                  color: s.completed ? '#FFFFFF' : 'var(--text-muted)',
+                                  border: s.completed ? 'none' : '1px solid var(--border-strong)',
+                                }}
+                                aria-label={s.completed ? 'Mark set incomplete' : 'Mark set done'}
+                              >
+                                <AnimatedSetCheck checked={s.completed} />
+                              </motion.button>
+                            </div>
 
                             <button
                               type="button"
@@ -927,7 +935,7 @@ export function SessionTab({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/38 backdrop-blur-[6px] flex items-end justify-center"
+            className="fixed inset-0 z-50 bg-black/38 flex items-end justify-center"
             onClick={() => setPickerOpen(false)}
           >
             <motion.div
@@ -1017,7 +1025,7 @@ export function SessionTab({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
             onClick={() => setUncheckedFinishOpen(false)}
           >
             <motion.div
@@ -1060,7 +1068,7 @@ export function SessionTab({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
             onClick={() => setCancelConfirmOpen(false)}
           >
             <motion.div
@@ -1106,7 +1114,7 @@ export function SessionTab({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-end sm:items-center justify-center"
+            className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center"
             onClick={() => {
               setCompletedSummary(null);
               setSubTab('history');
@@ -1203,7 +1211,7 @@ export function SessionTab({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[6px] flex items-end justify-center"
+            className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center"
             onClick={() => setSelectedSessionId(null)}
           >
             <motion.div
@@ -1348,7 +1356,7 @@ export function SessionTab({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-xs flex items-center justify-center p-4"
+            className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4"
             onClick={() => setDeleteConfirmId(null)}
           >
             <motion.div

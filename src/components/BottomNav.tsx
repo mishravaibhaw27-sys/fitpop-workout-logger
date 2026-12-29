@@ -65,8 +65,8 @@ export function BottomNav({
               )}
 
               <motion.span
-                animate={active ? { scale: 1.08, y: -1 } : { scale: 1, y: 0 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 28 }}
+                animate={active ? { scale: 1.18, y: -3, rotate: [0, -8, 6, 0] } : { scale: 1, y: 0, rotate: 0 }}
+                transition={{ type: 'spring', stiffness: 520, damping: 20 }}
                 className="relative flex items-center justify-center"
               >
                 <Icon className="w-[21px] h-[21px]" strokeWidth={active ? 2.5 : 2} />

@@ -948,24 +948,18 @@ export function ExerciseCartoon({
       data-paused={paused ? 'true' : 'false'}
       style={{ ['--tempo-scale' as string]: tempoScale }}
     >
-      <defs>
-        <radialGradient id={`glow-${animationKey}`} cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor={theme.primary} stopOpacity="0.65" />
-          <stop offset="100%" stopColor={theme.secondary} stopOpacity="0" />
-        </radialGradient>
-      </defs>
       {/* Subtle decorative playful background dots */}
       <circle cx={20} cy={22} r={4.5} fill={theme.secondary} opacity={0.25} />
       <circle cx={142} cy={26} r={6} fill={theme.primary} opacity={0.14} />
       <circle cx={144} cy={88} r={3.5} fill={theme.secondary} opacity={0.22} />
 
-      {/* Synchronized peak-contraction target muscle highlight pulse */}
+      {/* Synchronized peak-contraction target muscle highlight pulse (zero-gradient GPU fast) */}
       <ellipse
         cx={glow.cx}
         cy={glow.cy}
         rx={glow.rx}
         ry={glow.ry}
-        fill={`url(#glow-${animationKey})`}
+        fill={theme.primary}
         className="muscle-glow"
         style={{ transformOrigin: `${glow.cx}px ${glow.cy}px` }}
       />

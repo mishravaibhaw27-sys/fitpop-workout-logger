@@ -38,7 +38,7 @@ export function MonthlyRewardModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-end sm:items-center justify-center animate-backdrop-in"
+      className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center animate-backdrop-in"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -82,7 +82,7 @@ export function MonthlyRewardModal({
             <X className="w-5 h-5" />
           </button>
 
-          <div className="w-18 h-18 mx-auto rounded-3xl bg-white/25 backdrop-blur-sm flex items-center justify-center shadow-lg animate-badge-bounce mb-2.5">
+          <div className="w-18 h-18 mx-auto rounded-3xl bg-white/25 flex items-center justify-center shadow-lg animate-badge-bounce mb-2.5">
             <span className="text-[38px] leading-none" aria-hidden="true">
               {tier.emoji}
             </span>

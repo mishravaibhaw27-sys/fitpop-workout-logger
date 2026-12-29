@@ -21,7 +21,7 @@ function AnimatedCheck() {
         strokeLinejoin="round"
         initial={{ pathLength: 0 }}
         animate={{ pathLength: 1 }}
-        transition={{ duration: 0.36, ease: 'easeOut', delay: 0.08 }}
+        transition={{ duration: 0.34, ease: 'easeOut', delay: 0.06 }}
       />
     </svg>
   );
@@ -38,36 +38,32 @@ export function Toast({ toast, onUndo, onEdit, onDismiss }: ToastProps) {
           <motion.div
             key={toast.id}
             role="status"
-            initial={{ opacity: 0, y: -36, scale: 0.78 }}
+            initial={{ opacity: 0, y: -42, scale: 0.72 }}
             animate={{ opacity: 1, y: 10, scale: 1 }}
-            exit={{ opacity: 0, y: -28, scale: 0.85 }}
-            transition={{ type: 'spring', stiffness: 440, damping: 30 }}
-            className="pointer-events-auto w-full max-w-md rounded-[28px] px-3.5 py-2.5 text-white shadow-2xl border border-white/15 overflow-hidden relative"
+            exit={{ opacity: 0, y: -32, scale: 0.82 }}
+            transition={{ type: 'spring', stiffness: 480, damping: 26 }}
+            className="pointer-events-auto w-full max-w-md rounded-[28px] px-3.5 pt-2.5 pb-3 text-white shadow-2xl border border-white/15 overflow-hidden relative"
             style={{
               background: toast.isPR
                 ? 'linear-gradient(135deg, #D97706 0%, #F59E0B 50%, #FF6B4A 100%)'
                 : toast.tone === 'success'
-                ? 'rgba(20, 22, 28, 0.94)'
+                ? '#181A20'
                 : toast.tone === 'error'
-                ? 'rgba(220, 38, 38, 0.95)'
+                ? '#DC2626'
                 : toast.tone === 'warning'
-                ? 'rgba(217, 119, 6, 0.95)'
-                : 'rgba(37, 99, 235, 0.95)',
-              backdropFilter: 'blur(24px)',
-              WebkitBackdropFilter: 'blur(24px)',
+                ? '#D97706'
+                : '#2563EB',
             }}
           >
             {toast.isPR && (
-              <motion.div
-                initial={{ opacity: 0, scale: 0.6 }}
-                animate={{ opacity: [0, 0.45, 0], scale: [0.8, 1.5, 1.8] }}
-                transition={{ duration: 0.9, ease: 'easeOut' }}
-                className="absolute inset-0 bg-gradient-to-r from-yellow-200/40 via-white/40 to-transparent pointer-events-none"
-              />
+              <div className="absolute inset-y-0 w-16 bg-white/30 pointer-events-none animate-pr-ribbon" />
             )}
 
             <div className="relative flex items-center gap-2.5">
-              <div
+              <motion.div
+                initial={{ scale: 0.5, rotate: -25 }}
+                animate={{ scale: 1, rotate: 0 }}
+                transition={{ type: 'spring', stiffness: 520, damping: 20 }}
                 className="w-9 h-9 rounded-full flex items-center justify-center shrink-0"
                 style={{
                   backgroundColor: toast.isPR
@@ -78,7 +74,7 @@ export function Toast({ toast, onUndo, onEdit, onDismiss }: ToastProps) {
                 }}
               >
                 {toast.isPR ? (
-                  <Trophy className="w-4.5 h-4.5" strokeWidth={2.5} />
+                  <Trophy className="w-4.5 h-4.5 animate-trophy-swing" strokeWidth={2.5} />
                 ) : toast.tone === 'success' ? (
                   <AnimatedCheck />
                 ) : toast.tone === 'info' ? (
@@ -86,7 +82,7 @@ export function Toast({ toast, onUndo, onEdit, onDismiss }: ToastProps) {
                 ) : (
                   <AlertTriangle className="w-4.5 h-4.5" />
                 )}
-              </div>
+              </motion.div>
 
               <div className="flex-1 min-w-0">
                 <p className="font-display text-[14.5px] font-bold leading-snug truncate">
@@ -104,7 +100,7 @@ export function Toast({ toast, onUndo, onEdit, onDismiss }: ToastProps) {
                   <motion.button
                     type="button"
                     id="toast-undo-btn"
-                    whileTap={{ scale: 0.9 }}
+                    whileTap={{ scale: 0.88 }}
                     onClick={() => {
                       triggerHaptic('tap');
                       onUndo(toast.logId!);
@@ -118,12 +114,12 @@ export function Toast({ toast, onUndo, onEdit, onDismiss }: ToastProps) {
                   <motion.button
                     type="button"
                     id="toast-edit-btn"
-                    whileTap={{ scale: 0.9 }}
+                    whileTap={{ scale: 0.88 }}
                     onClick={() => {
                       triggerHaptic('tap');
                       onEdit(toast.logId!);
                     }}
-                    className="w-8 h-8 rounded-full bg-white/90 text-slate-900 flex items-center justify-center"
+                    className="w-8 h-8 rounded-full bg-white text-slate-900 flex items-center justify-center"
                     aria-label="Edit set"
                   >
                     <Pencil className="w-3.5 h-3.5" />
@@ -138,6 +134,11 @@ export function Toast({ toast, onUndo, onEdit, onDismiss }: ToastProps) {
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
+            </div>
+
+            {/* Smooth GPU-only draining timer bar */}
+            <div className="absolute bottom-0 inset-x-0 h-[3px] bg-white/15 overflow-hidden">
+              <div className="h-full bg-white/75 animate-progress-drain" />
             </div>
           </motion.div>
         )}

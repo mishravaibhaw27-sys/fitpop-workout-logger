@@ -452,24 +452,20 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div className="app-shell overflow-x-clip">
-        {/* Background depth scaling while bottom sheets/modals are open */}
+        {/* Lightweight GPU-only depth transform while sheets/modals are open (no borderRadius repaint!) */}
         <motion.div
-          animate={
-            anyOverlayOpen
-              ? { scale: 0.97, opacity: 0.92, borderRadius: 24 }
-              : { scale: 1, opacity: 1, borderRadius: 0 }
-          }
-          transition={{ type: 'spring', stiffness: 380, damping: 34 }}
+          animate={anyOverlayOpen ? { scale: 0.975 } : { scale: 1 }}
+          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
           style={{ transformOrigin: 'center top' }}
           className="min-h-[100dvh]"
         >
           <AnimatePresence mode="wait">
             <motion.div
               key={activeTab}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.2, ease: 'easeOut' }}
+              initial={{ opacity: 0, x: 14, scale: 0.99 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{ opacity: 0, x: -12, scale: 0.99 }}
+              transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
             >
               {activeTab === 'workouts' && (
                 <HomeTab

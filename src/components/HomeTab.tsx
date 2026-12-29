@@ -228,23 +228,29 @@ export function HomeTab({
               )}
             </div>
 
-            <motion.button
-              type="button"
-              id="search-voice-mic-btn"
-              whileTap={{ scale: 0.9 }}
-              onClick={() => {
-                triggerHaptic('tap');
-                onOpenVoice();
-              }}
-              className="w-[48px] h-[48px] rounded-2xl text-white flex items-center justify-center shrink-0 shadow-md"
-              style={{
-                background: 'linear-gradient(135deg, #FF6B4A 0%, #EC4899 60%, #7C5CFF 100%)',
-              }}
-              title="Voice log workout"
-              aria-label="Open voice workout logger"
-            >
-              <Mic className="w-5.5 h-5.5" strokeWidth={2.4} />
-            </motion.button>
+            <div className="relative shrink-0">
+              <span
+                className="absolute inset-0 rounded-2xl pointer-events-none animate-mic-ripple"
+                style={{ border: '2px solid #EC4899' }}
+              />
+              <motion.button
+                type="button"
+                id="search-voice-mic-btn"
+                whileTap={{ scale: 0.88, rotate: -6 }}
+                onClick={() => {
+                  triggerHaptic('tap');
+                  onOpenVoice();
+                }}
+                className="relative w-[48px] h-[48px] rounded-2xl text-white flex items-center justify-center shadow-md"
+                style={{
+                  background: 'linear-gradient(135deg, #FF6B4A 0%, #EC4899 60%, #7C5CFF 100%)',
+                }}
+                title="Voice log workout"
+                aria-label="Open voice workout logger"
+              >
+                <Mic className="w-5.5 h-5.5" strokeWidth={2.4} />
+              </motion.button>
+            </div>
           </div>
 
           {/* Muscle Filter Chips */}
@@ -255,14 +261,16 @@ export function HomeTab({
                 <motion.button
                   key={chip.id}
                   type="button"
-                  whileTap={{ scale: 0.94 }}
+                  whileTap={{ scale: 0.9 }}
+                  animate={active ? { scale: 1.03 } : { scale: 1 }}
+                  transition={{ type: 'spring', stiffness: 520, damping: 24 }}
                   id={`chip-${chip.id.toLowerCase().replace(/\s+/g, '-')}`}
                   onClick={() => {
                     triggerHaptic('tap');
                     setSelectedChip(chip.id);
                     if (searchQuery) setSearchQuery('');
                   }}
-                  className="shrink-0 min-h-[38px] px-3.5 rounded-full text-[13px] font-bold flex items-center gap-1.5 transition-colors"
+                  className="relative shrink-0 min-h-[38px] px-3.5 rounded-full text-[13px] font-bold flex items-center gap-1.5"
                   style={
                     active
                       ? {
@@ -271,13 +279,13 @@ export function HomeTab({
                           boxShadow: `0 6px 14px -5px ${chip.color}70`,
                         }
                       : {
-                          backgroundColor: isDark ? 'rgba(26,31,46,0.9)' : 'rgba(255,255,255,0.88)',
+                          backgroundColor: isDark ? '#191f2e' : '#FFFFFF',
                           color: 'var(--text-secondary)',
                           border: '1px solid var(--border-subtle)',
                         }
                   }
                 >
-                  {chip.id === 'Top Used' && <Sparkles className="w-3.5 h-3.5" />}
+                  {chip.id === 'Top Used' && <Sparkles className="w-3.5 h-3.5 animate-badge-bounce" />}
                   {chip.label}
                 </motion.button>
               );
@@ -366,25 +374,20 @@ export function HomeTab({
             </motion.button>
           </div>
         ) : (
-          <motion.div layout className="grid grid-cols-2 gap-3">
+          <div
+            key={`${selectedChip}-${searchQuery.trim() ? 's' : 'b'}`}
+            className="grid grid-cols-2 gap-3"
+          >
             {filteredExercises.map((ex, idx) => {
               const mTheme = getMuscleTheme(ex.muscleGroup);
               const lastLog = lastLogByExercise.get(ex.id);
               const bestWeight = bestWeightByExercise.get(ex.id) ?? 0;
 
               return (
-                <motion.div
+                <div
                   key={ex.id}
                   id={`exercise-card-${ex.id}`}
-                  layout
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{
-                    layout: { type: 'spring', stiffness: 360, damping: 32 },
-                    opacity: { duration: 0.25, delay: Math.min(idx * 0.02, 0.22) },
-                    y: { duration: 0.28, delay: Math.min(idx * 0.02, 0.22) },
-                  }}
-                  whileTap={{ scale: 0.96 }}
+                  style={{ ['--stagger' as string]: Math.min(idx, 10) }}
                   onClick={() => {
                     triggerHaptic('tap');
                     onQuickLog(ex);
@@ -397,11 +400,11 @@ export function HomeTab({
                       onQuickLog(ex);
                     }
                   }}
-                  className="surface-card rounded-[26px] p-2.5 flex flex-col justify-between cursor-pointer"
+                  className="surface-card gpu-card rounded-[26px] p-2.5 flex flex-col justify-between cursor-pointer tap-bounce animate-card-pop"
                 >
                   {/* Soft-Tinted Showcase Stage */}
                   <div
-                    className="relative rounded-[20px] h-[112px] overflow-hidden flex items-center justify-center p-1.5 shadow-inner"
+                    className="relative rounded-[20px] h-[112px] overflow-hidden flex items-center justify-center p-1.5"
                     style={{
                       backgroundColor: isDark ? mTheme.softDark : mTheme.softLight,
                       border: `1px solid ${isDark ? mTheme.borderDark : mTheme.borderLight}`,
@@ -420,9 +423,9 @@ export function HomeTab({
                         e.stopPropagation();
                         onOpenExerciseModal(ex);
                       }}
-                      className="absolute top-1.5 left-1.5 w-7 h-7 rounded-full flex items-center justify-center opacity-65 hover:opacity-100"
+                      className="absolute top-1.5 left-1.5 w-7 h-7 rounded-full flex items-center justify-center opacity-70 hover:opacity-100 tap-bounce"
                       style={{
-                        backgroundColor: isDark ? 'rgba(16,19,28,0.68)' : 'rgba(255,255,255,0.85)',
+                        backgroundColor: isDark ? '#191f2e' : '#FFFFFF',
                         color: 'var(--text-secondary)',
                       }}
                       title="Edit exercise or GIF"
@@ -448,7 +451,8 @@ export function HomeTab({
                       <motion.button
                         type="button"
                         id={`quick-add-${ex.id}`}
-                        whileTap={{ scale: 0.86 }}
+                        whileTap={{ scale: 0.82, rotate: 90 }}
+                        transition={{ type: 'spring', stiffness: 520, damping: 22 }}
                         onClick={(e) => {
                           e.stopPropagation();
                           triggerHaptic('tap');
@@ -490,10 +494,10 @@ export function HomeTab({
                       )}
                     </div>
                   </div>
-                </motion.div>
+                </div>
               );
             })}
-          </motion.div>
+          </div>
         )}
       </main>
     </div>

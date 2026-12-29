@@ -173,7 +173,7 @@ export function VoiceOverlay({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22 }}
-          className="fixed inset-0 z-50 bg-black/38 backdrop-blur-[6px] flex items-end justify-center"
+          className="fixed inset-0 z-50 bg-black/38 flex items-end justify-center"
           onClick={() => {
             stopListening();
             onClose();

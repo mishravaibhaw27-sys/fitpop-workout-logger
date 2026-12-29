@@ -354,7 +354,7 @@ export function QuickLoggerSheet({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22 }}
-          className="fixed inset-0 z-50 bg-black/38 backdrop-blur-[6px] flex items-end justify-center"
+          className="fixed inset-0 z-50 bg-black/38 flex items-end justify-center"
           onClick={onClose}
           role="dialog"
           aria-modal="true"
@@ -511,7 +511,7 @@ export function QuickLoggerSheet({
                       triggerHaptic('tap');
                       setAnimSpeed((s) => (s === 1 ? 0.5 : 1));
                     }}
-                    className="h-8 px-2.5 rounded-full text-[11.5px] font-extrabold tabular-nums backdrop-blur-md shadow-sm"
+                    className="h-8 px-2.5 rounded-full text-[11.5px] font-extrabold tabular-nums shadow-sm"
                     style={{
                       backgroundColor:
                         animSpeed === 0.5 ? mTheme.primary : isDark ? 'rgba(16,19,28,0.7)' : 'rgba(255,255,255,0.88)',
@@ -528,7 +528,7 @@ export function QuickLoggerSheet({
                       triggerHaptic('tap');
                       setAnimPaused((p) => !p);
                     }}
-                    className="w-8 h-8 rounded-full flex items-center justify-center backdrop-blur-md shadow-sm"
+                    className="w-8 h-8 rounded-full flex items-center justify-center shadow-sm"
                     style={{
                       backgroundColor: isDark ? 'rgba(16,19,28,0.7)' : 'rgba(255,255,255,0.88)',
                       color: mTheme.primary,
