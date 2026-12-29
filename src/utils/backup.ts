@@ -1,5 +1,6 @@
 import type {
   BackupPayload,
+  BodyProfile,
   Exercise,
   ExerciseOverride,
   SavedWorkoutGuide,
@@ -13,7 +14,7 @@ import {
   isFixedRoutineCustomized,
   normalizeFixedRoutineOverride,
 } from '../data/weeklyRoutines';
-import { createEmptyState, type PersistedState } from './storage';
+import { createEmptyState, normalizeBodyProfile, type PersistedState } from './storage';
 
 // Keep WLK1: prefix for 100% backward compatibility with older backups!
 const TRANSFER_PREFIX = 'WLK1:';
@@ -55,11 +56,19 @@ export function buildBackupPayload(
   workoutSessions: WorkoutSession[] = [],
   savedWorkoutGuides: SavedWorkoutGuide[] = [],
   weeklyRoutines: WeeklyRoutine[] = [],
-  activeWeeklyRoutineId: string | null = null
+  activeWeeklyRoutineId: string | null = null,
+  bodyProfile?: BodyProfile | null
 ): BackupPayload {
   const fixed = weeklyRoutines.find((r) => r.id === BUILTIN_ROUTINE_ID) ?? null;
   const fixedOverride = fixed && isFixedRoutineCustomized(fixed) ? fixed : null;
   const customRoutines = weeklyRoutines.filter((r) => !r.isFixed && r.id !== BUILTIN_ROUTINE_ID);
+  const hasBodyProfile = Boolean(
+    bodyProfile &&
+      (bodyProfile.weightKg !== null ||
+        bodyProfile.heightCm !== null ||
+        bodyProfile.age != null ||
+        bodyProfile.sex != null)
+  );
   return {
     schemaVersion: 1,
     app: 'Grow Day By Day',
@@ -72,6 +81,7 @@ export function buildBackupPayload(
     weeklyRoutines: customRoutines.length > 0 ? customRoutines : undefined,
     fixedWeeklyRoutineOverride: fixedOverride,
     activeWeeklyRoutineId,
+    bodyProfile: hasBodyProfile ? bodyProfile : undefined,
     settings: state.settings,
   };
 }
@@ -81,14 +91,16 @@ export function encodeTransferCode(
   workoutSessions: WorkoutSession[] = [],
   savedWorkoutGuides: SavedWorkoutGuide[] = [],
   weeklyRoutines: WeeklyRoutine[] = [],
-  activeWeeklyRoutineId: string | null = null
+  activeWeeklyRoutineId: string | null = null,
+  bodyProfile?: BodyProfile | null
 ): string {
   const payload = buildBackupPayload(
     state,
     workoutSessions,
     savedWorkoutGuides,
     weeklyRoutines,
-    activeWeeklyRoutineId
+    activeWeeklyRoutineId,
+    bodyProfile
   );
   const json = JSON.stringify(payload);
   return `${TRANSFER_PREFIX}${utf8ToBase64(json)}`;
@@ -225,6 +237,11 @@ export function parseBackupInput(rawInput: string): {
       ? normalizeFixedRoutineOverride(obj.fixedWeeklyRoutineOverride as WeeklyRoutine)
       : null;
 
+  const validBodyProfile =
+    obj.bodyProfile && typeof obj.bodyProfile === 'object'
+      ? normalizeBodyProfile(obj.bodyProfile)
+      : undefined;
+
   const fallback = createEmptyState().settings;
   const payload: BackupPayload = {
     schemaVersion: 1,
@@ -239,6 +256,7 @@ export function parseBackupInput(rawInput: string): {
     fixedWeeklyRoutineOverride: validFixedOverride,
     activeWeeklyRoutineId:
       typeof obj.activeWeeklyRoutineId === 'string' ? obj.activeWeeklyRoutineId : null,
+    bodyProfile: validBodyProfile,
     settings: {
       ...fallback,
       ...(obj.settings && typeof obj.settings === 'object' ? obj.settings : {}),

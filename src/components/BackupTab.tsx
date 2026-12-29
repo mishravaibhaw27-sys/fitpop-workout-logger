@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle,
@@ -9,6 +9,7 @@ import {
   Layers,
   Moon,
   RefreshCw,
+  Scale,
   ShieldCheck,
   Sun,
   Trash2,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import type {
   BackupPayload,
+  BodyProfile,
   Exercise,
   SavedWorkoutGuide,
   ThemeMode,
@@ -36,6 +38,7 @@ import {
 import { daysSince, formatFriendlyDate, getTodayStr } from '../utils/date';
 import type { PersistedState } from '../utils/storage';
 import { AccessibleOverlay } from './AccessibleOverlay';
+import { BodyProfilePanel } from './BodyProfilePanel';
 
 interface BackupTabProps {
   state: PersistedState;
@@ -43,6 +46,8 @@ interface BackupTabProps {
   savedWorkoutGuides: SavedWorkoutGuide[];
   weeklyRoutines?: WeeklyRoutine[];
   activeWeeklyRoutineId?: string | null;
+  bodyProfile: BodyProfile;
+  initialSubTab?: 'profile' | 'backup';
   allExercises: Exercise[];
   theme: ThemeMode;
   showReminder: boolean;
@@ -53,6 +58,7 @@ interface BackupTabProps {
   onToggleVoiceLang: () => void;
   onToggleSound: () => void;
   onChangeName: (nextName: string) => void;
+  onSaveBodyProfile: (next: BodyProfile) => void;
   onDismissReminder: () => void;
   onMarkBackupDone: () => void;
   onRestoreMerge: (payload: BackupPayload) => void;
@@ -67,6 +73,8 @@ export function BackupTab({
   savedWorkoutGuides,
   weeklyRoutines = [],
   activeWeeklyRoutineId = null,
+  bodyProfile,
+  initialSubTab = 'backup',
   allExercises,
   theme,
   showReminder,
@@ -77,6 +85,7 @@ export function BackupTab({
   onToggleVoiceLang,
   onToggleSound,
   onChangeName,
+  onSaveBodyProfile,
   onDismissReminder,
   onMarkBackupDone,
   onRestoreMerge,
@@ -86,6 +95,11 @@ export function BackupTab({
 }: BackupTabProps) {
   const isDark = theme === 'dark';
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [subTab, setSubTab] = useState<'profile' | 'backup'>(initialSubTab);
+  useEffect(() => {
+    setSubTab(initialSubTab);
+  }, [initialSubTab]);
 
   const [generatedCode, setGeneratedCode] = useState<string>('');
   const [copiedFlag, setCopiedFlag] = useState(false);
@@ -126,7 +140,8 @@ export function BackupTab({
       workoutSessions,
       savedWorkoutGuides,
       weeklyRoutines,
-      activeWeeklyRoutineId
+      activeWeeklyRoutineId,
+      bodyProfile
     );
     setGeneratedCode(code);
     try {
@@ -186,7 +201,8 @@ export function BackupTab({
       workoutSessions,
       savedWorkoutGuides,
       weeklyRoutines,
-      activeWeeklyRoutineId
+      activeWeeklyRoutineId,
+      bodyProfile
     );
     const filename = `grow-day-by-day-backup-${getTodayStr()}.json`;
     triggerFileDownload(filename, JSON.stringify(payload, null, 2), 'application/json');
@@ -233,33 +249,93 @@ export function BackupTab({
     <div className="pb-island-nav">
       {/* Solid Crisp Header */}
       <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-3">
-        <div className="max-w-lg mx-auto pt-2.5 flex items-center justify-between gap-2">
-          <div>
-            <h1 className="font-display text-[24px] font-bold leading-none flex items-center gap-2">
-              <ShieldCheck className="w-6 h-6 text-emerald-500" />
-              Backup & Transfer
-            </h1>
-            <p className="text-[12.5px] font-medium mt-0.5" style={{ color: 'var(--text-muted)' }}>
-              Move all logs & sessions between phones in 1 minute
-            </p>
+        <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h1 className="font-display text-[24px] font-bold leading-none flex items-center gap-2">
+                {subTab === 'profile' ? (
+                  <Scale className="w-6 h-6" style={{ color: '#E5484D' }} />
+                ) : (
+                  <ShieldCheck className="w-6 h-6 text-emerald-500" />
+                )}
+                {subTab === 'profile' ? 'Body Profile' : 'Backup & Transfer'}
+              </h1>
+              <p className="text-[12.5px] font-medium mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                {subTab === 'profile'
+                  ? 'Weight & height for realistic calorie burn estimates'
+                  : 'Move all logs & sessions between phones in 1 minute'}
+              </p>
+            </div>
+            <button
+              type="button"
+              id="backup-theme-toggle-btn"
+              onClick={() => {
+                onToggleTheme();
+              }}
+              className="h-10 px-3.5 rounded-full surface-soft flex items-center gap-1.5 text-xs font-bold shrink-0 tap-bounce"
+              style={{ color: isDark ? '#F59E0B' : '#475569' }}
+              aria-label={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+            >
+              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              <span>{isDark ? 'Light' : 'Dark'}</span>
+            </button>
           </div>
-          <button
-            type="button"
-            id="backup-theme-toggle-btn"
-            onClick={() => {
-              onToggleTheme();
-            }}
-            className="h-10 px-3.5 rounded-full surface-soft flex items-center gap-1.5 text-xs font-bold shrink-0 tap-bounce"
-            style={{ color: isDark ? '#F59E0B' : '#475569' }}
-            aria-label={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
-          >
-            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            <span>{isDark ? 'Light' : 'Dark'}</span>
-          </button>
+
+          <div className="grid grid-cols-2 gap-1 surface-soft p-1 rounded-full" role="tablist" aria-label="Settings sections">
+            <button
+              id="settings-subtab-profile"
+              type="button"
+              role="tab"
+              aria-selected={subTab === 'profile'}
+              onClick={() => setSubTab('profile')}
+              className={`h-[34px] rounded-full text-[13px] font-semibold tap-bounce ${
+                subTab === 'profile' ? 'shadow-sm' : ''
+              }`}
+              style={
+                subTab === 'profile'
+                  ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }
+                  : { color: 'var(--text-secondary)' }
+              }
+            >
+              Body Profile
+            </button>
+            <button
+              id="settings-subtab-backup"
+              type="button"
+              role="tab"
+              aria-selected={subTab === 'backup'}
+              onClick={() => setSubTab('backup')}
+              className={`h-[34px] rounded-full text-[13px] font-semibold tap-bounce ${
+                subTab === 'backup' ? 'shadow-sm' : ''
+              }`}
+              style={
+                subTab === 'backup'
+                  ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }
+                  : { color: 'var(--text-secondary)' }
+              }
+            >
+              Backup
+            </button>
+          </div>
         </div>
       </header>
 
       <main className="px-4 pt-3.5 max-w-lg mx-auto space-y-4">
+        {subTab === 'profile' ? (
+          <BodyProfilePanel
+            profile={bodyProfile}
+            theme={theme}
+            onSave={(next) => {
+              onSaveBodyProfile(next);
+              if (next.weightKg !== null) {
+                onNotify('Body profile saved', 'Calorie estimates updated.', 'success');
+              } else {
+                onNotify('Body profile cleared', 'Using 70 kg average reference.', 'info');
+              }
+            }}
+          />
+        ) : (
+        <>
         {/* Quiet Preferences: Change Name & Voice Language */}
         <section className="surface-card rounded-[26px] px-4 py-2 divide-y" style={{ borderColor: 'var(--border)' }}>
           <div className="py-2.5 flex items-center justify-between gap-3">
@@ -713,6 +789,8 @@ export function BackupTab({
             Reset
           </button>
         </section>
+        </>
+        )}
       </main>
 
       <AccessibleOverlay

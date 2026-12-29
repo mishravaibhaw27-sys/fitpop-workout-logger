@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { BackupTab } from './components/BackupTab';
+import { BodyProfileSheet } from './components/BodyProfileSheet';
 import { BottomNav } from './components/BottomNav';
 import { CalendarTab } from './components/CalendarTab';
 import { ExerciseModal } from './components/ExerciseModal';
@@ -14,17 +15,24 @@ import { QuickLoggerSheet } from './components/QuickLoggerSheet';
 import { SessionTab } from './components/SessionTab';
 import { Toast } from './components/Toast';
 import { VoiceOverlay } from './components/VoiceOverlay';
+import { WorkoutOverviewCurtain } from './components/WorkoutOverviewCurtain';
 import { SEEDED_EXERCISES } from './data/exercises';
 import {
   BUILTIN_ROUTINE_ID,
   cloneOriginalFixedRoutine,
   ensureBuiltinRoutine,
 } from './data/weeklyRoutines';
+import {
+  getGuideFocusLabel,
+  getGuideIntensityLabel,
+  getGuideModeLabel,
+} from './data/workoutGuides';
 import { useAutoHideBars } from './hooks/useAutoHideBars';
 import type {
   ActiveWorkoutSession,
   AppTab,
   BackupPayload,
+  BodyProfile,
   Exercise,
   SavedWorkoutGuide,
   SessionExercise,
@@ -46,9 +54,11 @@ import { createId, daysSince, formatFriendlyDate, getTodayStr } from './utils/da
 import { formatTimeDisplay } from './utils/haptics';
 import { buildMonthlyRecap, getMonthKey } from './utils/monthlyRecap';
 import {
+  DEFAULT_BODY_PROFILE,
   createEmptyState,
   loadActiveRoutineIdSync,
   loadActiveSessionDraft,
+  loadBodyProfileSync,
   loadSavedGuidesSync,
   loadSessionsSync,
   loadStateSync,
@@ -57,6 +67,7 @@ import {
   readStateFromIDB,
   saveActiveRoutineIdSync,
   saveActiveSessionDraft,
+  saveBodyProfileSync,
   saveFixedRoutineOverrideSync,
   saveSavedGuidesSync,
   saveSessionsSync,
@@ -74,6 +85,11 @@ import {
   setSoundEnabled,
 } from './utils/sound';
 import { parseVoiceCommand } from './utils/voiceParser';
+import {
+  calculateWorkoutSummary,
+  guideEntriesToSummaryInputs,
+  planExercisesToSummaryInputs,
+} from './utils/workoutSummary';
 
 function computeUsageMap(logs: WorkoutLog[]): Map<string, { count: number; last: string }> {
   const map = new Map<string, { count: number; last: string }>();
@@ -121,6 +137,21 @@ export function App() {
   const autoRewardCheckedRef = useRef(false);
   const [exerciseModalOpen, setExerciseModalOpen] = useState(false);
   const [editingExercise, setEditingExercise] = useState<Exercise | null>(null);
+
+  // Body Profile & Pre-Workout Summary Curtain state
+  const [bodyProfile, setBodyProfile] = useState<BodyProfile>(() => loadBodyProfileSync());
+  const [bodyProfileSheetOpen, setBodyProfileSheetOpen] = useState(false);
+  const [backupInitialSubTab, setBackupInitialSubTab] = useState<'profile' | 'backup'>('backup');
+  const [overviewCurtain, setOverviewCurtain] = useState<
+    | { kind: 'guide'; guide: SavedWorkoutGuide }
+    | { kind: 'plan'; routine: WeeklyRoutine; day: WeeklyRoutineDay }
+    | null
+  >(null);
+  const [revealedGuideSignal, setRevealedGuideSignal] = useState<{
+    guide: SavedWorkoutGuide;
+    seq: number;
+  } | null>(null);
+  const revealSeqRef = useRef(0);
 
   const [toast, setToast] = useState<ToastData | null>(null);
   const toastTimerRef = useRef<number | null>(null);
@@ -209,6 +240,10 @@ export function App() {
   useEffect(() => {
     saveActiveRoutineIdSync(activeRoutineId);
   }, [activeRoutineId]);
+
+  useEffect(() => {
+    saveBodyProfileSync(bodyProfile);
+  }, [bodyProfile]);
 
   // Debounced draft persistence (250ms on rapid typing, instant flush on discrete actions/pagehide)
   const draftTimerRef = useRef<number | null>(null);
@@ -574,6 +609,17 @@ export function App() {
         mergeWeeklyRoutines(prev, payload.weeklyRoutines ?? [], payload.fixedWeeklyRoutineOverride)
       );
     }
+    if (payload.bodyProfile) {
+      const inc = payload.bodyProfile;
+      setBodyProfile((prev) => ({
+        weightKg: prev.weightKg ?? inc.weightKg ?? null,
+        weightUnit: prev.weightKg !== null ? prev.weightUnit : inc.weightUnit ?? prev.weightUnit,
+        heightCm: prev.heightCm ?? inc.heightCm ?? null,
+        heightUnit: prev.heightCm !== null ? prev.heightUnit : inc.heightUnit ?? prev.heightUnit,
+        age: prev.age ?? inc.age ?? null,
+        sex: prev.sex ?? inc.sex ?? null,
+      }));
+    }
   };
 
   const handleRestoreReplace = (payload: BackupPayload) => {
@@ -595,6 +641,9 @@ export function App() {
         ensureBuiltinRoutine(payload.weeklyRoutines ?? [], payload.fixedWeeklyRoutineOverride)
       );
       if (payload.activeWeeklyRoutineId) setActiveRoutineId(payload.activeWeeklyRoutineId);
+    }
+    if (payload.bodyProfile) {
+      setBodyProfile(payload.bodyProfile);
     }
   };
 
@@ -783,8 +832,62 @@ export function App() {
       },
     }));
 
+  const overviewMeta = useMemo(() => {
+    if (!overviewCurtain) return null;
+    if (overviewCurtain.kind === 'guide') {
+      const g = overviewCurtain.guide;
+      const summary = calculateWorkoutSummary(
+        guideEntriesToSummaryInputs(g.entries, exerciseMap),
+        bodyProfile,
+        { intensity: g.intensity, mode: g.location, exerciseMap }
+      );
+      const eyebrowParts = [
+        getGuideModeLabel(g.location),
+        getGuideIntensityLabel(g.intensity),
+        getGuideFocusLabel(g.focus),
+      ].filter(Boolean);
+      return {
+        eyebrow: eyebrowParts.join(' · ') || 'Workout Guide',
+        title: g.title,
+        actionLabel: 'Swipe up to view exercises',
+        summary,
+      };
+    }
+    const { routine, day } = overviewCurtain;
+    const summary = calculateWorkoutSummary(
+      planExercisesToSummaryInputs(day.exercises, exerciseMap),
+      bodyProfile,
+      { intensity: 'medium', mode: routine.mode, exerciseMap }
+    );
+    return {
+      eyebrow: `${routine.name} · ${day.shortLabel}`,
+      title: day.title,
+      actionLabel: 'Swipe up to start workout',
+      summary,
+    };
+  }, [overviewCurtain, exerciseMap, bodyProfile]);
+
+  const handleRevealOverview = useCallback(() => {
+    const current = overviewCurtain;
+    setOverviewCurtain(null);
+    if (!current) return;
+    if (current.kind === 'guide') {
+      revealSeqRef.current += 1;
+      setRevealedGuideSignal({ guide: current.guide, seq: revealSeqRef.current });
+      setActiveTab('guide');
+    } else {
+      handleStartPlanDayInSession(current.routine, current.day);
+    }
+  }, [overviewCurtain, handleStartPlanDayInSession]);
+
   const anyOverlayOpen =
-    introMounted || loggerOpen || voiceOpen || rewardModalOpen || exerciseModalOpen;
+    introMounted ||
+    loggerOpen ||
+    voiceOpen ||
+    rewardModalOpen ||
+    exerciseModalOpen ||
+    bodyProfileSheetOpen ||
+    Boolean(overviewCurtain);
   useAutoHideBars(anyOverlayOpen);
 
   const toggleTheme = useCallback(() => {
@@ -828,7 +931,10 @@ export function App() {
                 setExerciseModalOpen(true);
               }}
               onJumpToProgress={() => setActiveTab('progress')}
-              onOpenBackup={() => setActiveTab('backup')}
+              onOpenBackup={() => {
+                setBackupInitialSubTab('backup');
+                setActiveTab('backup');
+              }}
               showBackupReminder={showBackupReminder}
             />
           )}
@@ -882,7 +988,9 @@ export function App() {
               onDeleteRoutine={handleDeleteRoutine}
               onResetFixedRoutine={handleResetFixedRoutine}
               onOpenExerciseDetail={(ex) => openQuickLoggerForExercise(ex, 'history')}
-              onStartDayInSession={handleStartPlanDayInSession}
+              onStartDayInSession={(routine, day) => {
+                setOverviewCurtain({ kind: 'plan', routine, day });
+              }}
               onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone: tone ?? 'info' })}
             />
           )}
@@ -891,12 +999,18 @@ export function App() {
             <GuideTab
               exercises={allExercises}
               savedGuides={savedGuides}
+              bodyProfile={bodyProfile}
               theme={state.settings.theme}
+              revealedGuideSignal={revealedGuideSignal}
               onSaveGuide={handleSaveGuide}
               onDeleteGuide={handleDeleteGuide}
               onOpenExerciseDetail={(ex) => openQuickLoggerForExercise(ex, 'history')}
               onQuickLogExercise={(ex) => openQuickLoggerForExercise(ex, 'log')}
               onStartInSession={handleStartGuideInSession}
+              onOpenBodyProfile={() => setBodyProfileSheetOpen(true)}
+              onShowGuideOverview={(guide) => {
+                setOverviewCurtain({ kind: 'guide', guide });
+              }}
             />
           )}
 
@@ -949,6 +1063,8 @@ export function App() {
               savedWorkoutGuides={savedGuides}
               weeklyRoutines={weeklyRoutines}
               activeWeeklyRoutineId={activeRoutineId}
+              bodyProfile={bodyProfile}
+              initialSubTab={backupInitialSubTab}
               allExercises={allExercises}
               theme={state.settings.theme}
               showReminder={showBackupReminder}
@@ -959,6 +1075,7 @@ export function App() {
               onToggleVoiceLang={toggleVoiceLang}
               onToggleSound={toggleSound}
               onChangeName={saveUserName}
+              onSaveBodyProfile={setBodyProfile}
               onDismissReminder={() =>
                 setState((prev) => ({
                   ...prev,
@@ -980,6 +1097,7 @@ export function App() {
                 setSavedGuides([]);
                 setWeeklyRoutines(ensureBuiltinRoutine([]));
                 setActiveRoutineId(BUILTIN_ROUTINE_ID);
+                setBodyProfile({ ...DEFAULT_BODY_PROFILE });
                 updateActiveDraft(null, true);
               }}
               onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone })}
@@ -1105,6 +1223,36 @@ export function App() {
       />
 
       </div>
+
+      {overviewMeta && overviewCurtain && (
+        <WorkoutOverviewCurtain
+          isOpen
+          theme={state.settings.theme}
+          eyebrow={overviewMeta.eyebrow}
+          title={overviewMeta.title}
+          actionLabel={overviewMeta.actionLabel}
+          summary={overviewMeta.summary}
+          bodyProfile={bodyProfile}
+          onEditBodyProfile={() => setBodyProfileSheetOpen(true)}
+          onReveal={handleRevealOverview}
+          onClose={() => setOverviewCurtain(null)}
+        />
+      )}
+
+      <BodyProfileSheet
+        isOpen={bodyProfileSheetOpen}
+        profile={bodyProfile}
+        theme={state.settings.theme}
+        onSave={(next) => {
+          setBodyProfile(next);
+          if (next.weightKg !== null) {
+            showToast({ title: 'Body profile saved', subtitle: 'Calorie estimates updated.', tone: 'success' }, 2200);
+          } else {
+            showToast({ title: 'Body profile cleared', subtitle: 'Using 70 kg average reference.', tone: 'info' }, 2200);
+          }
+        }}
+        onClose={() => setBodyProfileSheetOpen(false)}
+      />
 
       {introMounted && (
         <LaunchIntro

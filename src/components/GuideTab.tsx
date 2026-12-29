@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
@@ -11,6 +11,7 @@ import {
   PersonStanding,
   Play,
   Plus,
+  Scale,
   Trash2,
 } from 'lucide-react';
 import {
@@ -26,6 +27,7 @@ import {
   getGuideModeLabel,
 } from '../data/workoutGuides';
 import type {
+  BodyProfile,
   Exercise,
   GuideFocus,
   GuideIntensity,
@@ -35,18 +37,28 @@ import type {
   ThemeMode,
   WorkoutMode,
 } from '../types/workout';
+import {
+  calculateWorkoutSummary,
+  formatDurationCompact,
+  formatWeightForProfile,
+  guideEntriesToSummaryInputs,
+} from '../utils/workoutSummary';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { MuscleIcon } from './MuscleIcon';
 
 interface GuideTabProps {
   exercises: Exercise[];
   savedGuides: SavedWorkoutGuide[];
+  bodyProfile: BodyProfile;
   theme: ThemeMode;
+  revealedGuideSignal?: { guide: SavedWorkoutGuide; seq: number } | null;
   onSaveGuide: (guide: SavedWorkoutGuide) => void;
   onDeleteGuide: (key: string) => void;
   onOpenExerciseDetail: (exercise: Exercise) => void;
   onQuickLogExercise: (exercise: Exercise) => void;
   onStartInSession: (guide: SavedWorkoutGuide) => void;
+  onOpenBodyProfile: () => void;
+  onShowGuideOverview: (guide: SavedWorkoutGuide) => void;
 }
 
 const MODES: Array<{ id: WorkoutMode; label: string; sub: string; icon: typeof Building2 }> = [
@@ -91,12 +103,16 @@ function cap(word: string): string {
 export function GuideTab({
   exercises,
   savedGuides,
+  bodyProfile,
   theme,
+  revealedGuideSignal,
   onSaveGuide,
   onDeleteGuide,
   onOpenExerciseDetail,
   onQuickLogExercise,
   onStartInSession,
+  onOpenBodyProfile,
+  onShowGuideOverview,
 }: GuideTabProps) {
   const isDark = theme === 'dark';
 
@@ -111,6 +127,12 @@ export function GuideTab({
   const [focus, setFocus] = useState<GuideFocus | null>(null);
 
   const [activeGuide, setActiveGuide] = useState<SavedWorkoutGuide | null>(null);
+
+  useEffect(() => {
+    if (!revealedGuideSignal) return;
+    setActiveGuide(revealedGuideSignal.guide);
+    setSubTab('find');
+  }, [revealedGuideSignal]);
 
   const exerciseMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
 
@@ -147,7 +169,7 @@ export function GuideTab({
       : { ...guide, createdAt: nowIso, lastViewedAt: nowIso };
 
     onSaveGuide(finalGuide);
-    setActiveGuide(finalGuide);
+    onShowGuideOverview(finalGuide);
   };
 
   const handleOpenSavedGuide = (guide: SavedWorkoutGuide) => {
@@ -159,6 +181,21 @@ export function GuideTab({
     setActiveGuide(bumped);
     setSubTab('find');
   };
+
+  const activeGuideSummary = useMemo(() => {
+    if (!activeGuide) return null;
+    return calculateWorkoutSummary(
+      guideEntriesToSummaryInputs(activeGuide.entries, exerciseMap),
+      bodyProfile,
+      {
+        intensity: activeGuide.intensity,
+        mode: activeGuide.location,
+        exerciseMap,
+      }
+    );
+  }, [activeGuide, exerciseMap, bodyProfile]);
+
+  const formattedWeight = formatWeightForProfile(bodyProfile);
 
   const groupedEntries = useMemo(() => {
     if (!activeGuide) return [];
@@ -382,6 +419,25 @@ export function GuideTab({
                       </span>
                     )}
                   </div>
+                  {activeGuideSummary && (
+                    <button
+                      id="guide-result-summary-pill"
+                      type="button"
+                      onClick={() => onShowGuideOverview(activeGuide)}
+                      className="mt-2 inline-flex items-center gap-1.5 px-3 h-8 rounded-full text-[12px] font-semibold tabular-nums tap-bounce"
+                      style={{
+                        backgroundColor: isDark ? '#2A171B' : '#FCEAEA',
+                        color: '#E5484D',
+                        border: `1px solid ${isDark ? '#4F242B' : '#F8D4D5'}`,
+                      }}
+                      aria-label="Open workout calorie and time overview"
+                    >
+                      <Flame className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>
+                        ~{activeGuideSummary.avgCalories} kcal · {formatDurationCompact(activeGuideSummary.totalDurationMin)} · {activeTotalSets} sets
+                      </span>
+                    </button>
+                  )}
                 </div>
 
                 <span
@@ -604,6 +660,24 @@ export function GuideTab({
         ) : (
           /* ================= 5-STEP 3-MODE LOOKUP PICKER ================= */
           <div className="space-y-4">
+            {/* Slim Body Profile shortcut for personalized calorie estimates */}
+            <div className="flex justify-end">
+              <button
+                id="guide-body-profile-shortcut"
+                type="button"
+                onClick={onOpenBodyProfile}
+                className="inline-flex items-center gap-1.5 h-8 px-3 rounded-full surface-card text-[11.5px] font-semibold tabular-nums tap-bounce"
+                style={{ color: 'var(--text-secondary)' }}
+              >
+                <Scale className="w-3.5 h-3.5" style={{ color: '#E5484D' }} aria-hidden="true" />
+                <span>
+                  {formattedWeight
+                    ? `${formattedWeight} · Edit Body Profile`
+                    : 'Add weight & height for calories'}
+                </span>
+              </button>
+            </div>
+
             {/* Step 1: Workout Mode (Gym / Home Bodyweight / Home Dumbbells) */}
             <section className="surface-card rounded-[26px] p-4 space-y-3">
               <p className="text-[11.5px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>

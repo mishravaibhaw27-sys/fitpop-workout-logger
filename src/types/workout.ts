@@ -77,9 +77,19 @@ export type AnimationKey =
   | 'hanging_leg_raise';
 
 export type WeightUnit = 'kg' | 'lbs';
+export type HeightUnit = 'cm' | 'ft_in';
 export type VoiceLang = 'hi-IN' | 'en-IN';
 export type ThemeMode = 'light' | 'dark';
 export type AppTab = 'workouts' | 'session' | 'plan' | 'guide' | 'progress' | 'calendar' | 'backup';
+
+export interface BodyProfile {
+  weightKg: number | null;
+  weightUnit: WeightUnit;
+  heightCm: number | null;
+  heightUnit: HeightUnit;
+  age?: number | null;
+  sex?: 'male' | 'female' | null;
+}
 
 export interface Exercise {
   id: string;
@@ -275,6 +285,7 @@ export interface BackupPayload {
   weeklyRoutines?: WeeklyRoutine[];
   fixedWeeklyRoutineOverride?: WeeklyRoutine | null;
   activeWeeklyRoutineId?: string | null;
+  bodyProfile?: BodyProfile | null;
   settings: AppSettings;
 }
 

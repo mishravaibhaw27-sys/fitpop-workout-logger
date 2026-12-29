@@ -1,6 +1,7 @@
 import type {
   ActiveWorkoutSession,
   AppSettings,
+  BodyProfile,
   Exercise,
   ExerciseOverride,
   SavedWorkoutGuide,
@@ -283,6 +284,74 @@ export function saveActiveRoutineIdSync(id: string): void {
     localStorage.setItem(ACTIVE_ROUTINE_KEY, id);
   } catch {
     // ignore
+  }
+}
+
+/* =========================================================
+   Body Profile Storage (weight, height, optional age/sex)
+   ========================================================= */
+export const BODY_PROFILE_KEY = 'userBodyProfile_v1';
+
+export const DEFAULT_BODY_PROFILE: BodyProfile = {
+  weightKg: null,
+  weightUnit: 'kg',
+  heightCm: null,
+  heightUnit: 'cm',
+  age: null,
+  sex: null,
+};
+
+export function normalizeBodyProfile(raw: unknown): BodyProfile {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_BODY_PROFILE };
+  const obj = raw as Partial<BodyProfile>;
+  const weightUnit = obj.weightUnit === 'lbs' ? 'lbs' : 'kg';
+  const heightUnit = obj.heightUnit === 'ft_in' ? 'ft_in' : 'cm';
+
+  const rawWeight = typeof obj.weightKg === 'number' && Number.isFinite(obj.weightKg) ? obj.weightKg : null;
+  const weightKg =
+    rawWeight !== null && rawWeight >= 25 && rawWeight <= 250
+      ? Math.round(rawWeight * 10) / 10
+      : null;
+
+  const rawHeight = typeof obj.heightCm === 'number' && Number.isFinite(obj.heightCm) ? obj.heightCm : null;
+  const heightCm =
+    rawHeight !== null && rawHeight >= 100 && rawHeight <= 240
+      ? Math.round(rawHeight * 10) / 10
+      : null;
+
+  const rawAge = typeof obj.age === 'number' && Number.isFinite(obj.age) ? Math.round(obj.age) : null;
+  const age = rawAge !== null && rawAge >= 10 && rawAge <= 110 ? rawAge : null;
+
+  const sex = obj.sex === 'male' || obj.sex === 'female' ? obj.sex : null;
+
+  return { weightKg, weightUnit, heightCm, heightUnit, age, sex };
+}
+
+export function loadBodyProfileSync(): BodyProfile {
+  try {
+    const raw = localStorage.getItem(BODY_PROFILE_KEY);
+    if (!raw) return { ...DEFAULT_BODY_PROFILE };
+    return normalizeBodyProfile(JSON.parse(raw));
+  } catch {
+    return { ...DEFAULT_BODY_PROFILE };
+  }
+}
+
+export function saveBodyProfileSync(profile: BodyProfile): void {
+  try {
+    const normalized = normalizeBodyProfile(profile);
+    if (
+      normalized.weightKg === null &&
+      normalized.heightCm === null &&
+      normalized.age === null &&
+      normalized.sex === null
+    ) {
+      localStorage.removeItem(BODY_PROFILE_KEY);
+    } else {
+      localStorage.setItem(BODY_PROFILE_KEY, JSON.stringify(normalized));
+    }
+  } catch {
+    // ignore storage errors
   }
 }
 
