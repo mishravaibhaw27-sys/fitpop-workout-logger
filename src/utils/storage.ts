@@ -3,6 +3,7 @@ import type {
   AppSettings,
   Exercise,
   ExerciseOverride,
+  SavedWorkoutGuide,
   WorkoutLog,
   WorkoutSession,
 } from '../types/workout';
@@ -11,6 +12,7 @@ import type {
 const STORAGE_KEY = 'fitpop_pwa_state_v1';
 const SESSIONS_STORAGE_KEY = 'grow_day_workout_sessions_v1';
 const ACTIVE_SESSION_KEY = 'grow_day_active_session_v1';
+const SAVED_GUIDES_KEY = 'savedWorkoutGuides';
 
 const IDB_NAME = 'fitpop_pwa_db';
 const IDB_VERSION = 2; // v2 adds separate 'sessions' store without touching 'state'
@@ -166,6 +168,32 @@ export function saveActiveSessionDraft(draft: ActiveWorkoutSession | null): void
     } else {
       localStorage.setItem(ACTIVE_SESSION_KEY, JSON.stringify(draft));
     }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/* =========================================================
+   Saved Deterministic Workout Guides (separate localStorage key)
+   ========================================================= */
+export function loadSavedGuidesSync(): SavedWorkoutGuide[] {
+  try {
+    const raw = localStorage.getItem(SAVED_GUIDES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (g): g is SavedWorkoutGuide =>
+        Boolean(g && typeof g === 'object' && typeof g.key === 'string' && Array.isArray(g.entries))
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveSavedGuidesSync(guides: SavedWorkoutGuide[]): void {
+  try {
+    localStorage.setItem(SAVED_GUIDES_KEY, JSON.stringify(guides));
   } catch {
     // ignore storage errors
   }

@@ -18,6 +18,7 @@ import {
 import type {
   BackupPayload,
   Exercise,
+  SavedWorkoutGuide,
   ThemeMode,
   WorkoutLog,
   WorkoutSession,
@@ -37,6 +38,7 @@ import type { PersistedState } from '../utils/storage';
 interface BackupTabProps {
   state: PersistedState;
   workoutSessions: WorkoutSession[];
+  savedWorkoutGuides: SavedWorkoutGuide[];
   allExercises: Exercise[];
   theme: ThemeMode;
   showReminder: boolean;
@@ -58,6 +60,7 @@ interface BackupTabProps {
 export function BackupTab({
   state,
   workoutSessions,
+  savedWorkoutGuides,
   allExercises,
   theme,
   showReminder,
@@ -112,7 +115,7 @@ export function BackupTab({
 
   const handleCopyAll = async () => {
     setErrorMsg(null);
-    const code = encodeTransferCode(state, workoutSessions);
+    const code = encodeTransferCode(state, workoutSessions, savedWorkoutGuides);
     setGeneratedCode(code);
     try {
       await navigator.clipboard.writeText(code);
@@ -166,7 +169,7 @@ export function BackupTab({
   };
 
   const handleDownloadJson = () => {
-    const payload = buildBackupPayload(state, workoutSessions);
+    const payload = buildBackupPayload(state, workoutSessions, savedWorkoutGuides);
     const filename = `grow-day-by-day-backup-${getTodayStr()}.json`;
     triggerFileDownload(filename, JSON.stringify(payload, null, 2), 'application/json');
     onMarkBackupDone();
@@ -584,8 +587,9 @@ export function BackupTab({
             <div className="surface-soft rounded-[20px] p-3 text-sm font-semibold space-y-1 tabular-nums">
               <p>
                 Found <strong>{preview.customExerciseCount}</strong> custom ex.,{' '}
-                <strong>{preview.logCount}</strong> quick logs &{' '}
-                <strong>{preview.sessionCount}</strong> workout sessions
+                <strong>{preview.logCount}</strong> quick logs,{' '}
+                <strong>{preview.sessionCount}</strong> sessions &amp;{' '}
+                <strong>{preview.savedGuideCount}</strong> guides
               </p>
               <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                 Date range: {preview.dateRange}

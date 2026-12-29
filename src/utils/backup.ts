@@ -2,6 +2,7 @@ import type {
   BackupPayload,
   Exercise,
   ExerciseOverride,
+  SavedWorkoutGuide,
   WorkoutLog,
   WorkoutSession,
 } from '../types/workout';
@@ -19,6 +20,7 @@ export interface BackupPreview {
   sessionCount: number;
   newSessionsCount: number;
   duplicateSessionsCount: number;
+  savedGuideCount: number;
   dateRange: string;
 }
 
@@ -43,7 +45,8 @@ function base64ToUtf8(b64: string): string {
 
 export function buildBackupPayload(
   state: PersistedState,
-  workoutSessions: WorkoutSession[] = []
+  workoutSessions: WorkoutSession[] = [],
+  savedWorkoutGuides: SavedWorkoutGuide[] = []
 ): BackupPayload {
   return {
     schemaVersion: 1,
@@ -53,15 +56,17 @@ export function buildBackupPayload(
     customExercises: state.customExercises,
     logs: state.logs,
     workoutSessions,
+    savedWorkoutGuides,
     settings: state.settings,
   };
 }
 
 export function encodeTransferCode(
   state: PersistedState,
-  workoutSessions: WorkoutSession[] = []
+  workoutSessions: WorkoutSession[] = [],
+  savedWorkoutGuides: SavedWorkoutGuide[] = []
 ): string {
-  const payload = buildBackupPayload(state, workoutSessions);
+  const payload = buildBackupPayload(state, workoutSessions, savedWorkoutGuides);
   const json = JSON.stringify(payload);
   return `${TRANSFER_PREFIX}${utf8ToBase64(json)}`;
 }
@@ -151,6 +156,19 @@ export function parseBackupInput(rawInput: string): {
       )
     : [];
 
+  // Backward-compatible: older backups without savedWorkoutGuides still restore cleanly
+  const validGuides: SavedWorkoutGuide[] = Array.isArray(obj.savedWorkoutGuides)
+    ? obj.savedWorkoutGuides.filter(
+        (g): g is SavedWorkoutGuide =>
+          Boolean(
+            g &&
+              typeof g === 'object' &&
+              typeof g.key === 'string' &&
+              Array.isArray(g.entries)
+          )
+      )
+    : [];
+
   const validCustom: Exercise[] = Array.isArray(obj.customExercises)
     ? obj.customExercises.filter(
         (ex): ex is Exercise =>
@@ -175,6 +193,7 @@ export function parseBackupInput(rawInput: string): {
     customExercises: validCustom,
     logs: validLogs,
     workoutSessions: validSessions,
+    savedWorkoutGuides: validGuides,
     settings: {
       ...fallback,
       ...(obj.settings && typeof obj.settings === 'object' ? obj.settings : {}),
@@ -229,6 +248,7 @@ export function buildBackupPreview(
     sessionCount: incomingSessions.length,
     newSessionsCount,
     duplicateSessionsCount,
+    savedGuideCount: payload.savedWorkoutGuides?.length ?? 0,
     dateRange,
   };
 }
@@ -296,6 +316,18 @@ export function mergeWorkoutSessions(
     if (!map.has(s.id)) map.set(s.id, s);
   }
   return Array.from(map.values()).sort((a, b) => b.startTime.localeCompare(a.startTime));
+}
+
+export function mergeSavedGuides(
+  current: SavedWorkoutGuide[],
+  incoming: SavedWorkoutGuide[] = []
+): SavedWorkoutGuide[] {
+  const map = new Map<string, SavedWorkoutGuide>();
+  for (const g of current) map.set(g.key, g);
+  for (const g of incoming) {
+    if (!map.has(g.key)) map.set(g.key, g);
+  }
+  return Array.from(map.values()).sort((a, b) => b.lastViewedAt.localeCompare(a.lastViewedAt));
 }
 
 export function applyBackupReplace(payload: BackupPayload): PersistedState {

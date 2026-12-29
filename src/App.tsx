@@ -4,6 +4,7 @@ import { BackupTab } from './components/BackupTab';
 import { BottomNav } from './components/BottomNav';
 import { CalendarTab } from './components/CalendarTab';
 import { ExerciseModal } from './components/ExerciseModal';
+import { GuideTab } from './components/GuideTab';
 import { HomeTab } from './components/HomeTab';
 import { LaunchIntro } from './components/LaunchIntro';
 import { MonthlyRewardModal } from './components/MonthlyRewardModal';
@@ -19,6 +20,8 @@ import type {
   AppTab,
   BackupPayload,
   Exercise,
+  SavedWorkoutGuide,
+  SessionExercise,
   ToastData,
   WeightUnit,
   WorkoutLog,
@@ -27,18 +30,22 @@ import type {
 import {
   applyBackupMerge,
   applyBackupReplace,
+  mergeSavedGuides,
   mergeWorkoutSessions,
 } from './utils/backup';
 import { createId, daysSince, formatFriendlyDate, getTodayStr } from './utils/date';
+import { formatTimeDisplay } from './utils/haptics';
 import { buildMonthlyRecap, getMonthKey } from './utils/monthlyRecap';
 import {
   createEmptyState,
   loadActiveSessionDraft,
+  loadSavedGuidesSync,
   loadSessionsSync,
   loadStateSync,
   readSessionsFromIDB,
   readStateFromIDB,
   saveActiveSessionDraft,
+  saveSavedGuidesSync,
   saveSessionsSync,
   saveStateSync,
   saveUserNameDirect,
@@ -70,6 +77,7 @@ function computeUsageMap(logs: WorkoutLog[]): Map<string, { count: number; last:
 export function App() {
   const [state, setState] = useState<PersistedState>(() => loadStateSync());
   const [workoutSessions, setWorkoutSessions] = useState<WorkoutSession[]>(() => loadSessionsSync());
+  const [savedGuides, setSavedGuides] = useState<SavedWorkoutGuide[]>(() => loadSavedGuidesSync());
   const [activeDraft, setActiveDraft] = useState<ActiveWorkoutSession | null>(() =>
     loadActiveSessionDraft()
   );
@@ -171,6 +179,10 @@ export function App() {
   useEffect(() => {
     saveSessionsSync(workoutSessions);
   }, [workoutSessions]);
+
+  useEffect(() => {
+    saveSavedGuidesSync(savedGuides);
+  }, [savedGuides]);
 
   // Debounced draft persistence (250ms on rapid typing, instant flush on discrete actions/pagehide)
   const draftTimerRef = useRef<number | null>(null);
@@ -528,6 +540,9 @@ export function App() {
     if (payload.workoutSessions && payload.workoutSessions.length > 0) {
       setWorkoutSessions((prev) => mergeWorkoutSessions(prev, payload.workoutSessions));
     }
+    if (payload.savedWorkoutGuides && payload.savedWorkoutGuides.length > 0) {
+      setSavedGuides((prev) => mergeSavedGuides(prev, payload.savedWorkoutGuides));
+    }
   };
 
   const handleRestoreReplace = (payload: BackupPayload) => {
@@ -539,7 +554,75 @@ export function App() {
         [...payload.workoutSessions].sort((a, b) => b.startTime.localeCompare(a.startTime))
       );
     }
+    if (Array.isArray(payload.savedWorkoutGuides)) {
+      setSavedGuides(
+        [...payload.savedWorkoutGuides].sort((a, b) => b.lastViewedAt.localeCompare(a.lastViewedAt))
+      );
+    }
   };
+
+  const handleSaveGuide = useCallback((guide: SavedWorkoutGuide) => {
+    setSavedGuides((prev) => {
+      const existing = prev.find((g) => g.key === guide.key);
+      const next = existing
+        ? prev.map((g) => (g.key === guide.key ? { ...existing, lastViewedAt: guide.lastViewedAt } : g))
+        : [guide, ...prev];
+      return next.sort((a, b) => b.lastViewedAt.localeCompare(a.lastViewedAt));
+    });
+  }, []);
+
+  const handleDeleteGuide = useCallback((key: string) => {
+    setSavedGuides((prev) => prev.filter((g) => g.key !== key));
+  }, []);
+
+  const handleStartGuideInSession = useCallback(
+    (guide: SavedWorkoutGuide) => {
+      const now = new Date();
+      const preloaded: SessionExercise[] = [];
+      for (const entry of guide.entries) {
+        const ex = exerciseMap.get(entry.exerciseId);
+        if (!ex) continue;
+        const setsCount = Math.max(1, Math.min(8, entry.sets));
+        preloaded.push({
+          id: createId(),
+          exerciseId: ex.id,
+          name: ex.name,
+          muscleGroup: ex.muscleGroup,
+          animationKey: ex.animationKey,
+          gifUrl: ex.gifUrl,
+          sets: Array.from({ length: setsCount }, (_, i) => ({
+            id: createId(),
+            setNumber: i + 1,
+            reps: null,
+            weight: null,
+            weightUnit: state.settings.defaultUnit,
+            completed: false,
+            completedAt: null,
+          })),
+        });
+      }
+      const draft: ActiveWorkoutSession = {
+        id: createId(),
+        title: guide.title,
+        date: getTodayStr(),
+        startTime: now.toISOString(),
+        startTimeDisplay: formatTimeDisplay(now),
+        exercises: preloaded,
+        note: `${guide.location === 'home' ? 'Home' : 'Gym'} · ${guide.level}`,
+      };
+      updateActiveDraft(draft, true);
+      setActiveTab('session');
+      showToast(
+        {
+          title: `Loaded ${guide.title}`,
+          subtitle: `${preloaded.length} exercises ready in Live Session`,
+          tone: 'info',
+        },
+        2800
+      );
+    },
+    [exerciseMap, state.settings.defaultUnit, updateActiveDraft, showToast]
+  );
 
   const saveUserName = useCallback((name: string) => {
     const cleaned = name.trim();
@@ -645,6 +728,19 @@ export function App() {
             />
           )}
 
+          {activeTab === 'guide' && (
+            <GuideTab
+              exercises={allExercises}
+              savedGuides={savedGuides}
+              theme={state.settings.theme}
+              onSaveGuide={handleSaveGuide}
+              onDeleteGuide={handleDeleteGuide}
+              onOpenExerciseDetail={(ex) => openQuickLoggerForExercise(ex, 'history')}
+              onQuickLogExercise={(ex) => openQuickLoggerForExercise(ex, 'log')}
+              onStartInSession={handleStartGuideInSession}
+            />
+          )}
+
           {activeTab === 'progress' && (
             <ProgressTab
               exercises={allExercises}
@@ -691,6 +787,7 @@ export function App() {
             <BackupTab
               state={state}
               workoutSessions={workoutSessions}
+              savedWorkoutGuides={savedGuides}
               allExercises={allExercises}
               theme={state.settings.theme}
               showReminder={showBackupReminder}
@@ -719,6 +816,7 @@ export function App() {
                 saveUserNameDirect(null);
                 setState(createEmptyState());
                 setWorkoutSessions([]);
+                setSavedGuides([]);
                 updateActiveDraft(null, true);
               }}
               onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone })}
@@ -735,7 +833,7 @@ export function App() {
         onDismiss={() => setToast(null)}
       />
 
-      {/* Crisp solid 5-tab bottom navigation bar (always anchored to real viewport bottom) */}
+      {/* Crisp solid 6-tab floating Dynamic Island bottom navigation bar */}
       {(appRevealed || !introMounted) && (
         <BottomNav
           activeTab={activeTab}

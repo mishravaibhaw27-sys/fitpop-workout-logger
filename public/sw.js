@@ -1,4 +1,4 @@
-const CACHE_NAME = 'grow-day-by-day-v13';
+const CACHE_NAME = 'grow-day-by-day-v14';
 const APP_SHELL = [
   './',
   './index.html',

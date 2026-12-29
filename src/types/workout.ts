@@ -8,6 +8,22 @@ export type MuscleGroup =
   | 'Arms'
   | 'Core';
 
+export type GuideMuscle = Exclude<MuscleGroup, 'Arms'>;
+export type GuideLocation = 'home' | 'gym';
+export type GuideLevel = 'beginner' | 'intermediate' | 'advanced';
+
+export type ExerciseLocation = 'gym' | 'home' | 'both';
+export type ExerciseEquipment =
+  | 'bodyweight'
+  | 'dumbbell'
+  | 'barbell'
+  | 'cable'
+  | 'machine'
+  | 'band'
+  | 'bench'
+  | 'pullup-bar';
+export type ExerciseDifficulty = 'beginner' | 'intermediate' | 'advanced';
+
 export type AnimationKey =
   | 'bench_press'
   | 'incline_bench'
@@ -41,7 +57,7 @@ export type AnimationKey =
 export type WeightUnit = 'kg' | 'lbs';
 export type VoiceLang = 'hi-IN' | 'en-IN';
 export type ThemeMode = 'light' | 'dark';
-export type AppTab = 'workouts' | 'session' | 'progress' | 'calendar' | 'backup';
+export type AppTab = 'workouts' | 'session' | 'guide' | 'progress' | 'calendar' | 'backup';
 
 export interface Exercise {
   id: string;
@@ -53,6 +69,11 @@ export interface Exercise {
   defaultUnit?: WeightUnit;
   gifUrl?: string;
   tip?: string;
+  formCue?: string;
+  location?: ExerciseLocation;
+  equipment?: ExerciseEquipment;
+  isEssential?: boolean;
+  difficulty?: ExerciseDifficulty;
   isCustom?: boolean;
   usageCount?: number;
   lastLoggedAt?: string | null;
@@ -75,6 +96,28 @@ export interface WorkoutLog {
   isBodyweight?: boolean;
   isPR?: boolean;
   note?: string;
+}
+
+/* =========================================================
+   Guide — Deterministic Saved Workout Reference Lists
+   ========================================================= */
+export interface GuideExerciseEntry {
+  exerciseId: string;
+  muscleGroup: GuideMuscle;
+  sets: number;
+  reps: string; // e.g. "10–12 reps" or "20–30s hold"
+  restSeconds: number;
+}
+
+export interface SavedWorkoutGuide {
+  key: string; // canonical: location__level__sortedMuscles
+  location: GuideLocation;
+  level: GuideLevel;
+  muscleGroups: GuideMuscle[];
+  title: string; // e.g. "Back & Biceps"
+  entries: GuideExerciseEntry[];
+  createdAt: string;
+  lastViewedAt: string;
 }
 
 /* =========================================================
@@ -152,6 +195,7 @@ export interface BackupPayload {
   customExercises: Exercise[];
   logs: WorkoutLog[];
   workoutSessions?: WorkoutSession[];
+  savedWorkoutGuides?: SavedWorkoutGuide[];
   settings: AppSettings;
 }
 
