@@ -249,11 +249,11 @@ html.scrolling-bars-hidden .bottom-nav-shell nav {
   animation: tabSlideFade 165ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
-/* Launch Intro GPU-only keyframes (zero blur, zero filter) */
+/* Launch Curtain GPU-only keyframes (zero blur, zero filter) */
 @keyframes introTextEnter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 14px, 0) scale3d(0.95, 0.95, 1);
+    transform: translate3d(0, 12px, 0) scale3d(0.97, 0.97, 1);
   }
   100% {
     opacity: 1;
@@ -261,77 +261,27 @@ html.scrolling-bars-hidden .bottom-nav-shell nav {
   }
 }
 .animate-intro-text {
-  animation: introTextEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: introTextEnter 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes introLifterEnter {
-  0% {
-    opacity: 0;
-    transform: scale3d(0.94, 0.94, 1);
+@keyframes swipeChevronFloat {
+  0%, 100% {
+    opacity: 0.55;
+    transform: translate3d(0, 2px, 0);
   }
-  100% {
-    opacity: 1;
-    transform: scale3d(1, 1, 1);
-  }
-}
-.animate-intro-lifter {
-  animation: introLifterEnter 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@keyframes introStageZoom {
-  0% {
-    transform: scale3d(1, 1, 1);
-  }
-  100% {
-    transform: scale3d(1.07, 1.07, 1);
+  50% {
+    opacity: 0.85;
+    transform: translate3d(0, -3px, 0);
   }
 }
-.animate-intro-stage-zoom {
-  animation: introStageZoom 1300ms ease-in-out 260ms forwards;
-}
-
-@keyframes introStageExit {
-  0% {
-    opacity: 1;
-    transform: scale3d(1.07, 1.07, 1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale3d(1.18, 1.18, 1);
-  }
-}
-.animate-intro-stage-exit {
-  animation: introStageExit 330ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-@keyframes introSkipExit {
-  0% {
-    opacity: 1;
-    transform: scale3d(1.02, 1.02, 1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale3d(1.1, 1.1, 1);
-  }
-}
-.animate-intro-skip-exit {
-  animation: introSkipExit 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-@keyframes introFadeOnly {
-  0% { opacity: 0; }
-  30% { opacity: 1; }
-  80% { opacity: 1; }
-  100% { opacity: 0; }
-}
-.animate-intro-reduced {
-  animation: introFadeOnly 450ms ease-out forwards;
+.animate-swipe-chevron {
+  animation: swipeChevronFloat 1.9s ease-in-out infinite;
 }
 
 @keyframes appPopOpen {
   0% {
     opacity: 0;
-    transform: scale3d(0.95, 0.95, 1);
+    transform: scale3d(0.97, 0.97, 1);
   }
   100% {
     opacity: 1;
@@ -339,42 +289,7 @@ html.scrolling-bars-hidden .bottom-nav-shell nav {
   }
 }
 .animate-app-pop-open {
-  animation: appPopOpen 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
-}
-
-@keyframes introArmCurlL {
-  0%, 10% { transform: rotate(-22deg); }
-  42%, 58% { transform: rotate(68deg); }
-  90%, 100% { transform: rotate(-22deg); }
-}
-@keyframes introArmCurlR {
-  0%, 10% { transform: rotate(22deg); }
-  42%, 58% { transform: rotate(-68deg); }
-  90%, 100% { transform: rotate(22deg); }
-}
-@keyframes introPopLine {
-  0%, 36%, 72%, 100% { opacity: 0; transform: scale3d(0.7, 0.7, 1); }
-  46%, 58% { opacity: 1; transform: scale3d(1.08, 1.08, 1); }
-}
-@keyframes introBodySqueeze {
-  0%, 10%, 90%, 100% { transform: translate3d(0, 0, 0); }
-  44%, 56% { transform: translate3d(0, -3px, 0); }
-}
-.intro-arm-l {
-  transform-box: view-box;
-  animation: introArmCurlL 645ms cubic-bezier(0.42, 0.05, 0.25, 1) 260ms 2 both;
-}
-.intro-arm-r {
-  transform-box: view-box;
-  animation: introArmCurlR 645ms cubic-bezier(0.42, 0.05, 0.25, 1) 260ms 2 both;
-}
-.intro-pop-tick {
-  transform-box: view-box;
-  animation: introPopLine 645ms ease-out 260ms 2 both;
-}
-.intro-body-squeeze {
-  transform-box: view-box;
-  animation: introBodySqueeze 645ms ease-in-out 260ms 2 both;
+  animation: appPopOpen 260ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes shakeX {
