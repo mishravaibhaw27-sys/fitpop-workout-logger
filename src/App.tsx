@@ -97,6 +97,14 @@ export function App() {
   // Ask-once name setup & fresh-open Dark Cartoon Dumbbell reveal
   const [introMounted, setIntroMounted] = useState(true);
   const [appRevealed, setAppRevealed] = useState(false);
+  const [popDone, setPopDone] = useState(false);
+
+  // Safety fallback to clear transform class even if prefers-reduced-motion skips animationend
+  useEffect(() => {
+    if (!appRevealed || popDone) return;
+    const t = window.setTimeout(() => setPopDone(true), 320);
+    return () => window.clearTimeout(t);
+  }, [appRevealed, popDone]);
 
   // Hydrate from IndexedDB if localStorage was evicted
   useEffect(() => {
@@ -188,11 +196,12 @@ export function App() {
     const root = document.documentElement;
     root.classList.toggle('dark', isDark);
     root.style.colorScheme = isDark ? 'dark' : 'light';
+    if (introMounted && !appRevealed) return;
     const meta = document.getElementById('meta-theme-color');
     if (meta) {
       meta.setAttribute('content', isDark ? '#141821' : '#FFFFFF');
     }
-  }, [state.settings.theme]);
+  }, [state.settings.theme, introMounted, appRevealed]);
 
   const showToast = useCallback((next: Omit<ToastData, 'id'>, durationMs = 4200) => {
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
@@ -535,7 +544,12 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div
-        className={`app-shell overflow-x-clip ${appRevealed ? 'animate-app-pop-open' : ''}`}
+        className={`app-shell overflow-x-clip ${appRevealed && !popDone ? 'animate-app-pop-open' : ''}`}
+        onAnimationEnd={(e) => {
+          if (e.target === e.currentTarget && e.animationName === 'appPopOpen') {
+            setPopDone(true);
+          }
+        }}
         style={
           !appRevealed && introMounted
             ? { opacity: 0, pointerEvents: 'none' }
@@ -676,121 +690,123 @@ export function App() {
             />
           )}
         </div>
+      </div>
 
-        {/* Top Dynamic Island Floating Confirmation Toast */}
-        <Toast
-          toast={toast}
-          onUndo={handleDeleteLog}
-          onEdit={handleEditLogById}
-          onDismiss={() => setToast(null)}
-        />
+      {/* Top Dynamic Island Floating Confirmation Toast */}
+      <Toast
+        toast={toast}
+        onUndo={handleDeleteLog}
+        onEdit={handleEditLogById}
+        onDismiss={() => setToast(null)}
+      />
 
-        {/* Crisp solid 5-tab bottom navigation bar */}
+      {/* Crisp solid 5-tab bottom navigation bar (always anchored to real viewport bottom) */}
+      {(appRevealed || !introMounted) && (
         <BottomNav
           activeTab={activeTab}
           onChange={setActiveTab}
           showBackupReminder={showBackupReminder}
           hasActiveSession={Boolean(activeDraft)}
         />
+      )}
 
-        <MonthlyRewardModal
-          isOpen={rewardModalOpen}
-          recap={monthlyRecap}
-          theme={state.settings.theme}
-          onClose={closeRewardModal}
-        />
+      <MonthlyRewardModal
+        isOpen={rewardModalOpen}
+        recap={monthlyRecap}
+        theme={state.settings.theme}
+        onClose={closeRewardModal}
+      />
 
-        <QuickLoggerSheet
-          isOpen={loggerOpen}
-          onClose={() => {
-            setLoggerOpen(false);
-            setEditingLog(null);
-            setLoggerPrefill({});
-          }}
-          exercises={allExercises}
-          logs={state.logs}
-          theme={state.settings.theme}
-          initialExerciseId={loggerExerciseId}
-          initialDate={loggerDate}
-          initialMode={loggerMode}
-          initialWeight={loggerPrefill.weight}
-          initialUnit={loggerPrefill.unit}
-          initialReps={loggerPrefill.reps}
-          initialBodyweight={loggerPrefill.isBodyweight}
-          editingLog={editingLog}
-          voiceNote={loggerPrefill.voiceNote}
-          defaultUnit={state.settings.defaultUnit}
-          weightStep={state.settings.weightStep}
-          onChangeWeightStep={(step) =>
-            setState((prev) => ({ ...prev, settings: { ...prev.settings, weightStep: step } }))
-          }
-          onEditExercise={(ex) => {
-            setLoggerOpen(false);
-            setEditingExercise(ex);
-            setExerciseModalOpen(true);
-          }}
-          onSaveSet={saveWorkoutSet}
-        />
+      <QuickLoggerSheet
+        isOpen={loggerOpen}
+        onClose={() => {
+          setLoggerOpen(false);
+          setEditingLog(null);
+          setLoggerPrefill({});
+        }}
+        exercises={allExercises}
+        logs={state.logs}
+        theme={state.settings.theme}
+        initialExerciseId={loggerExerciseId}
+        initialDate={loggerDate}
+        initialMode={loggerMode}
+        initialWeight={loggerPrefill.weight}
+        initialUnit={loggerPrefill.unit}
+        initialReps={loggerPrefill.reps}
+        initialBodyweight={loggerPrefill.isBodyweight}
+        editingLog={editingLog}
+        voiceNote={loggerPrefill.voiceNote}
+        defaultUnit={state.settings.defaultUnit}
+        weightStep={state.settings.weightStep}
+        onChangeWeightStep={(step) =>
+          setState((prev) => ({ ...prev, settings: { ...prev.settings, weightStep: step } }))
+        }
+        onEditExercise={(ex) => {
+          setLoggerOpen(false);
+          setEditingExercise(ex);
+          setExerciseModalOpen(true);
+        }}
+        onSaveSet={saveWorkoutSet}
+      />
 
-        <VoiceOverlay
-          isOpen={voiceOpen}
-          voiceLang={state.settings.voiceLang}
-          theme={state.settings.theme}
-          onChangeLang={(lang) =>
-            setState((prev) => ({ ...prev, settings: { ...prev.settings, voiceLang: lang } }))
-          }
-          onClose={() => setVoiceOpen(false)}
-          onSubmitTranscript={handleVoiceTranscript}
-        />
+      <VoiceOverlay
+        isOpen={voiceOpen}
+        voiceLang={state.settings.voiceLang}
+        theme={state.settings.theme}
+        onChangeLang={(lang) =>
+          setState((prev) => ({ ...prev, settings: { ...prev.settings, voiceLang: lang } }))
+        }
+        onClose={() => setVoiceOpen(false)}
+        onSubmitTranscript={handleVoiceTranscript}
+      />
 
-        <ExerciseModal
-          isOpen={exerciseModalOpen}
-          editingExercise={editingExercise}
-          theme={state.settings.theme}
-          onClose={() => {
-            setExerciseModalOpen(false);
-            setEditingExercise(null);
-          }}
-          onSaveCustom={(ex) => {
-            setState((prev) => {
-              const exists = prev.customExercises.some((c) => c.id === ex.id);
-              return {
-                ...prev,
-                customExercises: exists
-                  ? prev.customExercises.map((c) => (c.id === ex.id ? ex : c))
-                  : [...prev.customExercises, ex],
-              };
-            });
-            showToast(
-              { title: editingExercise ? 'Exercise updated' : `Added ${ex.name}!`, tone: 'success' },
-              2500
-            );
-          }}
-          onSaveBuiltInOverride={(exerciseId, gifUrl) => {
-            setState((prev) => {
-              const cur = prev.exerciseOverrides[exerciseId] ?? { usageCount: 0, lastLoggedAt: null };
-              return {
-                ...prev,
-                exerciseOverrides: {
-                  ...prev.exerciseOverrides,
-                  [exerciseId]: { ...cur, gifUrl: gifUrl || undefined },
-                },
-              };
-            });
-            showToast(
-              { title: gifUrl ? 'Custom GIF saved!' : 'Reverted to cartoon SVG', tone: 'info' },
-              2500
-            );
-          }}
-          onDeleteCustom={(exerciseId) => {
-            setState((prev) => ({
+      <ExerciseModal
+        isOpen={exerciseModalOpen}
+        editingExercise={editingExercise}
+        theme={state.settings.theme}
+        onClose={() => {
+          setExerciseModalOpen(false);
+          setEditingExercise(null);
+        }}
+        onSaveCustom={(ex) => {
+          setState((prev) => {
+            const exists = prev.customExercises.some((c) => c.id === ex.id);
+            return {
               ...prev,
-              customExercises: prev.customExercises.filter((c) => c.id !== exerciseId),
-            }));
-            showToast({ title: 'Custom exercise deleted', tone: 'info' }, 2500);
-          }}
-        />
-      </div>
+              customExercises: exists
+                ? prev.customExercises.map((c) => (c.id === ex.id ? ex : c))
+                : [...prev.customExercises, ex],
+            };
+          });
+          showToast(
+            { title: editingExercise ? 'Exercise updated' : `Added ${ex.name}!`, tone: 'success' },
+            2500
+          );
+        }}
+        onSaveBuiltInOverride={(exerciseId, gifUrl) => {
+          setState((prev) => {
+            const cur = prev.exerciseOverrides[exerciseId] ?? { usageCount: 0, lastLoggedAt: null };
+            return {
+              ...prev,
+              exerciseOverrides: {
+                ...prev.exerciseOverrides,
+                [exerciseId]: { ...cur, gifUrl: gifUrl || undefined },
+              },
+            };
+          });
+          showToast(
+            { title: gifUrl ? 'Custom GIF saved!' : 'Reverted to cartoon SVG', tone: 'info' },
+            2500
+          );
+        }}
+        onDeleteCustom={(exerciseId) => {
+          setState((prev) => ({
+            ...prev,
+            customExercises: prev.customExercises.filter((c) => c.id !== exerciseId),
+          }));
+          showToast({ title: 'Custom exercise deleted', tone: 'info' }, 2500);
+        }}
+      />
 
       {introMounted && (
         <LaunchIntro

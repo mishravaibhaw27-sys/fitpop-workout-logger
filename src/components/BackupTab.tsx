@@ -261,7 +261,6 @@ export function BackupTab({
                 <input
                   id="backup-name-input"
                   type="text"
-                  autoFocus
                   value={nameDraft}
                   onChange={(e) => setNameDraft(e.target.value)}
                   maxLength={40}
@@ -303,6 +302,9 @@ export function BackupTab({
                     triggerHaptic('tap');
                     setNameDraft(userName ?? '');
                     setEditingName(true);
+                    window.requestAnimationFrame(() => {
+                      document.getElementById('backup-name-input')?.focus();
+                    });
                   }}
                   className="px-3 h-8 rounded-full surface-soft text-[12px] font-semibold shrink-0 tap-bounce"
                   style={{ color: 'var(--text-primary)' }}

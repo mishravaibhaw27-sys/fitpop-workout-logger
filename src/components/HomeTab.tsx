@@ -57,7 +57,7 @@ const ExerciseCard = memo(function ExerciseCard({
           onQuickLog(ex);
         }
       }}
-      className={`surface-card gpu-card observe-anim ${inView ? 'in-view' : ''} rounded-2xl p-2.5 flex flex-col justify-between cursor-pointer tap-bounce`}
+      className={`surface-card gpu-card observe-anim ${inView ? 'in-view' : ''} rounded-2xl p-2 flex flex-col justify-between cursor-pointer tap-bounce`}
     >
       {/* Clean unobstructed pastel cartoon stage (zero overlays) */}
       <div
@@ -75,13 +75,13 @@ const ExerciseCard = memo(function ExerciseCard({
       </div>
 
       {/* Clean Card Footer */}
-      <div className="pt-2.5 px-0.5 flex items-center justify-between gap-2">
+      <div className="pt-2 pb-0.5 px-1 flex items-center justify-between gap-1.5">
         <div className="min-w-0 flex-1">
-          <h2 className="font-display text-[15px] font-semibold leading-snug line-clamp-2">
+          <h2 className="font-display text-[14.5px] font-semibold leading-snug line-clamp-2">
             {ex.name}
           </h2>
           <p
-            className="text-[12px] font-medium tabular-nums truncate mt-0.5"
+            className="text-[11px] font-medium tracking-[-0.01em] tabular-nums truncate mt-0.5"
             style={{ color: 'var(--text-secondary)' }}
           >
             {metaLine}

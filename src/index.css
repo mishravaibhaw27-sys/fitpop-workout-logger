@@ -198,7 +198,7 @@ html.scrolling-bars-hidden .bottom-nav-shell nav {
   }
 }
 .animate-tab-switch {
-  animation: tabSlideFade 165ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: tabSlideFade 165ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 /* Launch Intro GPU-only keyframes (zero blur, zero filter) */
@@ -291,7 +291,7 @@ html.scrolling-bars-hidden .bottom-nav-shell nav {
   }
 }
 .animate-app-pop-open {
-  animation: appPopOpen 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: appPopOpen 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 @keyframes introArmCurlL {

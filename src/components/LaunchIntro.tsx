@@ -26,6 +26,9 @@ export function LaunchIntro({
   const timersRef = useRef<number[]>([]);
   const finishedRef = useRef(false);
   const revealStartedRef = useRef(false);
+  const sequenceStartedRef = useRef(false);
+  const appThemeRef = useRef(appTheme);
+  appThemeRef.current = appTheme;
   const inputRef = useRef<HTMLInputElement>(null);
 
   const clearAllTimers = () => {
@@ -38,7 +41,7 @@ export function LaunchIntro({
   const restoreThemeColor = () => {
     const meta = document.getElementById('meta-theme-color');
     if (meta) {
-      meta.setAttribute('content', appTheme === 'dark' ? '#141821' : '#FFFFFF');
+      meta.setAttribute('content', appThemeRef.current === 'dark' ? '#141821' : '#FFFFFF');
     }
   };
 
@@ -57,31 +60,9 @@ export function LaunchIntro({
     onComplete();
   };
 
-  // Ensure Android status bar matches dark intro canvas while mounted
-  useEffect(() => {
-    const meta = document.getElementById('meta-theme-color');
-    if (meta) {
-      meta.setAttribute('content', '#0B0D12');
-    }
-    return () => {
-      clearAllTimers();
-      restoreThemeColor();
-    };
-  }, []);
-
-  // Auto-focus name input on first-time prompt
-  useEffect(() => {
-    if (phase === 'ask') {
-      const t = window.setTimeout(() => {
-        inputRef.current?.focus();
-      }, 120);
-      timersRef.current.push(t);
-    }
-  }, [phase]);
-
-  // Run exact ~1.9s zoom-in + 2 dumbbell reps + overlapping app pop-in sequence
-  useEffect(() => {
-    if (phase !== 'enter') return;
+  const startRevealSequence = () => {
+    if (sequenceStartedRef.current) return;
+    sequenceStartedRef.current = true;
 
     const prefersReduced =
       typeof window !== 'undefined' &&
@@ -110,10 +91,28 @@ export function LaunchIntro({
     }, 1880);
 
     timersRef.current.push(tExit, tReveal, tDone);
+  };
+
+  // Ensure Android status bar matches dark intro canvas while mounted & clean up timers on unmount only
+  useEffect(() => {
+    const meta = document.getElementById('meta-theme-color');
+    if (meta) {
+      meta.setAttribute('content', '#0B0D12');
+    }
+    if (savedName) {
+      startRevealSequence();
+    } else {
+      const tFocus = window.setTimeout(() => {
+        inputRef.current?.focus();
+      }, 120);
+      timersRef.current.push(tFocus);
+    }
     return () => {
       clearAllTimers();
+      restoreThemeColor();
     };
-  }, [phase]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleSubmitName = (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,7 +120,6 @@ export function LaunchIntro({
     if (!cleaned) {
       triggerHaptic('error');
       setShake(false);
-      // Force reflow restart
       window.requestAnimationFrame(() => setShake(true));
       return;
     }
@@ -129,6 +127,7 @@ export function LaunchIntro({
     onSaveName(cleaned);
     setDisplayName(cleaned);
     setPhase('enter');
+    startRevealSequence();
   };
 
   const handleSkip = () => {
