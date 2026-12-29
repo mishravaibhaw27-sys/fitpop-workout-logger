@@ -183,24 +183,24 @@ export function CalendarTab({
         </div>
       </header>
 
-      <main className="px-4 -mt-3 max-w-lg mx-auto space-y-4">
+      <main className="px-4 mt-3.5 relative z-10 max-w-lg mx-auto space-y-4">
         {/* Monthly Reward Card */}
         <button
           type="button"
           id="open-monthly-reward-btn"
           onClick={onOpenMonthlyReward}
-          className="w-full rounded-[26px] p-3.5 text-white flex items-center gap-3 text-left shadow-lg tap-bounce animate-pop-in shimmer-card"
+          className="w-full rounded-[26px] p-4 text-white flex items-center gap-3 text-left shadow-lg tap-bounce animate-pop-in shimmer-card"
           style={{ background: monthlyRecap.tier.gradient }}
         >
           <div className="w-12 h-12 rounded-2xl bg-white/25 flex items-center justify-center shrink-0 animate-icon-wiggle">
             <Trophy className="w-6 h-6" strokeWidth={2.4} />
           </div>
           <div className="flex-1 min-w-0">
-            <p className="font-display text-[17px] font-bold leading-tight">
-              Monthly Reward • {monthlyRecap.tier.title}
+            <p className="font-display text-[17px] font-bold leading-snug">
+              Monthly Reward
             </p>
-            <p className="text-[12.5px] font-semibold text-white/92 truncate">
-              Compare {monthlyRecap.prevMonth.shortLabel} ({monthlyRecap.prevMonth.sets} sets) vs {monthlyRecap.currMonth.shortLabel} ({monthlyRecap.currMonth.sets} sets)
+            <p className="text-[13px] font-bold text-white/92 mt-0.5">
+              {monthlyRecap.tier.title} • {monthlyRecap.prevMonth.shortLabel}: {monthlyRecap.prevMonth.sets} vs {monthlyRecap.currMonth.shortLabel}: {monthlyRecap.currMonth.sets}
             </p>
           </div>
           <ChevronRight className="w-5 h-5 shrink-0 opacity-90" />
