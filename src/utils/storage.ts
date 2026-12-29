@@ -19,7 +19,8 @@ const IDB_SESSIONS_STORE = 'sessions';
 const IDB_KEY = 'main';
 const IDB_SESSIONS_KEY = 'all_sessions';
 
-const CURRENT_THEME_VERSION = 2; // One-time default switch to Apple Soft Light
+const USER_NAME_KEY = 'grow_day_user_name_v1';
+const CURRENT_THEME_VERSION = 3; // One-time default switch to Soft-White Light (theme_v2)
 
 export interface PersistedState {
   exerciseOverrides: Record<string, ExerciseOverride>;
@@ -31,6 +32,7 @@ export interface PersistedState {
 export const DEFAULT_SETTINGS: AppSettings = {
   theme: 'light',
   themeVersion: CURRENT_THEME_VERSION,
+  userName: null,
   voiceLang: 'hi-IN',
   defaultUnit: 'kg',
   weightStep: 2.5,
@@ -48,11 +50,41 @@ export function createEmptyState(): PersistedState {
   };
 }
 
+export function loadSavedUserName(): string | null {
+  try {
+    const direct = localStorage.getItem(USER_NAME_KEY);
+    if (direct && direct.trim()) return direct.trim();
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
+export function saveUserNameDirect(name: string | null): void {
+  try {
+    if (name && name.trim()) {
+      localStorage.setItem(USER_NAME_KEY, name.trim());
+    } else {
+      localStorage.removeItem(USER_NAME_KEY);
+    }
+  } catch {
+    // ignore
+  }
+}
+
 function normalizeState(raw: Partial<PersistedState> | null | undefined): PersistedState {
-  if (!raw || typeof raw !== 'object') return createEmptyState();
+  if (!raw || typeof raw !== 'object') {
+    const empty = createEmptyState();
+    empty.settings.userName = loadSavedUserName();
+    return empty;
+  }
   const rawSettings: Partial<AppSettings> =
     raw.settings && typeof raw.settings === 'object' ? raw.settings : {};
-  const needsSoftLightBump = (rawSettings.themeVersion ?? 1) < CURRENT_THEME_VERSION;
+  const needsSoftWhiteBump = (rawSettings.themeVersion ?? 1) < CURRENT_THEME_VERSION;
+  const resolvedName =
+    (typeof rawSettings.userName === 'string' && rawSettings.userName.trim()) ||
+    loadSavedUserName() ||
+    null;
 
   return {
     exerciseOverrides:
@@ -64,8 +96,9 @@ function normalizeState(raw: Partial<PersistedState> | null | undefined): Persis
     settings: {
       ...DEFAULT_SETTINGS,
       ...rawSettings,
-      theme: needsSoftLightBump ? 'light' : (rawSettings.theme ?? 'light'),
+      theme: needsSoftWhiteBump ? 'light' : (rawSettings.theme ?? 'light'),
       themeVersion: CURRENT_THEME_VERSION,
+      userName: resolvedName,
     },
   };
 }

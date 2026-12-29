@@ -41,7 +41,11 @@ interface BackupTabProps {
   allExercises: Exercise[];
   theme: ThemeMode;
   showReminder: boolean;
+  userName: string | null;
+  voiceLang: 'hi-IN' | 'en-IN';
   onToggleTheme: () => void;
+  onToggleVoiceLang: () => void;
+  onChangeName: (nextName: string) => void;
   onDismissReminder: () => void;
   onMarkBackupDone: () => void;
   onRestoreMerge: (payload: BackupPayload) => void;
@@ -56,7 +60,11 @@ export function BackupTab({
   allExercises,
   theme,
   showReminder,
+  userName,
+  voiceLang,
   onToggleTheme,
+  onToggleVoiceLang,
+  onChangeName,
   onDismissReminder,
   onMarkBackupDone,
   onRestoreMerge,
@@ -75,6 +83,8 @@ export function BackupTab({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState('');
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState(userName ?? '');
 
   const exMap = new Map(allExercises.map((e) => [e.id, e]));
   const lastBackupDays = daysSince(state.settings.lastBackupAt);
@@ -233,6 +243,98 @@ export function BackupTab({
       </header>
 
       <main className="px-4 pt-3.5 max-w-lg mx-auto space-y-4">
+        {/* Quiet Preferences: Change Name & Voice Language */}
+        <section className="surface-card rounded-2xl px-4 py-2 divide-y" style={{ borderColor: 'var(--border)' }}>
+          <div className="py-2.5 flex items-center justify-between gap-3">
+            {editingName ? (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const cleaned = nameDraft.trim();
+                  if (!cleaned) return;
+                  onChangeName(cleaned);
+                  setEditingName(false);
+                  onNotify('Name updated', `Hello, ${cleaned}`, 'success');
+                }}
+                className="flex items-center gap-2 flex-1"
+              >
+                <input
+                  id="backup-name-input"
+                  type="text"
+                  autoFocus
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  maxLength={40}
+                  placeholder="Your name"
+                  className="flex-1 h-9 rounded-xl surface-soft px-3 font-medium outline-none"
+                  style={{ fontSize: '16px', color: 'var(--text-primary)' }}
+                />
+                <button
+                  type="submit"
+                  id="backup-name-save-btn"
+                  className="px-3.5 h-9 rounded-full text-xs font-semibold text-white tap-bounce"
+                  style={{ backgroundColor: '#E5484D' }}
+                >
+                  Save
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingName(false)}
+                  className="w-8 h-8 rounded-full surface-soft flex items-center justify-center tap-bounce"
+                  aria-label="Cancel name edit"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </form>
+            ) : (
+              <>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold truncate">
+                    {userName || 'No name set'}
+                  </p>
+                  <p className="text-[11.5px]" style={{ color: 'var(--text-secondary)' }}>
+                    Shown on launch greeting
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  id="backup-change-name-btn"
+                  onClick={() => {
+                    triggerHaptic('tap');
+                    setNameDraft(userName ?? '');
+                    setEditingName(true);
+                  }}
+                  className="px-3 h-8 rounded-full surface-soft text-[12px] font-semibold shrink-0 tap-bounce"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  Change Name
+                </button>
+              </>
+            )}
+          </div>
+
+          <div className="py-2.5 flex items-center justify-between gap-3">
+            <div>
+              <p className="text-[13px] font-semibold">Voice Language</p>
+              <p className="text-[11.5px]" style={{ color: 'var(--text-secondary)' }}>
+                {voiceLang === 'hi-IN' ? 'Hindi / Hinglish (hi-IN)' : 'English (en-IN)'}
+              </p>
+            </div>
+            <button
+              type="button"
+              id="backup-voice-lang-btn"
+              onClick={() => {
+                triggerHaptic('tap');
+                onToggleVoiceLang();
+              }}
+              className="px-3 h-8 rounded-full surface-soft text-[12px] font-semibold shrink-0 tap-bounce"
+              style={{ color: '#E5484D' }}
+            >
+              {voiceLang === 'hi-IN' ? 'HI / EN' : 'EN / HI'}
+            </button>
+          </div>
+        </section>
+
         {/* Reminder Banner */}
         {showReminder && (
           <div

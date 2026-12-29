@@ -132,6 +132,7 @@ export interface ActiveWorkoutSession {
 export interface AppSettings {
   theme: ThemeMode;
   themeVersion?: number;
+  userName?: string | null;
   voiceLang: VoiceLang;
   defaultUnit: WeightUnit;
   weightStep: 1 | 2.5 | 5;

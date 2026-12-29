@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Minus,
   Pause,
+  Pencil,
   Play,
   Plus,
   Search,
@@ -38,6 +39,7 @@ interface QuickLoggerSheetProps {
   defaultUnit: WeightUnit;
   weightStep: 1 | 2.5 | 5;
   onChangeWeightStep: (step: 1 | 2.5 | 5) => void;
+  onEditExercise?: (exercise: Exercise) => void;
   onSaveSet: (data: {
     exerciseId: string;
     date: string;
@@ -70,6 +72,7 @@ export function QuickLoggerSheet({
   defaultUnit,
   weightStep,
   onChangeWeightStep,
+  onEditExercise,
   onSaveSet,
 }: QuickLoggerSheetProps) {
   const isDark = theme === 'dark';
@@ -419,15 +422,33 @@ export function QuickLoggerSheet({
                   </button>
                 </div>
 
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.9 }}
-                  onClick={onClose}
-                  className="w-10 h-10 rounded-full surface-soft flex items-center justify-center shrink-0"
-                  aria-label="Close logger"
-                >
-                  <X className="w-5 h-5" />
-                </motion.button>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {onEditExercise && (
+                    <button
+                      type="button"
+                      id="logger-edit-exercise-btn"
+                      onClick={() => {
+                        triggerHaptic('tap');
+                        onEditExercise(selectedExercise);
+                      }}
+                      className="w-9 h-9 rounded-full surface-soft flex items-center justify-center tap-bounce"
+                      style={{ color: 'var(--text-secondary)' }}
+                      title="Edit exercise or custom GIF"
+                      aria-label={`Edit ${selectedExercise.name}`}
+                    >
+                      <Pencil className="w-4 h-4" />
+                    </button>
+                  )}
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.9 }}
+                    onClick={onClose}
+                    className="w-9 h-9 rounded-full surface-soft flex items-center justify-center"
+                    aria-label="Close logger"
+                  >
+                    <X className="w-5 h-5" />
+                  </motion.button>
+                </div>
               </div>
 
               {/* Searchable Exercise Dropdown */}

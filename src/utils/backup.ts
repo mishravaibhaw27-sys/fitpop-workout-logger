@@ -281,6 +281,7 @@ export function applyBackupMerge(
     logs: mergedLogs,
     settings: {
       ...current.settings,
+      userName: current.settings.userName || payload.settings?.userName || null,
     },
   };
 }
@@ -332,7 +333,7 @@ export function applyBackupReplace(payload: BackupPayload): PersistedState {
     settings: {
       ...createEmptyState().settings,
       ...payload.settings,
-      themeVersion: 2,
+      themeVersion: 3,
     },
   };
 }

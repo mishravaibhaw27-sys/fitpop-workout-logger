@@ -5,6 +5,7 @@ import { BottomNav } from './components/BottomNav';
 import { CalendarTab } from './components/CalendarTab';
 import { ExerciseModal } from './components/ExerciseModal';
 import { HomeTab } from './components/HomeTab';
+import { LaunchIntro } from './components/LaunchIntro';
 import { MonthlyRewardModal } from './components/MonthlyRewardModal';
 import { ProgressTab } from './components/ProgressTab';
 import { QuickLoggerSheet } from './components/QuickLoggerSheet';
@@ -41,6 +42,7 @@ import {
   saveActiveSessionDraft,
   saveSessionsSync,
   saveStateSync,
+  saveUserNameDirect,
   type PersistedState,
 } from './utils/storage';
 import { parseVoiceCommand } from './utils/voiceParser';
@@ -91,6 +93,10 @@ export function App() {
 
   const [toast, setToast] = useState<ToastData | null>(null);
   const toastTimerRef = useRef<number | null>(null);
+
+  // Ask-once name setup & fresh-open Dark Cartoon Dumbbell reveal
+  const [introMounted, setIntroMounted] = useState(true);
+  const [appRevealed, setAppRevealed] = useState(false);
 
   // Hydrate from IndexedDB if localStorage was evicted
   useEffect(() => {
@@ -221,14 +227,14 @@ export function App() {
   );
 
   useEffect(() => {
-    if (autoRewardCheckedRef.current) return;
+    if (introMounted || autoRewardCheckedRef.current) return;
     const prevKey = monthlyRecap.prevMonth.monthKey;
     if (monthlyRecap.prevMonth.sets > 0 && state.settings.lastSeenRewardMonth !== prevKey) {
       autoRewardCheckedRef.current = true;
-      const t = window.setTimeout(() => setRewardModalOpen(true), 700);
+      const t = window.setTimeout(() => setRewardModalOpen(true), 450);
       return () => window.clearTimeout(t);
     }
-  }, [monthlyRecap.prevMonth.monthKey, monthlyRecap.prevMonth.sets, state.settings.lastSeenRewardMonth]);
+  }, [introMounted, monthlyRecap.prevMonth.monthKey, monthlyRecap.prevMonth.sets, state.settings.lastSeenRewardMonth]);
 
   const closeRewardModal = () => {
     setRewardModalOpen(false);
@@ -472,20 +478,36 @@ export function App() {
   };
 
   const handleRestoreMerge = (payload: BackupPayload) => {
-    setState((prev) => applyBackupMerge(prev, payload));
+    setState((prev) => {
+      const merged = applyBackupMerge(prev, payload);
+      if (merged.settings.userName) saveUserNameDirect(merged.settings.userName);
+      return merged;
+    });
     if (payload.workoutSessions && payload.workoutSessions.length > 0) {
       setWorkoutSessions((prev) => mergeWorkoutSessions(prev, payload.workoutSessions));
     }
   };
 
   const handleRestoreReplace = (payload: BackupPayload) => {
-    setState(applyBackupReplace(payload));
+    const replaced = applyBackupReplace(payload);
+    if (replaced.settings.userName) saveUserNameDirect(replaced.settings.userName);
+    setState(replaced);
     if (Array.isArray(payload.workoutSessions)) {
       setWorkoutSessions(
         [...payload.workoutSessions].sort((a, b) => b.startTime.localeCompare(a.startTime))
       );
     }
   };
+
+  const saveUserName = useCallback((name: string) => {
+    const cleaned = name.trim();
+    if (!cleaned) return;
+    saveUserNameDirect(cleaned);
+    setState((prev) => ({
+      ...prev,
+      settings: { ...prev.settings, userName: cleaned },
+    }));
+  }, []);
 
   const toggleVoiceLang = () =>
     setState((prev) => ({
@@ -496,7 +518,8 @@ export function App() {
       },
     }));
 
-  const anyOverlayOpen = loggerOpen || voiceOpen || rewardModalOpen || exerciseModalOpen;
+  const anyOverlayOpen =
+    introMounted || loggerOpen || voiceOpen || rewardModalOpen || exerciseModalOpen;
   useAutoHideBars(anyOverlayOpen);
 
   const toggleTheme = useCallback(() => {
@@ -511,7 +534,14 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div className="app-shell overflow-x-clip">
+      <div
+        className={`app-shell overflow-x-clip ${appRevealed ? 'animate-app-pop-open' : ''}`}
+        style={
+          !appRevealed && introMounted
+            ? { opacity: 0, pointerEvents: 'none' }
+            : undefined
+        }
+      >
         {/* Crisp zero-scale, zero-lag tab view with lightweight CSS transition */}
         <div key={activeTab} className="min-h-[100dvh] animate-tab-switch">
           {activeTab === 'workouts' && (
@@ -519,16 +549,13 @@ export function App() {
               exercises={allExercises}
               logs={state.logs}
               theme={state.settings.theme}
-              voiceLang={state.settings.voiceLang}
               onToggleTheme={toggleTheme}
-              onToggleVoiceLang={toggleVoiceLang}
               onOpenVoice={() => setVoiceOpen(true)}
               onQuickLog={(ex) => openQuickLoggerForExercise(ex, 'log')}
               onOpenExerciseModal={(ex) => {
                 setEditingExercise(ex ?? null);
                 setExerciseModalOpen(true);
               }}
-              onJumpToCalendar={() => setActiveTab('calendar')}
               onJumpToProgress={() => setActiveTab('progress')}
             />
           )}
@@ -620,7 +647,11 @@ export function App() {
               allExercises={allExercises}
               theme={state.settings.theme}
               showReminder={showBackupReminder}
+              userName={state.settings.userName ?? null}
+              voiceLang={state.settings.voiceLang}
               onToggleTheme={toggleTheme}
+              onToggleVoiceLang={toggleVoiceLang}
+              onChangeName={saveUserName}
               onDismissReminder={() =>
                 setState((prev) => ({
                   ...prev,
@@ -636,6 +667,7 @@ export function App() {
               onRestoreMerge={handleRestoreMerge}
               onRestoreReplace={handleRestoreReplace}
               onResetAll={() => {
+                saveUserNameDirect(null);
                 setState(createEmptyState());
                 setWorkoutSessions([]);
                 updateActiveDraft(null, true);
@@ -653,7 +685,7 @@ export function App() {
           onDismiss={() => setToast(null)}
         />
 
-        {/* Floating Glass Pill 5-Tab Bottom Nav */}
+        {/* Crisp solid 5-tab bottom navigation bar */}
         <BottomNav
           activeTab={activeTab}
           onChange={setActiveTab}
@@ -692,6 +724,11 @@ export function App() {
           onChangeWeightStep={(step) =>
             setState((prev) => ({ ...prev, settings: { ...prev.settings, weightStep: step } }))
           }
+          onEditExercise={(ex) => {
+            setLoggerOpen(false);
+            setEditingExercise(ex);
+            setExerciseModalOpen(true);
+          }}
           onSaveSet={saveWorkoutSet}
         />
 
@@ -754,6 +791,19 @@ export function App() {
           }}
         />
       </div>
+
+      {introMounted && (
+        <LaunchIntro
+          savedName={state.settings.userName ?? null}
+          appTheme={state.settings.theme}
+          onSaveName={saveUserName}
+          onStartAppReveal={() => setAppRevealed(true)}
+          onComplete={() => {
+            setAppRevealed(true);
+            setIntroMounted(false);
+          }}
+        />
+      )}
     </MotionConfig>
   );
 }
