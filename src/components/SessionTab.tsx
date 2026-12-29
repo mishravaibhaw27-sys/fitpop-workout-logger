@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowDown,
@@ -40,7 +40,7 @@ interface SessionTabProps {
   activeDraft: ActiveWorkoutSession | null;
   theme: ThemeMode;
   defaultUnit: WeightUnit;
-  onUpdateDraft: (draft: ActiveWorkoutSession | null) => void;
+  onUpdateDraft: (draft: ActiveWorkoutSession | null, flushNow?: boolean) => void;
   onSaveSession: (session: WorkoutSession) => void;
   onUpdateSavedSession: (session: WorkoutSession) => void;
   onDeleteSavedSession: (sessionId: string) => void;
@@ -49,19 +49,46 @@ interface SessionTabProps {
 
 const QUICK_TITLES = ['Push', 'Pull', 'Legs', 'Upper', 'Shoulders', 'Full Body'];
 
+const SessionTimer = memo(function SessionTimer({
+  startTime,
+  startTimeDisplay,
+  completedSets,
+}: {
+  startTime: string;
+  startTimeDisplay: string;
+  completedSets: number;
+}) {
+  const [elapsedSec, setElapsedSec] = useState(() =>
+    Math.max(0, Math.floor((Date.now() - new Date(startTime).getTime()) / 1000))
+  );
+
+  useEffect(() => {
+    const tick = () => {
+      setElapsedSec(Math.max(0, Math.floor((Date.now() - new Date(startTime).getTime()) / 1000)));
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [startTime]);
+
+  return (
+    <p className="text-[12px] font-bold tabular-nums mt-1" style={{ color: 'var(--text-muted)' }}>
+      {formatDuration(elapsedSec)} · Started {startTimeDisplay} · {completedSets} Done
+    </p>
+  );
+});
+
 function AnimatedSetCheck({ checked }: { checked: boolean }) {
   return (
     <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none">
       {checked ? (
-        <motion.path
+        <path
           d="M5 13l4 4L19 7"
           stroke="currentColor"
           strokeWidth={3}
           strokeLinecap="round"
           strokeLinejoin="round"
-          initial={{ pathLength: 0 }}
-          animate={{ pathLength: 1 }}
-          transition={{ duration: 0.28, ease: 'easeOut' }}
+          className="animate-check-draw"
         />
       ) : (
         <circle cx="12" cy="12" r="7" stroke="currentColor" strokeWidth="2.2" opacity="0.45" />
@@ -93,7 +120,6 @@ export function SessionTab({
   const isDark = theme === 'dark';
   const [subTab, setSubTab] = useState<'live' | 'history'>('live');
   const [titleInput, setTitleInput] = useState('');
-  const [elapsedSec, setElapsedSec] = useState(0);
 
   // Add Exercise picker sheet
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -119,21 +145,6 @@ export function SessionTab({
     () => sessions.find((s) => s.id === selectedSessionId) ?? null,
     [sessions, selectedSessionId]
   );
-
-  // Live session elapsed timer
-  useEffect(() => {
-    if (!activeDraft) {
-      setElapsedSec(0);
-      return;
-    }
-    const tick = () => {
-      const diff = Math.floor((Date.now() - new Date(activeDraft.startTime).getTime()) / 1000);
-      setElapsedSec(Math.max(0, diff));
-    };
-    tick();
-    const id = window.setInterval(tick, 1000);
-    return () => window.clearInterval(id);
-  }, [activeDraft?.startTime, Boolean(activeDraft)]);
 
   // Rest timer ticking
   useEffect(() => {
@@ -188,7 +199,7 @@ export function SessionTab({
       exercises: preloadExercises ?? [],
       note: '',
     };
-    onUpdateDraft(draft);
+    onUpdateDraft(draft, true);
     setTitleInput('');
     setSubTab('live');
     setRestActive(false);
@@ -227,7 +238,8 @@ export function SessionTab({
   const updateSetField = (
     exRowId: string,
     setId: string,
-    patch: Partial<SessionSet>
+    patch: Partial<SessionSet>,
+    flushNow = false
   ) => {
     if (!activeDraft) return;
     const nextExercises = activeDraft.exercises.map((ex) => {
@@ -237,7 +249,7 @@ export function SessionTab({
         sets: ex.sets.map((s) => (s.id === setId ? { ...s, ...patch } : s)),
       };
     });
-    onUpdateDraft({ ...activeDraft, exercises: nextExercises });
+    onUpdateDraft({ ...activeDraft, exercises: nextExercises }, flushNow);
   };
 
   const toggleSetDone = (exRowId: string, setRow: SessionSet) => {
@@ -246,7 +258,7 @@ export function SessionTab({
     updateSetField(exRowId, setRow.id, {
       completed: nextDone,
       completedAt: nextDone ? new Date().toISOString() : null,
-    });
+    }, true);
     if (nextDone) {
       // Gently offer rest timer
       setRestSec(restMode === 'up' ? 0 : Number(restMode));
@@ -271,7 +283,7 @@ export function SessionTab({
       };
       return { ...ex, sets: [...ex.sets, nextSet] };
     });
-    onUpdateDraft({ ...activeDraft, exercises: nextExercises });
+    onUpdateDraft({ ...activeDraft, exercises: nextExercises }, true);
   };
 
   const deleteSetFromExercise = (exRowId: string, setId: string) => {
@@ -284,7 +296,7 @@ export function SessionTab({
         .map((s, i) => ({ ...s, setNumber: i + 1 }));
       return { ...ex, sets: filtered };
     });
-    onUpdateDraft({ ...activeDraft, exercises: nextExercises });
+    onUpdateDraft({ ...activeDraft, exercises: nextExercises }, true);
   };
 
   const moveExercise = (index: number, delta: -1 | 1) => {
@@ -341,7 +353,7 @@ export function SessionTab({
 
     triggerHaptic('pr');
     onSaveSession(saved);
-    onUpdateDraft(null);
+    onUpdateDraft(null, true);
     setRestActive(false);
     setUncheckedFinishOpen(false);
     setCompletedSummary(saved);
@@ -419,9 +431,11 @@ export function SessionTab({
                 )}
               </h1>
               {activeDraft && subTab === 'live' ? (
-                <p className="text-[12px] font-bold tabular-nums mt-1" style={{ color: 'var(--text-muted)' }}>
-                  {formatDuration(elapsedSec)} · Started {activeDraft.startTimeDisplay} · {activeSummary?.completedSets ?? 0} Done
-                </p>
+                <SessionTimer
+                  startTime={activeDraft.startTime}
+                  startTimeDisplay={activeDraft.startTimeDisplay}
+                  completedSets={activeSummary?.completedSets ?? 0}
+                />
               ) : (
                 <p className="text-[12px] font-medium mt-0.5" style={{ color: 'var(--text-muted)' }}>
                   Separate live gym tracker with set checkmarks
@@ -468,7 +482,7 @@ export function SessionTab({
                     <motion.span
                       layoutId="session-subtab-pill"
                       transition={{ type: 'spring', stiffness: 500, damping: 32 }}
-                      className="absolute inset-0 rounded-xl bg-white dark:bg-[#1a1f2e] shadow-sm"
+                      className="absolute inset-0 rounded-xl surface-well shadow-sm"
                     />
                   )}
                   <span className="relative">{tab.label}</span>
@@ -622,7 +636,6 @@ export function SessionTab({
                   return (
                     <motion.div
                       key={ex.id}
-                      layout
                       initial={{ opacity: 0, y: 16 }}
                       animate={{ opacity: 1, y: 0 }}
                       className="surface-card rounded-[28px] p-3.5 space-y-3"
@@ -696,7 +709,6 @@ export function SessionTab({
                         {ex.sets.map((s) => (
                           <motion.div
                             key={s.id}
-                            layout
                             animate={{
                               backgroundColor: s.completed
                                 ? isDark
@@ -734,7 +746,7 @@ export function SessionTab({
                                   });
                                 }}
                                 aria-label={`Set ${s.setNumber} weight`}
-                                className="w-full h-11 rounded-xl bg-white dark:bg-[#1a1f2e] px-2 text-center font-bold tabular-nums outline-none border"
+                                className="w-full h-11 rounded-xl surface-well px-2 text-center font-bold tabular-nums outline-none border"
                                 style={{ borderColor: 'var(--border-subtle)' }}
                               />
                             </div>
@@ -752,7 +764,7 @@ export function SessionTab({
                                 });
                               }}
                               aria-label={`Set ${s.setNumber} reps`}
-                              className="w-full h-11 rounded-xl bg-white dark:bg-[#1a1f2e] px-2 text-center font-bold tabular-nums outline-none border"
+                              className="w-full h-11 rounded-xl surface-well px-2 text-center font-bold tabular-nums outline-none border"
                               style={{ borderColor: 'var(--border-subtle)' }}
                             />
 
@@ -888,7 +900,7 @@ export function SessionTab({
                   type="button"
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: Math.min(idx * 0.03, 0.24) }}
+                  transition={{ }}
                   whileTap={{ scale: 0.97 }}
                   onClick={() => {
                     triggerHaptic('tap');
@@ -935,7 +947,7 @@ export function SessionTab({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/38 flex items-end justify-center"
+            className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center"
             onClick={() => setPickerOpen(false)}
           >
             <motion.div
@@ -1093,7 +1105,7 @@ export function SessionTab({
                 <button
                   type="button"
                   onClick={() => {
-                    onUpdateDraft(null);
+                    onUpdateDraft(null, true);
                     setRestActive(false);
                     setCancelConfirmOpen(false);
                   }}
@@ -1175,7 +1187,7 @@ export function SessionTab({
                       {ex.sets.map((s) => (
                         <span
                           key={s.id}
-                          className="px-2.5 py-0.5 rounded-full bg-white dark:bg-[#1a1f2e] text-xs font-bold tabular-nums"
+                          className="px-2.5 py-0.5 rounded-full surface-well text-xs font-bold tabular-nums"
                         >
                           {s.weight ? `${s.weight} ${s.weightUnit} × ` : ''}
                           {s.reps ?? 0} reps ✓
@@ -1284,7 +1296,7 @@ export function SessionTab({
 
                       <div className="space-y-1.5">
                         {ex.sets.map((s) => (
-                          <div key={s.id} className="flex items-center justify-between gap-2 text-[13.5px] font-bold tabular-nums bg-white dark:bg-[#1a1f2e] rounded-xl px-3 py-2">
+                          <div key={s.id} className="flex items-center justify-between gap-2 text-[13.5px] font-bold tabular-nums surface-well rounded-xl px-3 py-2">
                             <span>
                               Set {s.setNumber} —{' '}
                               {s.weight ? `${s.weight} ${s.weightUnit} × ` : ''}
@@ -1356,7 +1368,7 @@ export function SessionTab({
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[60] bg-black/50 flex items-center justify-center p-4"
+            className="fixed inset-0 z-[60] bg-black/45 flex items-center justify-center p-4"
             onClick={() => setDeleteConfirmId(null)}
           >
             <motion.div

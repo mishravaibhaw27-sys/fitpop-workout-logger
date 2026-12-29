@@ -354,7 +354,7 @@ export function QuickLoggerSheet({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.22 }}
-          className="fixed inset-0 z-50 bg-black/38 flex items-end justify-center"
+          className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center"
           onClick={onClose}
           role="dialog"
           aria-modal="true"
@@ -443,7 +443,7 @@ export function QuickLoggerSheet({
                       className="surface-soft rounded-3xl p-3 space-y-2 border"
                       style={{ borderColor: 'var(--border-subtle)' }}
                     >
-                      <div className="flex items-center gap-2 bg-white dark:bg-[#1a1f2e] rounded-2xl px-3 h-[44px]">
+                      <div className="flex items-center gap-2 surface-well rounded-2xl px-3 h-[44px]">
                         <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
                         <input
                           type="text"
@@ -605,7 +605,7 @@ export function QuickLoggerSheet({
                         <motion.span
                           layoutId="sheet-mode-pill"
                           transition={{ type: 'spring', stiffness: 500, damping: 32 }}
-                          className="absolute inset-0 rounded-xl bg-white dark:bg-[#1a1f2e] shadow-sm"
+                          className="absolute inset-0 rounded-xl surface-well shadow-sm"
                         />
                       )}
                       <span className="relative">{m === 'log' ? 'Log Set' : 'History & Chart'}</span>
@@ -672,7 +672,7 @@ export function QuickLoggerSheet({
                             {row.sets.map((s) => (
                               <span
                                 key={s.id}
-                                className="px-2.5 py-1 rounded-full bg-white dark:bg-[#1a1f2e] text-[12px] font-bold tabular-nums"
+                                className="px-2.5 py-1 rounded-full surface-well text-[12px] font-bold tabular-nums"
                               >
                                 {s.isBodyweight || s.weight === 0
                                   ? `BW × ${s.reps}`
@@ -762,7 +762,7 @@ export function QuickLoggerSheet({
                         <button
                           type="button"
                           onClick={() => setUnit(unit === 'kg' ? 'lbs' : 'kg')}
-                          className="px-3 min-h-[32px] rounded-full text-[11px] font-bold bg-white dark:bg-[#1a1f2e]"
+                          className="px-3 min-h-[32px] rounded-full text-[11px] font-bold surface-well"
                           style={{ color: mTheme.primary }}
                         >
                           {unit.toUpperCase()}
@@ -778,7 +778,7 @@ export function QuickLoggerSheet({
                             whileTap={{ scale: 0.88 }}
                             id="logger-weight-minus"
                             onClick={() => applyWeight(weight - weightStep)}
-                            className="w-13 h-13 rounded-2xl bg-white dark:bg-[#1a1f2e] shadow-sm flex items-center justify-center"
+                            className="w-13 h-13 rounded-2xl surface-well shadow-sm flex items-center justify-center"
                             aria-label="Decrease weight"
                           >
                             <Minus className="w-6 h-6" strokeWidth={2.6} />
@@ -863,7 +863,7 @@ export function QuickLoggerSheet({
                                 type="button"
                                 whileTap={{ scale: 0.9 }}
                                 onClick={() => applyWeight(weight + add)}
-                                className="px-3 min-h-[32px] rounded-xl bg-white dark:bg-[#1a1f2e] text-[12px] font-bold tabular-nums"
+                                className="px-3 min-h-[32px] rounded-xl surface-well text-[12px] font-bold tabular-nums"
                                 style={{ color: mTheme.primary }}
                               >
                                 +{add}
@@ -891,7 +891,7 @@ export function QuickLoggerSheet({
                         whileTap={{ scale: 0.88 }}
                         id="logger-reps-minus"
                         onClick={() => applyReps(reps - 1)}
-                        className="w-13 h-13 rounded-2xl bg-white dark:bg-[#1a1f2e] shadow-sm flex items-center justify-center"
+                        className="w-13 h-13 rounded-2xl surface-well shadow-sm flex items-center justify-center"
                         aria-label="Decrease reps"
                       >
                         <Minus className="w-6 h-6" strokeWidth={2.6} />

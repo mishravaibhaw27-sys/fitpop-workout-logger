@@ -7,8 +7,10 @@ import {
   Download,
   FileSpreadsheet,
   Layers,
+  Moon,
   RefreshCw,
   ShieldCheck,
+  Sun,
   Trash2,
   Upload,
   X,
@@ -39,6 +41,7 @@ interface BackupTabProps {
   allExercises: Exercise[];
   theme: ThemeMode;
   showReminder: boolean;
+  onToggleTheme: () => void;
   onDismissReminder: () => void;
   onMarkBackupDone: () => void;
   onRestoreMerge: (payload: BackupPayload) => void;
@@ -53,6 +56,7 @@ export function BackupTab({
   allExercises,
   theme,
   showReminder,
+  onToggleTheme,
   onDismissReminder,
   onMarkBackupDone,
   onRestoreMerge,
@@ -199,16 +203,32 @@ export function BackupTab({
 
   return (
     <div className="pb-28">
-      {/* Soft Light Frosted Glass Header */}
+      {/* Solid Crisp Header */}
       <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-3">
-        <div className="max-w-lg mx-auto pt-2.5">
-          <h1 className="font-display text-[26px] font-bold leading-none flex items-center gap-2">
-            <ShieldCheck className="w-6 h-6 text-emerald-500" />
-            Backup & Transfer
-          </h1>
-          <p className="text-[12.5px] font-medium mt-0.5" style={{ color: 'var(--text-muted)' }}>
-            Move all logs & sessions between phones in 1 minute
-          </p>
+        <div className="max-w-lg mx-auto pt-2.5 flex items-center justify-between gap-2">
+          <div>
+            <h1 className="font-display text-[26px] font-bold leading-none flex items-center gap-2">
+              <ShieldCheck className="w-6 h-6 text-emerald-500" />
+              Backup & Transfer
+            </h1>
+            <p className="text-[12.5px] font-medium mt-0.5" style={{ color: 'var(--text-muted)' }}>
+              Move all logs & sessions between phones in 1 minute
+            </p>
+          </div>
+          <button
+            type="button"
+            id="backup-theme-toggle-btn"
+            onClick={() => {
+              triggerHaptic('tap');
+              onToggleTheme();
+            }}
+            className="h-10 px-3 rounded-xl surface-soft flex items-center gap-1.5 text-xs font-bold shrink-0 tap-bounce"
+            style={{ color: isDark ? '#FACC15' : '#475569' }}
+            aria-label={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+          >
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            <span>{isDark ? 'Light' : 'Dark'}</span>
+          </button>
         </div>
       </header>
 

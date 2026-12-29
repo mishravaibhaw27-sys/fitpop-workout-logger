@@ -9,14 +9,33 @@
     <title>Grow Day By Day — Workout Logger</title>
     <meta
       name="description"
-      content="Grow Day By Day is a fast, offline-first, soft-light Workout Logger PWA with live gym sessions, animated exercises, Hindi/Hinglish voice logging, progress charts, calendar, and instant backup."
+      content="Grow Day By Day is a fast, offline-first Workout Logger PWA with live gym sessions, animated exercises, Hindi/Hinglish voice logging, progress charts, calendar, and instant backup."
     />
-    <meta name="theme-color" content="#F3F4F8" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#10131C" media="(prefers-color-scheme: dark)" />
+    <meta id="meta-theme-color" name="theme-color" content="#FFFFFF" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="Grow Day By Day" />
+
+    <script>
+      (function () {
+        try {
+          var raw = localStorage.getItem('fitpop_pwa_state_v1');
+          var theme = 'light';
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (parsed && parsed.settings && parsed.settings.theme === 'dark' && (parsed.settings.themeVersion || 1) >= 2) {
+              theme = 'dark';
+            }
+          }
+          var root = document.documentElement;
+          root.classList.toggle('dark', theme === 'dark');
+          root.style.colorScheme = theme;
+          var meta = document.getElementById('meta-theme-color');
+          if (meta) meta.setAttribute('content', theme === 'dark' ? '#141821' : '#FFFFFF');
+        } catch (e) {}
+      })();
+    </script>
 
     <link rel="manifest" href="./manifest.json" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />

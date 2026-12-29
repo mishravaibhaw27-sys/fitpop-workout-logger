@@ -38,7 +38,7 @@ export function MonthlyRewardModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center animate-backdrop-in"
+      className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center animate-backdrop-in"
       onClick={onClose}
       role="dialog"
       aria-modal="true"

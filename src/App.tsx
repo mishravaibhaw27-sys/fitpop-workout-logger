@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import { MotionConfig } from 'framer-motion';
 import { BackupTab } from './components/BackupTab';
 import { BottomNav } from './components/BottomNav';
 import { CalendarTab } from './components/CalendarTab';
@@ -119,7 +119,7 @@ export function App() {
     };
   }, []);
 
-  // Persist quick logs/settings, live sessions, and active draft separately
+  // Persist quick logs/settings and saved live sessions
   useEffect(() => {
     saveStateSync(state);
   }, [state]);
@@ -128,15 +128,63 @@ export function App() {
     saveSessionsSync(workoutSessions);
   }, [workoutSessions]);
 
-  useEffect(() => {
-    saveActiveSessionDraft(activeDraft);
-  }, [activeDraft]);
+  // Debounced draft persistence (250ms on rapid typing, instant flush on discrete actions/pagehide)
+  const draftTimerRef = useRef<number | null>(null);
+  const latestDraftRef = useRef<ActiveWorkoutSession | null>(activeDraft);
+  latestDraftRef.current = activeDraft;
 
-  // Apply Soft Light / Dark theme class
+  const updateActiveDraft = useCallback((next: ActiveWorkoutSession | null, flushNow = false) => {
+    setActiveDraft(next);
+    latestDraftRef.current = next;
+    if (draftTimerRef.current) {
+      window.clearTimeout(draftTimerRef.current);
+      draftTimerRef.current = null;
+    }
+    if (flushNow || next === null) {
+      saveActiveSessionDraft(next);
+    } else {
+      draftTimerRef.current = window.setTimeout(() => {
+        saveActiveSessionDraft(latestDraftRef.current);
+        draftTimerRef.current = null;
+      }, 250);
+    }
+  }, []);
+
+  // Flush draft & pause SVG animations when tab/app goes into background
   useEffect(() => {
+    const onVisibilityChange = () => {
+      document.documentElement.classList.toggle('page-hidden', document.hidden);
+      if (document.hidden && draftTimerRef.current) {
+        window.clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+        saveActiveSessionDraft(latestDraftRef.current);
+      }
+    };
+    const onPageHide = () => {
+      if (draftTimerRef.current) {
+        window.clearTimeout(draftTimerRef.current);
+        draftTimerRef.current = null;
+      }
+      saveActiveSessionDraft(latestDraftRef.current);
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      window.removeEventListener('pagehide', onPageHide);
+    };
+  }, []);
+
+  // Apply TRUE Light / Dark mode class, colorScheme, and Android status bar theme-color
+  useEffect(() => {
+    const isDark = state.settings.theme === 'dark';
     const root = document.documentElement;
-    if (state.settings.theme === 'dark') root.classList.add('dark');
-    else root.classList.remove('dark');
+    root.classList.toggle('dark', isDark);
+    root.style.colorScheme = isDark ? 'dark' : 'light';
+    const meta = document.getElementById('meta-theme-color');
+    if (meta) {
+      meta.setAttribute('content', isDark ? '#141821' : '#FFFFFF');
+    }
   }, [state.settings.theme]);
 
   const showToast = useCallback((next: Omit<ToastData, 'id'>, durationMs = 4200) => {
@@ -447,165 +495,151 @@ export function App() {
       },
     }));
 
-  const anyOverlayOpen = loggerOpen || voiceOpen || rewardModalOpen || exerciseModalOpen;
+  const toggleTheme = useCallback(() => {
+    setState((prev) => ({
+      ...prev,
+      settings: {
+        ...prev.settings,
+        theme: prev.settings.theme === 'dark' ? 'light' : 'dark',
+      },
+    }));
+  }, []);
 
   return (
     <MotionConfig reducedMotion="user">
       <div className="app-shell overflow-x-clip">
-        {/* Lightweight GPU-only depth transform while sheets/modals are open (no borderRadius repaint!) */}
-        <motion.div
-          animate={anyOverlayOpen ? { scale: 0.975 } : { scale: 1 }}
-          transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-          style={{ transformOrigin: 'center top' }}
-          className="min-h-[100dvh]"
-        >
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={activeTab}
-              initial={{ opacity: 0, x: 14, scale: 0.99 }}
-              animate={{ opacity: 1, x: 0, scale: 1 }}
-              exit={{ opacity: 0, x: -12, scale: 0.99 }}
-              transition={{ type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
-            >
-              {activeTab === 'workouts' && (
-                <HomeTab
-                  exercises={allExercises}
-                  logs={state.logs}
-                  theme={state.settings.theme}
-                  voiceLang={state.settings.voiceLang}
-                  onToggleTheme={() =>
-                    setState((prev) => ({
-                      ...prev,
-                      settings: {
-                        ...prev.settings,
-                        theme: prev.settings.theme === 'dark' ? 'light' : 'dark',
-                      },
-                    }))
-                  }
-                  onToggleVoiceLang={toggleVoiceLang}
-                  onOpenVoice={() => setVoiceOpen(true)}
-                  onQuickLog={(ex) => openQuickLoggerForExercise(ex, 'log')}
-                  onOpenExerciseModal={(ex) => {
-                    setEditingExercise(ex ?? null);
-                    setExerciseModalOpen(true);
-                  }}
-                  onJumpToCalendar={() => setActiveTab('calendar')}
-                  onJumpToProgress={() => setActiveTab('progress')}
-                />
-              )}
+        {/* Crisp zero-scale, zero-lag tab view with lightweight CSS transition */}
+        <div key={activeTab} className="min-h-[100dvh] animate-tab-switch">
+          {activeTab === 'workouts' && (
+            <HomeTab
+              exercises={allExercises}
+              logs={state.logs}
+              theme={state.settings.theme}
+              voiceLang={state.settings.voiceLang}
+              onToggleTheme={toggleTheme}
+              onToggleVoiceLang={toggleVoiceLang}
+              onOpenVoice={() => setVoiceOpen(true)}
+              onQuickLog={(ex) => openQuickLoggerForExercise(ex, 'log')}
+              onOpenExerciseModal={(ex) => {
+                setEditingExercise(ex ?? null);
+                setExerciseModalOpen(true);
+              }}
+              onJumpToCalendar={() => setActiveTab('calendar')}
+              onJumpToProgress={() => setActiveTab('progress')}
+            />
+          )}
 
-              {activeTab === 'session' && (
-                <SessionTab
-                  exercises={allExercises}
-                  sessions={workoutSessions}
-                  activeDraft={activeDraft}
-                  theme={state.settings.theme}
-                  defaultUnit={state.settings.defaultUnit}
-                  onUpdateDraft={setActiveDraft}
-                  onSaveSession={(session) => {
-                    setWorkoutSessions((prev) =>
-                      [session, ...prev.filter((s) => s.id !== session.id)].sort((a, b) =>
-                        b.startTime.localeCompare(a.startTime)
-                      )
-                    );
-                    showToast({
-                      title: `Session saved: ${session.title}`,
-                      subtitle: `${session.summary.completedSets} sets done`,
-                      tone: 'success',
-                    });
-                  }}
-                  onUpdateSavedSession={(updated) => {
-                    setWorkoutSessions((prev) =>
-                      prev
-                        .map((s) => (s.id === updated.id ? updated : s))
-                        .sort((a, b) => b.startTime.localeCompare(a.startTime))
-                    );
-                  }}
-                  onDeleteSavedSession={(sessionId) => {
-                    setWorkoutSessions((prev) => prev.filter((s) => s.id !== sessionId));
-                    showToast({ title: 'Session deleted', tone: 'info' }, 2400);
-                  }}
-                  onOpenCustomExercise={() => {
-                    setEditingExercise(null);
-                    setExerciseModalOpen(true);
-                  }}
-                />
-              )}
+          {activeTab === 'session' && (
+            <SessionTab
+              exercises={allExercises}
+              sessions={workoutSessions}
+              activeDraft={activeDraft}
+              theme={state.settings.theme}
+              defaultUnit={state.settings.defaultUnit}
+              onUpdateDraft={updateActiveDraft}
+              onSaveSession={(session) => {
+                setWorkoutSessions((prev) =>
+                  [session, ...prev.filter((s) => s.id !== session.id)].sort((a, b) =>
+                    b.startTime.localeCompare(a.startTime)
+                  )
+                );
+                showToast({
+                  title: `Session saved: ${session.title}`,
+                  subtitle: `${session.summary.completedSets} sets done`,
+                  tone: 'success',
+                });
+              }}
+              onUpdateSavedSession={(updated) => {
+                setWorkoutSessions((prev) =>
+                  prev
+                    .map((s) => (s.id === updated.id ? updated : s))
+                    .sort((a, b) => b.startTime.localeCompare(a.startTime))
+                );
+              }}
+              onDeleteSavedSession={(sessionId) => {
+                setWorkoutSessions((prev) => prev.filter((s) => s.id !== sessionId));
+                showToast({ title: 'Session deleted', tone: 'info' }, 2400);
+              }}
+              onOpenCustomExercise={() => {
+                setEditingExercise(null);
+                setExerciseModalOpen(true);
+              }}
+            />
+          )}
 
-              {activeTab === 'progress' && (
-                <ProgressTab
-                  exercises={allExercises}
-                  logs={state.logs}
-                  theme={state.settings.theme}
-                  onOpenExerciseHistory={(ex) => openQuickLoggerForExercise(ex, 'history')}
-                  onEditLog={(log) => {
-                    setEditingLog(log);
-                    setLoggerExerciseId(log.exerciseId);
-                    setLoggerDate(log.date);
-                    setLoggerMode('log');
-                    setLoggerPrefill({});
-                    setLoggerOpen(true);
-                  }}
-                  onDeleteLog={handleDeleteLog}
-                />
-              )}
+          {activeTab === 'progress' && (
+            <ProgressTab
+              exercises={allExercises}
+              logs={state.logs}
+              theme={state.settings.theme}
+              onOpenExerciseHistory={(ex) => openQuickLoggerForExercise(ex, 'history')}
+              onEditLog={(log) => {
+                setEditingLog(log);
+                setLoggerExerciseId(log.exerciseId);
+                setLoggerDate(log.date);
+                setLoggerMode('log');
+                setLoggerPrefill({});
+                setLoggerOpen(true);
+              }}
+              onDeleteLog={handleDeleteLog}
+            />
+          )}
 
-              {activeTab === 'calendar' && (
-                <CalendarTab
-                  exercises={allExercises}
-                  logs={state.logs}
-                  theme={state.settings.theme}
-                  selectedDate={selectedDate}
-                  monthlyRecap={monthlyRecap}
-                  onSelectDate={setSelectedDate}
-                  onAddWorkoutForDate={openQuickLoggerForDate}
-                  onOpenVoice={() => setVoiceOpen(true)}
-                  onOpenMonthlyReward={() => setRewardModalOpen(true)}
-                  onEditLog={(log) => {
-                    setEditingLog(log);
-                    setLoggerExerciseId(log.exerciseId);
-                    setLoggerDate(log.date);
-                    setLoggerMode('log');
-                    setLoggerPrefill({});
-                    setLoggerOpen(true);
-                  }}
-                  onDuplicateLog={handleDuplicateLog}
-                  onDeleteLog={handleDeleteLog}
-                />
-              )}
+          {activeTab === 'calendar' && (
+            <CalendarTab
+              exercises={allExercises}
+              logs={state.logs}
+              theme={state.settings.theme}
+              selectedDate={selectedDate}
+              monthlyRecap={monthlyRecap}
+              onSelectDate={setSelectedDate}
+              onAddWorkoutForDate={openQuickLoggerForDate}
+              onOpenVoice={() => setVoiceOpen(true)}
+              onOpenMonthlyReward={() => setRewardModalOpen(true)}
+              onEditLog={(log) => {
+                setEditingLog(log);
+                setLoggerExerciseId(log.exerciseId);
+                setLoggerDate(log.date);
+                setLoggerMode('log');
+                setLoggerPrefill({});
+                setLoggerOpen(true);
+              }}
+              onDuplicateLog={handleDuplicateLog}
+              onDeleteLog={handleDeleteLog}
+            />
+          )}
 
-              {activeTab === 'backup' && (
-                <BackupTab
-                  state={state}
-                  workoutSessions={workoutSessions}
-                  allExercises={allExercises}
-                  theme={state.settings.theme}
-                  showReminder={showBackupReminder}
-                  onDismissReminder={() =>
-                    setState((prev) => ({
-                      ...prev,
-                      settings: { ...prev.settings, backupReminderDismissedAt: new Date().toISOString() },
-                    }))
-                  }
-                  onMarkBackupDone={() =>
-                    setState((prev) => ({
-                      ...prev,
-                      settings: { ...prev.settings, lastBackupAt: new Date().toISOString() },
-                    }))
-                  }
-                  onRestoreMerge={handleRestoreMerge}
-                  onRestoreReplace={handleRestoreReplace}
-                  onResetAll={() => {
-                    setState(createEmptyState());
-                    setWorkoutSessions([]);
-                    setActiveDraft(null);
-                  }}
-                  onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone })}
-                />
-              )}
-            </motion.div>
-          </AnimatePresence>
-        </motion.div>
+          {activeTab === 'backup' && (
+            <BackupTab
+              state={state}
+              workoutSessions={workoutSessions}
+              allExercises={allExercises}
+              theme={state.settings.theme}
+              showReminder={showBackupReminder}
+              onToggleTheme={toggleTheme}
+              onDismissReminder={() =>
+                setState((prev) => ({
+                  ...prev,
+                  settings: { ...prev.settings, backupReminderDismissedAt: new Date().toISOString() },
+                }))
+              }
+              onMarkBackupDone={() =>
+                setState((prev) => ({
+                  ...prev,
+                  settings: { ...prev.settings, lastBackupAt: new Date().toISOString() },
+                }))
+              }
+              onRestoreMerge={handleRestoreMerge}
+              onRestoreReplace={handleRestoreReplace}
+              onResetAll={() => {
+                setState(createEmptyState());
+                setWorkoutSessions([]);
+                updateActiveDraft(null, true);
+              }}
+              onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone })}
+            />
+          )}
+        </div>
 
         {/* Top Dynamic Island Floating Confirmation Toast */}
         <Toast

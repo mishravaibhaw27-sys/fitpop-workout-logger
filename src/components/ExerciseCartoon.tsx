@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { getMuscleTheme } from '../data/muscleThemes';
 import type { AnimationKey, MuscleGroup } from '../types/workout';
 
@@ -906,7 +906,7 @@ const TARGET_GLOW_SPOT: Record<AnimationKey, { cx: number; cy: number; rx: numbe
   hanging_leg_raise: { cx: 80, cy: 66, rx: 18, ry: 13 },
 };
 
-export function ExerciseCartoon({
+export const ExerciseCartoon = memo(function ExerciseCartoon({
   animationKey,
   muscleGroup,
   gifUrl,
@@ -948,24 +948,22 @@ export function ExerciseCartoon({
       data-paused={paused ? 'true' : 'false'}
       style={{ ['--tempo-scale' as string]: tempoScale }}
     >
-      {/* Subtle decorative playful background dots */}
-      <circle cx={20} cy={22} r={4.5} fill={theme.secondary} opacity={0.25} />
-      <circle cx={142} cy={26} r={6} fill={theme.primary} opacity={0.14} />
-      <circle cx={144} cy={88} r={3.5} fill={theme.secondary} opacity={0.22} />
+      <circle cx={20} cy={22} r={4.5} fill={theme.secondary} opacity={0.22} />
+      <circle cx={142} cy={26} r={6} fill={theme.primary} opacity={0.12} />
+      <circle cx={144} cy={88} r={3.5} fill={theme.secondary} opacity={0.2} />
 
-      {/* Synchronized peak-contraction target muscle highlight pulse (zero-gradient GPU fast) */}
+      {/* Crisp flat color/opacity active-muscle highlight (NO glow filter) */}
       <ellipse
         cx={glow.cx}
         cy={glow.cy}
         rx={glow.rx}
         ry={glow.ry}
         fill={theme.primary}
-        className="muscle-glow"
-        style={{ transformOrigin: `${glow.cx}px ${glow.cy}px` }}
+        className="muscle-highlight"
       />
 
       {renderScene(animationKey, theme.primary, theme.secondary)}
     </svg>
   );
-}
+});
 

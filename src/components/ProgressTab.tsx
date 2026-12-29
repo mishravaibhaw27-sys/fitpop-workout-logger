@@ -173,7 +173,7 @@ export function ProgressTab({
                       setTimeframe(tf);
                     }}
                     className={`px-2.5 h-8 rounded-full text-[11.5px] font-extrabold uppercase transition-colors ${
-                      active ? 'bg-white dark:bg-[#1a1f2e] shadow-sm text-violet-600 dark:text-violet-300' : ''
+                      active ? 'surface-well shadow-sm text-violet-600 dark:text-violet-300' : ''
                     }`}
                     style={active ? undefined : { color: 'var(--text-muted)' }}
                   >
@@ -210,7 +210,7 @@ export function ProgressTab({
                     <motion.span
                       layoutId="progress-view-pill"
                       transition={{ type: 'spring', stiffness: 500, damping: 32 }}
-                      className="absolute inset-0 rounded-xl bg-white dark:bg-[#1a1f2e] shadow-sm"
+                      className="absolute inset-0 rounded-xl surface-well shadow-sm"
                     />
                   )}
                   <span className="relative">{pill.label}</span>
@@ -334,7 +334,7 @@ export function ProgressTab({
           })
         ) : view === 'exercise' ? (
           <div className="space-y-3">
-            {byExercise.map(({ ex, last, bestLog, sessions, totalSets, points }, idx) => {
+            {byExercise.map(({ ex, last, bestLog, sessions, totalSets, points }) => {
               const mTheme = getMuscleTheme(ex.muscleGroup);
               return (
                 <motion.button
@@ -342,7 +342,7 @@ export function ProgressTab({
                   type="button"
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: Math.min(idx * 0.025, 0.25), type: 'spring', stiffness: 420, damping: 32 }}
+                  transition={{ type: 'spring', stiffness: 420, damping: 32 }}
                   whileTap={{ scale: 0.97 }}
                   onClick={() => {
                     triggerHaptic('tap');
@@ -409,7 +409,7 @@ export function ProgressTab({
           </div>
         ) : (
           <div className="space-y-2.5">
-            {prLogs.map((log, idx) => {
+            {prLogs.map((log) => {
               const ex = exerciseMap.get(log.exerciseId);
               const mTheme = getMuscleTheme(ex?.muscleGroup ?? 'Chest');
               return (
@@ -417,7 +417,7 @@ export function ProgressTab({
                   key={log.id}
                   initial={{ opacity: 0, y: 12 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: Math.min(idx * 0.03, 0.24) }}
+                  transition={{ }}
                   className="surface-card rounded-[24px] p-3.5 flex items-center gap-3"
                 >
                   <div
