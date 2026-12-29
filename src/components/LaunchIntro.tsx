@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { drawNextLaunchQuote } from '../data/launchQuotes';
+import { AccessibleOverlay } from './AccessibleOverlay';
 
 interface LaunchIntroProps {
   savedName: string | null;
@@ -221,54 +222,66 @@ export function LaunchIntro({
 
   if (phase === 'ask') {
     return (
-      <div
-        id="name-setup-screen"
-        role="dialog"
-        aria-modal="true"
-        aria-label="What's your name?"
-        className="fixed inset-0 z-[100] flex flex-col items-center justify-center px-6"
-        style={{ backgroundColor: '#0B0D12', color: '#FFFFFF' }}
+      <AccessibleOverlay
+        isOpen
+        bare
+        closeOnBack={false}
+        dismissible={false}
+        manageFocus={false}
+        id="launch-name-setup"
+        onClose={() => {}}
       >
-        <form
-          onSubmit={handleSubmitName}
-          className={`w-full max-w-xs flex flex-col items-center gap-5 ${shake ? 'animate-shake-x' : ''}`}
-          onAnimationEnd={() => setShake(false)}
+        <div
+          id="name-setup-screen"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="name-setup-heading"
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center px-6"
+          style={{ backgroundColor: '#0B0D12', color: '#FFFFFF' }}
         >
-          <h1
-            className="font-display font-bold text-center tracking-tight"
-            style={{ fontSize: 'clamp(1.7rem, 7vw, 2.2rem)', color: '#FFFFFF' }}
+          <form
+            onSubmit={handleSubmitName}
+            className={`w-full max-w-xs flex flex-col items-center gap-5 ${shake ? 'animate-shake-x' : ''}`}
+            onAnimationEnd={() => setShake(false)}
           >
-            What&apos;s your name?
-          </h1>
+            <h1
+              id="name-setup-heading"
+              className="font-display font-bold text-center tracking-tight"
+              style={{ fontSize: 'clamp(1.7rem, 7vw, 2.2rem)', color: '#FFFFFF' }}
+            >
+              What&apos;s your name?
+            </h1>
 
-          <input
-            ref={inputRef}
-            id="name-setup-input"
-            type="text"
-            value={inputValue}
-            onChange={(e) => setInputValue(e.target.value)}
-            placeholder="Your name"
-            maxLength={40}
-            autoComplete="given-name"
-            className="w-full h-[52px] rounded-2xl px-4 text-center font-semibold outline-none"
-            style={{
-              backgroundColor: '#1E2430',
-              color: '#FFFFFF',
-              fontSize: '16px',
-              border: 'none',
-            }}
-          />
+            <input
+              ref={inputRef}
+              id="name-setup-input"
+              type="text"
+              aria-label="Your name"
+              value={inputValue}
+              onChange={(e) => setInputValue(e.target.value)}
+              placeholder="Your name"
+              maxLength={40}
+              autoComplete="given-name"
+              className="w-full h-[52px] rounded-2xl px-4 text-center font-semibold outline-none"
+              style={{
+                backgroundColor: '#1E2430',
+                color: '#FFFFFF',
+                fontSize: '16px',
+                border: 'none',
+              }}
+            />
 
-          <button
-            id="name-setup-continue-btn"
-            type="submit"
-            className="px-9 h-[48px] rounded-full font-display font-semibold text-[16px] text-white tap-bounce"
-            style={{ backgroundColor: '#E5484D' }}
-          >
-            Continue
-          </button>
-        </form>
-      </div>
+            <button
+              id="name-setup-continue-btn"
+              type="submit"
+              className="px-9 h-[48px] rounded-full font-display font-semibold text-[16px] text-white tap-bounce"
+              style={{ backgroundColor: '#E5484D' }}
+            >
+              Continue
+            </button>
+          </form>
+        </div>
+      </AccessibleOverlay>
     );
   }
 
@@ -281,6 +294,15 @@ export function LaunchIntro({
       : 1;
 
   return (
+    <AccessibleOverlay
+      isOpen
+      bare
+      closeOnBack={false}
+      dismissible={false}
+      manageFocus={false}
+      id="launch-curtain-overlay"
+      onClose={() => {}}
+    >
     <div
       id="launch-greeting-screen"
       role="dialog"
@@ -410,5 +432,6 @@ export function LaunchIntro({
         </button>
       </div>
     </div>
+    </AccessibleOverlay>
   );
 }

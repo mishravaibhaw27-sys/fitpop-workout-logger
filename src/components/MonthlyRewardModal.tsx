@@ -2,6 +2,7 @@ import { ArrowUpRight, ArrowDownRight, Sparkles, Trophy, X, Flame } from 'lucide
 import { getMuscleTheme } from '../data/muscleThemes';
 import type { ThemeMode } from '../types/workout';
 import type { MonthlyRecapData } from '../utils/monthlyRecap';
+import { AccessibleOverlay } from './AccessibleOverlay';
 
 interface MonthlyRewardModalProps {
   isOpen: boolean;
@@ -37,12 +38,12 @@ export function MonthlyRewardModal({
   };
 
   return (
-    <div
+    <AccessibleOverlay
+      isOpen={isOpen}
+      onClose={onClose}
+      id="monthly-reward-modal"
+      ariaLabelledBy="monthly-reward-title"
       className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center p-2.5 sm:p-4 animate-backdrop-in"
-      onClick={onClose}
-      role="dialog"
-      aria-modal="true"
-      aria-label="Monthly Workout Reward"
     >
       <div
         className="w-full max-w-lg rounded-[30px] max-h-[90dvh] flex flex-col overflow-hidden animate-modal-pop relative"
@@ -92,7 +93,7 @@ export function MonthlyRewardModal({
             <Sparkles className="w-3.5 h-3.5" />
             Monthly Reward Recap
           </p>
-          <h2 className="font-display text-[26px] font-bold leading-tight mt-0.5">
+          <h2 id="monthly-reward-title" className="font-display text-[26px] font-bold leading-tight mt-0.5">
             {tier.title}
           </h2>
           <p className="text-[13.5px] font-semibold text-white/92 mt-1 max-w-xs mx-auto">
@@ -230,6 +231,6 @@ export function MonthlyRewardModal({
           </button>
         </div>
       </div>
-    </div>
+    </AccessibleOverlay>
   );
 }

@@ -65,6 +65,7 @@ import {
   saveWeeklyRoutinesSync,
   type PersistedState,
 } from './utils/storage';
+import { initOverlayStack } from './utils/overlayStack';
 import {
   installAudioUnlock,
   isSoundEnabled,
@@ -128,20 +129,6 @@ export function App() {
   const [introMounted, setIntroMounted] = useState(true);
   const [appRevealed, setAppRevealed] = useState(false);
   const [popDone, setPopDone] = useState(false);
-  const appBgRef = useRef<HTMLDivElement>(null);
-
-  // Lock background app out of TalkBack / keyboard focus while Launch Curtain is mounted
-  useEffect(() => {
-    const el = appBgRef.current;
-    if (!el) return;
-    const isLocked = introMounted;
-    (el as HTMLElement & { inert?: boolean }).inert = isLocked;
-    if (isLocked) {
-      el.setAttribute('inert', '');
-    } else {
-      el.removeAttribute('inert');
-    }
-  }, [introMounted]);
 
   // Safety fallback to clear transform class even if prefers-reduced-motion skips animationend
   useEffect(() => {
@@ -158,6 +145,7 @@ export function App() {
   );
 
   useEffect(() => {
+    initOverlayStack();
     return installAudioUnlock();
   }, []);
 
@@ -811,10 +799,7 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <div
-        ref={appBgRef}
-        aria-hidden={introMounted ? 'true' : undefined}
-      >
+      <div id="app-shell">
       <div
         className={`app-shell overflow-x-clip ${appRevealed && !popDone ? 'animate-app-pop-open' : ''}`}
         onAnimationEnd={(e) => {

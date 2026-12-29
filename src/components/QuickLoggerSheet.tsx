@@ -19,6 +19,7 @@ import { getTodayStr, getYesterdayStr, parseLocalDate } from '../utils/date';
 import { scoreExerciseMatch, smartSortScore } from '../utils/search';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { SparklineChart } from './SparklineChart';
+import { AccessibleOverlay } from './AccessibleOverlay';
 
 interface QuickLoggerSheetProps {
   isOpen: boolean;
@@ -346,33 +347,26 @@ export function QuickLoggerSheet({
   };
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.22 }}
-          className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center p-2"
-          onClick={onClose}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Exercise detail and workout logger"
-        >
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-            drag="y"
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0, bottom: 0.4 }}
-            onDragEnd={(_, info) => {
-              if (info.offset.y > 110 || info.velocity.y > 500) {
-                onClose();
-              }
-            }}
-            className="w-full max-w-lg rounded-[30px] max-h-[92dvh] flex flex-col overflow-hidden surface-solid"
+    <AccessibleOverlay
+      isOpen={isOpen}
+      onClose={onClose}
+      id="quick-logger-sheet"
+      ariaLabel="Exercise detail and workout logger"
+      className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center p-2"
+    >
+      <motion.div
+        initial={{ y: '100%' }}
+        animate={{ y: 0 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+        drag="y"
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.4 }}
+        onDragEnd={(_, info) => {
+          if (info.offset.y > 110 || info.velocity.y > 500) {
+            onClose();
+          }
+        }}
+        className="w-full max-w-lg rounded-[30px] max-h-[92dvh] flex flex-col overflow-hidden overscroll-contain surface-solid"
             style={{
               backgroundColor: 'var(--bg-surface-solid)',
               color: 'var(--text-primary)',
@@ -1013,9 +1007,7 @@ export function QuickLoggerSheet({
                 </>
               )}
             </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+      </motion.div>
+    </AccessibleOverlay>
   );
 }

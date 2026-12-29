@@ -33,6 +33,7 @@ import {
 import { scoreExerciseMatch, smartSortScore } from '../utils/search';
 import { playSoftConfirm, playSoftTick } from '../utils/sound';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
+import { AccessibleOverlay } from './AccessibleOverlay';
 
 interface SessionTabProps {
   exercises: Exercise[];
@@ -975,469 +976,455 @@ export function SessionTab({
       </main>
 
       {/* ADD EXERCISE SEARCHABLE SHEET */}
-      <AnimatePresence>
-        {pickerOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center"
-            onClick={() => setPickerOpen(false)}
-          >
-            <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-              className="w-full max-w-lg rounded-[30px] max-h-[82dvh] flex flex-col p-4 pb-safe surface-solid m-2"
-              style={{ backgroundColor: 'var(--bg-surface-solid)' }}
-              onClick={(e) => e.stopPropagation()}
+      <AccessibleOverlay
+        isOpen={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        id="session-exercise-picker"
+        ariaLabelledBy="session-picker-title"
+        className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center"
+      >
+        <motion.div
+          initial={{ y: '100%' }}
+          animate={{ y: 0 }}
+          transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+          className="w-full max-w-lg rounded-[30px] max-h-[82dvh] flex flex-col p-4 pb-safe surface-solid m-2"
+          style={{ backgroundColor: 'var(--bg-surface-solid)' }}
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="flex items-center justify-between mb-3">
+            <h2 id="session-picker-title" className="font-display text-xl font-bold">Add Exercise</h2>
+            <button
+              type="button"
+              onClick={() => setPickerOpen(false)}
+              className="w-9 h-9 rounded-full surface-soft flex items-center justify-center"
+              aria-label="Close exercise picker"
             >
-              <div className="flex items-center justify-between mb-3">
-                <h2 className="font-display text-xl font-bold">Add Exercise</h2>
-                <button
-                  type="button"
-                  onClick={() => setPickerOpen(false)}
-                  className="w-9 h-9 rounded-full surface-soft flex items-center justify-center"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+              <X className="w-5 h-5" />
+            </button>
+          </div>
 
-              <div className="flex items-center gap-2 surface-soft rounded-2xl px-3 h-[46px] mb-3">
-                <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} />
-                <input
-                  type="search"
-                  autoFocus
-                  value={pickerSearch}
-                  onChange={(e) => setPickerSearch(e.target.value)}
-                  placeholder="Search: shoulder press, शोल्डर, bench..."
-                  className="flex-1 bg-transparent outline-none font-semibold"
-                />
-              </div>
+          <div className="flex items-center gap-2 surface-soft rounded-2xl px-3 h-[46px] mb-3">
+            <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--text-muted)' }} aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Search exercises"
+              value={pickerSearch}
+              onChange={(e) => setPickerSearch(e.target.value)}
+              placeholder="Search: shoulder press, शोल्डर, bench..."
+              className="flex-1 bg-transparent outline-none font-semibold"
+              style={{ fontSize: '16px' }}
+            />
+          </div>
 
-              <div className="overflow-y-auto space-y-1.5 flex-1">
-                {filteredPicker.map((ex) => {
-                  const t = getMuscleTheme(ex.muscleGroup);
-                  return (
-                    <button
-                      key={ex.id}
-                      id={`session-pick-${ex.id}`}
-                      type="button"
-                      onClick={() => addExerciseToDraft(ex)}
-                      className="w-full rounded-2xl p-2 flex items-center gap-3 text-left hover:bg-slate-100/80 dark:hover:bg-slate-800/60 tap-bounce"
-                    >
-                      <ExerciseStageBackdrop
-                        animationKey={ex.animationKey}
-                        muscleGroup={ex.muscleGroup}
-                        isDark={isDark}
-                        variant="thumb"
-                        gifUrl={ex.gifUrl}
-                        alt={ex.name}
-                        className="w-12 h-11 rounded-[15px] p-1 shrink-0"
-                      />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-display text-[15.5px] font-bold truncate">{ex.name}</p>
-                        <p className="text-xs font-semibold" style={{ color: t.primary }}>
-                          {ex.muscleGroup}
-                        </p>
-                      </div>
-                      <Plus className="w-5 h-5 text-sky-500 shrink-0 mr-1" />
-                    </button>
-                  );
-                })}
+          <div className="overflow-y-auto overscroll-contain space-y-1.5 flex-1">
+            {filteredPicker.map((ex) => {
+              const t = getMuscleTheme(ex.muscleGroup);
+              return (
                 <button
+                  key={ex.id}
+                  id={`session-pick-${ex.id}`}
                   type="button"
-                  onClick={() => {
-                    setPickerOpen(false);
-                    onOpenCustomExercise();
-                  }}
-                  className="w-full mt-2 min-h-[46px] rounded-2xl surface-soft font-bold text-sm text-sky-600 dark:text-sky-400"
+                  onClick={() => addExerciseToDraft(ex)}
+                  className="w-full rounded-2xl p-2 flex items-center gap-3 text-left hover:bg-slate-100/80 dark:hover:bg-slate-800/60 tap-bounce"
                 >
-                  + Create Quick Custom Exercise
+                  <ExerciseStageBackdrop
+                    animationKey={ex.animationKey}
+                    muscleGroup={ex.muscleGroup}
+                    isDark={isDark}
+                    variant="thumb"
+                    gifUrl={ex.gifUrl}
+                    alt={ex.name}
+                    className="w-12 h-11 rounded-[15px] p-1 shrink-0"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <p className="font-display text-[15.5px] font-bold truncate">{ex.name}</p>
+                    <p className="text-xs font-semibold" style={{ color: t.primary }}>
+                      {ex.muscleGroup}
+                    </p>
+                  </div>
+                  <Plus className="w-5 h-5 text-sky-500 shrink-0 mr-1" aria-hidden="true" />
                 </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => {
+                setPickerOpen(false);
+                onOpenCustomExercise();
+              }}
+              className="w-full mt-2 min-h-[46px] rounded-2xl surface-soft font-bold text-sm text-sky-600 dark:text-sky-400"
+            >
+              + Create Quick Custom Exercise
+            </button>
+          </div>
+        </motion.div>
+      </AccessibleOverlay>
 
       {/* UNCHECKED SETS FINISH CONFIRM */}
-      <AnimatePresence>
-        {uncheckedFinishOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
-            onClick={() => setUncheckedFinishOpen(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="surface-solid rounded-[28px] p-5 w-full max-w-sm space-y-4"
-              onClick={(e) => e.stopPropagation()}
+      <AccessibleOverlay
+        isOpen={uncheckedFinishOpen}
+        onClose={() => setUncheckedFinishOpen(false)}
+        id="session-unchecked-finish-dialog"
+        role="alertdialog"
+        ariaLabelledBy="session-unchecked-title"
+        ariaDescribedBy="session-unchecked-desc"
+        className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
+      >
+        <motion.div
+          initial={{ scale: 0.92, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          className="surface-solid rounded-[28px] p-5 w-full max-w-sm space-y-4"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <h3 id="session-unchecked-title" className="font-display text-lg font-bold">Some sets aren’t ticked Done</h3>
+          <p id="session-unchecked-desc" className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+            Save only the completed sets, or go back to finish them?
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setUncheckedFinishOpen(false)}
+              className="min-h-[46px] rounded-2xl surface-soft font-bold text-sm"
             >
-              <h3 className="font-display text-lg font-bold">Some sets aren’t ticked Done</h3>
-              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                Save only the completed sets, or go back to finish them?
-              </p>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setUncheckedFinishOpen(false)}
-                  className="min-h-[46px] rounded-2xl surface-soft font-bold text-sm"
-                >
-                  Keep Going
-                </button>
-                <button
-                  type="button"
-                  id="session-confirm-finish-btn"
-                  onClick={finalizeSession}
-                  className="min-h-[46px] rounded-2xl bg-emerald-500 text-white font-bold text-sm"
-                >
-                  Save Completed
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              Keep Going
+            </button>
+            <button
+              type="button"
+              id="session-confirm-finish-btn"
+              onClick={finalizeSession}
+              className="min-h-[46px] rounded-2xl bg-emerald-500 text-white font-bold text-sm"
+            >
+              Save Completed
+            </button>
+          </div>
+        </motion.div>
+      </AccessibleOverlay>
 
       {/* CANCEL SESSION CONFIRM */}
-      <AnimatePresence>
-        {cancelConfirmOpen && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
-            onClick={() => setCancelConfirmOpen(false)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="surface-solid rounded-[28px] p-5 w-full max-w-sm space-y-4"
-              onClick={(e) => e.stopPropagation()}
+      <AccessibleOverlay
+        isOpen={cancelConfirmOpen}
+        onClose={() => setCancelConfirmOpen(false)}
+        id="session-cancel-dialog"
+        role="alertdialog"
+        ariaLabelledBy="session-cancel-title"
+        ariaDescribedBy="session-cancel-desc"
+        className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
+      >
+        <motion.div
+          initial={{ scale: 0.92, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          className="surface-solid rounded-[28px] p-5 w-full max-w-sm space-y-4"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <h3 id="session-cancel-title" className="font-display text-lg font-bold">Discard live session?</h3>
+          <p id="session-cancel-desc" className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+            Unsaved progress in this session will be removed.
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setCancelConfirmOpen(false)}
+              className="min-h-[46px] rounded-2xl surface-soft font-bold text-sm"
             >
-              <h3 className="font-display text-lg font-bold">Discard live session?</h3>
-              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                Unsaved progress in this session will be removed.
-              </p>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setCancelConfirmOpen(false)}
-                  className="min-h-[46px] rounded-2xl surface-soft font-bold text-sm"
-                >
-                  Keep
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onUpdateDraft(null, true);
-                    setRestActive(false);
-                    setCancelConfirmOpen(false);
-                  }}
-                  className="min-h-[46px] rounded-2xl bg-rose-600 text-white font-bold text-sm"
-                >
-                  Discard
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              Keep
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                onUpdateDraft(null, true);
+                setRestActive(false);
+                setCancelConfirmOpen(false);
+              }}
+              className="min-h-[46px] rounded-2xl bg-rose-600 text-white font-bold text-sm"
+            >
+              Discard
+            </button>
+          </div>
+        </motion.div>
+      </AccessibleOverlay>
 
       {/* SESSION COMPLETE SUMMARY SHEET */}
-      <AnimatePresence>
+      <AccessibleOverlay
+        isOpen={Boolean(completedSummary)}
+        onClose={() => {
+          setCompletedSummary(null);
+          setSubTab('history');
+        }}
+        id="session-summary-sheet"
+        ariaLabelledBy="session-summary-title"
+        className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center"
+      >
         {completedSummary && (
           <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center"
-            onClick={() => {
-              setCompletedSummary(null);
-              setSubTab('history');
-            }}
+            initial={{ y: '100%', scale: 0.96 }}
+            animate={{ y: 0, scale: 1 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+            className="w-full max-w-lg rounded-[30px] max-h-[90dvh] overflow-y-auto overscroll-contain surface-solid p-5 pb-safe space-y-4 m-2"
+            onClick={(e) => e.stopPropagation()}
           >
-            <motion.div
-              initial={{ y: '100%', scale: 0.96 }}
-              animate={{ y: 0, scale: 1 }}
-              exit={{ y: '100%', scale: 0.96 }}
-              transition={{ type: 'spring', stiffness: 380, damping: 30 }}
-              className="w-full max-w-lg rounded-[30px] max-h-[90dvh] overflow-y-auto surface-solid p-5 pb-safe space-y-4 m-2"
-              onClick={(e) => e.stopPropagation()}
+            <div className="text-center space-y-2 pt-1">
+              <motion.div
+                initial={{ scale: 0.5 }}
+                animate={{ scale: 1 }}
+                transition={{ type: 'spring', stiffness: 450, damping: 18 }}
+                className="w-16 h-16 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg"
+                aria-hidden="true"
+              >
+                <Check className="w-8 h-8" strokeWidth={3} />
+              </motion.div>
+              <h2 id="session-summary-title" className="font-display text-[24px] font-bold">Session Saved!</h2>
+              <p className="font-display text-[17px] font-bold text-emerald-600 dark:text-emerald-400">
+                {completedSummary.title}
+              </p>
+              <p className="text-xs font-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                {formatReadableDate(completedSummary.date)} · {completedSummary.startTimeDisplay} – {completedSummary.endTimeDisplay} ({formatDurationShort(completedSummary.durationSeconds)})
+              </p>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="surface-soft rounded-2xl p-2.5 text-center">
+                <p className="font-display text-xl font-bold tabular-nums">{completedSummary.summary.totalExercises}</p>
+                <p className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>Exercises</p>
+              </div>
+              <div className="surface-soft rounded-2xl p-2.5 text-center">
+                <p className="font-display text-xl font-bold tabular-nums">{completedSummary.summary.completedSets}</p>
+                <p className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>Sets Done</p>
+              </div>
+              <div className="surface-soft rounded-2xl p-2.5 text-center">
+                <p className="font-display text-xl font-bold tabular-nums">{completedSummary.summary.totalReps}</p>
+                <p className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>Total Reps</p>
+              </div>
+            </div>
+
+            {completedSummary.summary.totalVolume > 0 && (
+              <p className="text-center text-xs font-bold tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                Total Volume: {completedSummary.summary.totalVolume.toLocaleString()} {defaultUnit}
+              </p>
+            )}
+
+            <div className="space-y-2">
+              {completedSummary.exercises.map((ex) => (
+                <div key={ex.id} className="surface-soft rounded-2xl p-3 space-y-1">
+                  <p className="font-display text-[15px] font-bold">{ex.name}</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ex.sets.map((s) => (
+                      <span
+                        key={s.id}
+                        className="px-2.5 py-0.5 rounded-full surface-well text-xs font-bold tabular-nums"
+                      >
+                        {s.weight ? `${s.weight} ${s.weightUnit} × ` : ''}
+                        {s.reps ?? 0} reps ✓
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <motion.button
+              type="button"
+              id="session-summary-done-btn"
+              whileTap={{ scale: 0.96 }}
+              onClick={() => {
+                setCompletedSummary(null);
+                setSubTab('history');
+              }}
+              className="w-full min-h-[52px] rounded-2xl text-white font-display text-[17px] font-bold"
+              style={{ background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)' }}
             >
-              <div className="text-center space-y-2 pt-1">
-                <motion.div
-                  initial={{ scale: 0.5 }}
-                  animate={{ scale: 1 }}
-                  transition={{ type: 'spring', stiffness: 450, damping: 18 }}
-                  className="w-16 h-16 mx-auto rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-lg"
-                >
-                  <Check className="w-8 h-8" strokeWidth={3} />
-                </motion.div>
-                <h2 className="font-display text-[24px] font-bold">Session Saved!</h2>
-                <p className="font-display text-[17px] font-bold text-emerald-600 dark:text-emerald-400">
-                  {completedSummary.title}
-                </p>
-                <p className="text-xs font-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                  {formatReadableDate(completedSummary.date)} · {completedSummary.startTimeDisplay} – {completedSummary.endTimeDisplay} ({formatDurationShort(completedSummary.durationSeconds)})
-                </p>
+              View in History
+            </motion.button>
+          </motion.div>
+        )}
+      </AccessibleOverlay>
+
+      {/* SAVED SESSION DETAIL / EDIT SHEET */}
+      <AccessibleOverlay
+        isOpen={Boolean(selectedSession)}
+        onClose={() => setSelectedSessionId(null)}
+        id="session-detail-sheet"
+        ariaLabel="Saved session details"
+        className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center"
+      >
+        {selectedSession && (
+          <motion.div
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+            className="w-full max-w-lg rounded-[30px] max-h-[90dvh] overflow-y-auto overscroll-contain surface-solid p-5 pb-safe space-y-4 m-2"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex-1 space-y-1.5">
+                <input
+                  type="text"
+                  value={selectedSession.title}
+                  onChange={(e) =>
+                    onUpdateSavedSession({ ...selectedSession, title: e.target.value })
+                  }
+                  aria-label="Session title"
+                  className="w-full font-display text-[21px] font-bold bg-transparent outline-none"
+                />
+                <div className="flex items-center gap-2 flex-wrap">
+                  <input
+                    type="date"
+                    aria-label="Session date"
+                    value={selectedSession.date}
+                    onChange={(e) =>
+                      onUpdateSavedSession({
+                        ...selectedSession,
+                        date: e.target.value || selectedSession.date,
+                      })
+                    }
+                    className="rounded-xl surface-soft px-2.5 py-1 text-xs font-bold tabular-nums outline-none"
+                  />
+                  <span className="text-xs font-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
+                    {selectedSession.startTimeDisplay} – {selectedSession.endTimeDisplay} · {formatDurationShort(selectedSession.durationSeconds)}
+                  </span>
+                </div>
               </div>
+              <button
+                type="button"
+                onClick={() => setSelectedSessionId(null)}
+                className="w-9 h-9 rounded-full surface-soft flex items-center justify-center shrink-0"
+                aria-label="Close session details"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                <div className="surface-soft rounded-2xl p-2.5 text-center">
-                  <p className="font-display text-xl font-bold tabular-nums">{completedSummary.summary.totalExercises}</p>
-                  <p className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>Exercises</p>
-                </div>
-                <div className="surface-soft rounded-2xl p-2.5 text-center">
-                  <p className="font-display text-xl font-bold tabular-nums">{completedSummary.summary.completedSets}</p>
-                  <p className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>Sets Done</p>
-                </div>
-                <div className="surface-soft rounded-2xl p-2.5 text-center">
-                  <p className="font-display text-xl font-bold tabular-nums">{completedSummary.summary.totalReps}</p>
-                  <p className="text-[11px] font-bold" style={{ color: 'var(--text-muted)' }}>Total Reps</p>
-                </div>
-              </div>
+            <textarea
+              aria-label="Session note"
+              value={selectedSession.note ?? ''}
+              onChange={(e) =>
+                onUpdateSavedSession({ ...selectedSession, note: e.target.value })
+              }
+              placeholder="Add a short session note (optional)..."
+              rows={2}
+              className="w-full rounded-2xl surface-soft px-3.5 py-2 font-medium outline-none border"
+              style={{ borderColor: 'var(--border-subtle)', fontSize: '16px' }}
+            />
 
-              {completedSummary.summary.totalVolume > 0 && (
-                <p className="text-center text-xs font-bold tabular-nums" style={{ color: 'var(--text-secondary)' }}>
-                  Total Volume: {completedSummary.summary.totalVolume.toLocaleString()} {defaultUnit}
-                </p>
-              )}
+            <div className="space-y-2.5">
+              {selectedSession.exercises.map((ex) => {
+                const mTheme = getMuscleTheme(ex.muscleGroup);
+                return (
+                  <div key={ex.id} className="surface-soft rounded-2xl p-3 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <p className="font-display text-[16px] font-bold">{ex.name}</p>
+                      <span className="text-[11px] font-bold" style={{ color: mTheme.primary }}>
+                        {ex.muscleGroup}
+                      </span>
+                    </div>
 
-              <div className="space-y-2">
-                {completedSummary.exercises.map((ex) => (
-                  <div key={ex.id} className="surface-soft rounded-2xl p-3 space-y-1">
-                    <p className="font-display text-[15px] font-bold">{ex.name}</p>
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="space-y-1.5">
                       {ex.sets.map((s) => (
-                        <span
-                          key={s.id}
-                          className="px-2.5 py-0.5 rounded-full surface-well text-xs font-bold tabular-nums"
-                        >
-                          {s.weight ? `${s.weight} ${s.weightUnit} × ` : ''}
-                          {s.reps ?? 0} reps ✓
-                        </span>
+                        <div key={s.id} className="flex items-center justify-between gap-2 text-[13.5px] font-bold tabular-nums surface-well rounded-xl px-3 py-2">
+                          <span>
+                            Set {s.setNumber} —{' '}
+                            {s.weight ? `${s.weight} ${s.weightUnit} × ` : ''}
+                            {s.reps ?? 0} reps ✓
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const updatedExercises = selectedSession.exercises
+                                .map((item) =>
+                                  item.id === ex.id
+                                    ? {
+                                        ...item,
+                                        sets: item.sets
+                                          .filter((st) => st.id !== s.id)
+                                          .map((st, idx) => ({ ...st, setNumber: idx + 1 })),
+                                      }
+                                    : item
+                                )
+                                .filter((item) => item.sets.length > 0);
+                              onUpdateSavedSession({
+                                ...selectedSession,
+                                exercises: updatedExercises,
+                                summary: computeSessionSummary(updatedExercises),
+                              });
+                            }}
+                            className="text-rose-500 p-1"
+                            aria-label="Delete saved set"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                       ))}
                     </div>
                   </div>
-                ))}
-              </div>
+                );
+              })}
+            </div>
 
+            <div className="grid grid-cols-[1fr_52px] gap-2.5 pt-1">
               <motion.button
                 type="button"
-                id="session-summary-done-btn"
                 whileTap={{ scale: 0.96 }}
-                onClick={() => {
-                  setCompletedSummary(null);
-                  setSubTab('history');
-                }}
-                className="w-full min-h-[52px] rounded-2xl text-white font-display text-[17px] font-bold"
-                style={{ background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)' }}
+                onClick={() => repeatSession(selectedSession)}
+                className="min-h-[50px] rounded-2xl text-white font-display text-[16px] font-bold flex items-center justify-center gap-2"
+                style={{ background: 'linear-gradient(135deg, #0EA5E9 0%, #2563EB 100%)' }}
               >
-                View in History
+                <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                Repeat Session
               </motion.button>
-            </motion.div>
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmId(selectedSession.id)}
+                className="h-[50px] rounded-2xl bg-rose-500/12 text-rose-600 flex items-center justify-center"
+                aria-label="Delete entire session"
+              >
+                <Trash2 className="w-5 h-5" />
+              </button>
+            </div>
           </motion.div>
         )}
-      </AnimatePresence>
-
-      {/* SAVED SESSION DETAIL / EDIT SHEET */}
-      <AnimatePresence>
-        {selectedSession && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center"
-            onClick={() => setSelectedSessionId(null)}
-          >
-            <motion.div
-              initial={{ y: '100%' }}
-              animate={{ y: 0 }}
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-              className="w-full max-w-lg rounded-[30px] max-h-[90dvh] overflow-y-auto surface-solid p-5 pb-safe space-y-4 m-2"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex-1 space-y-1.5">
-                  <input
-                    type="text"
-                    value={selectedSession.title}
-                    onChange={(e) =>
-                      onUpdateSavedSession({ ...selectedSession, title: e.target.value })
-                    }
-                    aria-label="Session title"
-                    className="w-full font-display text-[21px] font-bold bg-transparent outline-none"
-                  />
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <input
-                      type="date"
-                      value={selectedSession.date}
-                      onChange={(e) =>
-                        onUpdateSavedSession({
-                          ...selectedSession,
-                          date: e.target.value || selectedSession.date,
-                        })
-                      }
-                      className="rounded-xl surface-soft px-2.5 py-1 text-xs font-bold tabular-nums outline-none"
-                    />
-                    <span className="text-xs font-semibold tabular-nums" style={{ color: 'var(--text-muted)' }}>
-                      {selectedSession.startTimeDisplay} – {selectedSession.endTimeDisplay} · {formatDurationShort(selectedSession.durationSeconds)}
-                    </span>
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setSelectedSessionId(null)}
-                  className="w-9 h-9 rounded-full surface-soft flex items-center justify-center shrink-0"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-
-              <textarea
-                value={selectedSession.note ?? ''}
-                onChange={(e) =>
-                  onUpdateSavedSession({ ...selectedSession, note: e.target.value })
-                }
-                placeholder="Add a short session note (optional)..."
-                rows={2}
-                className="w-full rounded-2xl surface-soft px-3.5 py-2 font-medium outline-none border"
-                style={{ borderColor: 'var(--border-subtle)' }}
-              />
-
-              <div className="space-y-2.5">
-                {selectedSession.exercises.map((ex) => {
-                  const mTheme = getMuscleTheme(ex.muscleGroup);
-                  return (
-                    <div key={ex.id} className="surface-soft rounded-2xl p-3 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <p className="font-display text-[16px] font-bold">{ex.name}</p>
-                        <span className="text-[11px] font-bold" style={{ color: mTheme.primary }}>
-                          {ex.muscleGroup}
-                        </span>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        {ex.sets.map((s) => (
-                          <div key={s.id} className="flex items-center justify-between gap-2 text-[13.5px] font-bold tabular-nums surface-well rounded-xl px-3 py-2">
-                            <span>
-                              Set {s.setNumber} —{' '}
-                              {s.weight ? `${s.weight} ${s.weightUnit} × ` : ''}
-                              {s.reps ?? 0} reps ✓
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const updatedExercises = selectedSession.exercises
-                                  .map((item) =>
-                                    item.id === ex.id
-                                      ? {
-                                          ...item,
-                                          sets: item.sets
-                                            .filter((st) => st.id !== s.id)
-                                            .map((st, idx) => ({ ...st, setNumber: idx + 1 })),
-                                        }
-                                      : item
-                                  )
-                                  .filter((item) => item.sets.length > 0);
-                                onUpdateSavedSession({
-                                  ...selectedSession,
-                                  exercises: updatedExercises,
-                                  summary: computeSessionSummary(updatedExercises),
-                                });
-                              }}
-                              className="text-rose-500 p-1"
-                              aria-label="Delete saved set"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              <div className="grid grid-cols-[1fr_52px] gap-2.5 pt-1">
-                <motion.button
-                  type="button"
-                  whileTap={{ scale: 0.96 }}
-                  onClick={() => repeatSession(selectedSession)}
-                  className="min-h-[50px] rounded-2xl text-white font-display text-[16px] font-bold flex items-center justify-center gap-2"
-                  style={{ background: 'linear-gradient(135deg, #0EA5E9 0%, #2563EB 100%)' }}
-                >
-                  <RotateCcw className="w-4 h-4" />
-                  Repeat Session
-                </motion.button>
-                <button
-                  type="button"
-                  onClick={() => setDeleteConfirmId(selectedSession.id)}
-                  className="h-[50px] rounded-2xl bg-rose-500/12 text-rose-600 flex items-center justify-center"
-                  aria-label="Delete entire session"
-                >
-                  <Trash2 className="w-5 h-5" />
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+      </AccessibleOverlay>
 
       {/* DELETE SAVED SESSION CONFIRM */}
-      <AnimatePresence>
-        {deleteConfirmId && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[60] bg-black/45 flex items-center justify-center p-4"
-            onClick={() => setDeleteConfirmId(null)}
-          >
-            <motion.div
-              initial={{ scale: 0.9, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="surface-solid rounded-[28px] p-5 w-full max-w-sm space-y-4"
-              onClick={(e) => e.stopPropagation()}
+      <AccessibleOverlay
+        isOpen={Boolean(deleteConfirmId)}
+        onClose={() => setDeleteConfirmId(null)}
+        id="session-delete-confirm-dialog"
+        role="alertdialog"
+        ariaLabelledBy="session-delete-title"
+        ariaDescribedBy="session-delete-desc"
+        className="fixed inset-0 z-[60] bg-black/45 flex items-center justify-center p-4"
+      >
+        <motion.div
+          initial={{ scale: 0.92, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          className="surface-solid rounded-[28px] p-5 w-full max-w-sm space-y-4"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <h3 id="session-delete-title" className="font-display text-lg font-bold">Delete saved session?</h3>
+          <p id="session-delete-desc" className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+            This removes the workout session from History permanently.
+          </p>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setDeleteConfirmId(null)}
+              className="min-h-[44px] rounded-2xl surface-soft font-bold text-sm"
             >
-              <h3 className="font-display text-lg font-bold">Delete saved session?</h3>
-              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                This removes the workout session from History permanently.
-              </p>
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setDeleteConfirmId(null)}
-                  className="min-h-[44px] rounded-2xl surface-soft font-bold text-sm"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onDeleteSavedSession(deleteConfirmId);
-                    setDeleteConfirmId(null);
-                    setSelectedSessionId(null);
-                  }}
-                  className="min-h-[44px] rounded-2xl bg-rose-600 text-white font-bold text-sm"
-                >
-                  Delete
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (deleteConfirmId) onDeleteSavedSession(deleteConfirmId);
+                setDeleteConfirmId(null);
+                setSelectedSessionId(null);
+              }}
+              className="min-h-[44px] rounded-2xl bg-rose-600 text-white font-bold text-sm"
+            >
+              Delete
+            </button>
+          </div>
+        </motion.div>
+      </AccessibleOverlay>
     </div>
   );
 }

@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Check, Trash2, X } from 'lucide-react';
 import { ANIMATION_TEMPLATE_OPTIONS } from '../data/exercises';
 import { MUSCLE_ORDER, getDisplayMuscleGroup, getMuscleTheme } from '../data/muscleThemes';
 import type { AnimationKey, Exercise, MuscleGroup, ThemeMode } from '../types/workout';
 import { createId } from '../utils/date';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
+import { AccessibleOverlay } from './AccessibleOverlay';
 
 interface ExerciseModalProps {
   isOpen: boolean;
@@ -89,24 +90,18 @@ export function ExerciseModal({
   };
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center p-2.5 sm:p-4"
-          onClick={onClose}
-          role="dialog"
-          aria-modal="true"
-          aria-label={editingExercise ? 'Edit exercise' : 'Create custom exercise'}
-        >
-          <motion.div
-            initial={{ y: '100%', scale: 0.96 }}
-            animate={{ y: 0, scale: 1 }}
-            exit={{ y: '100%', scale: 0.96 }}
-            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-            className="w-full max-w-lg rounded-[30px] p-5 pb-safe max-h-[90dvh] overflow-y-auto space-y-4 surface-solid"
+    <AccessibleOverlay
+      isOpen={isOpen}
+      onClose={onClose}
+      id="exercise-modal"
+      ariaLabel={editingExercise ? 'Edit exercise' : 'Create custom exercise'}
+      className="fixed inset-0 z-50 bg-black/45 flex items-end sm:items-center justify-center p-2.5 sm:p-4"
+    >
+      <motion.div
+        initial={{ y: '100%', scale: 0.96 }}
+        animate={{ y: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+        className="w-full max-w-lg rounded-[30px] p-5 pb-safe max-h-[90dvh] overflow-y-auto overscroll-contain space-y-4 surface-solid"
             style={{
               backgroundColor: 'var(--bg-surface-solid)',
               color: 'var(--text-primary)',
@@ -292,9 +287,7 @@ export function ExerciseModal({
                 </motion.button>
               </div>
             </form>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+      </motion.div>
+    </AccessibleOverlay>
   );
 }

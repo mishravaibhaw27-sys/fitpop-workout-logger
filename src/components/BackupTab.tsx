@@ -35,6 +35,7 @@ import {
 } from '../utils/backup';
 import { daysSince, formatFriendlyDate, getTodayStr } from '../utils/date';
 import type { PersistedState } from '../utils/storage';
+import { AccessibleOverlay } from './AccessibleOverlay';
 
 interface BackupTabProps {
   state: PersistedState;
@@ -714,62 +715,66 @@ export function BackupTab({
         </section>
       </main>
 
-      {confirmReset && (
+      <AccessibleOverlay
+        isOpen={confirmReset}
+        onClose={() => setConfirmReset(false)}
+        id="backup-reset-all-dialog"
+        role="alertdialog"
+        ariaLabelledBy="backup-reset-title"
+        ariaDescribedBy="backup-reset-desc"
+        className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
+      >
         <div
-          className="fixed inset-0 z-50 bg-black/45 flex items-center justify-center p-4"
-          onClick={() => setConfirmReset(false)}
+          className="surface-solid rounded-[30px] p-5 w-full max-w-sm space-y-4"
+          onClick={(e) => e.stopPropagation()}
         >
-          <div
-            className="surface-solid rounded-[30px] p-5 w-full max-w-sm space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-full bg-rose-500/15 text-rose-600 flex items-center justify-center shrink-0">
-                <AlertTriangle className="w-6 h-6" />
-              </div>
-              <div>
-                <h3 className="font-display text-lg font-bold">Erase everything?</h3>
-                <p className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                  Type <strong>RESET</strong> below to confirm.
-                </p>
-              </div>
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-full bg-rose-500/15 text-rose-600 flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-6 h-6" aria-hidden="true" />
             </div>
-
-            <input
-              type="text"
-              value={resetConfirmText}
-              onChange={(e) => setResetConfirmText(e.target.value)}
-              placeholder="Type RESET"
-              className="w-full h-[46px] rounded-full surface-soft px-4 font-bold outline-none border"
-              style={{ borderColor: 'var(--border-subtle)' }}
-            />
-
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setConfirmReset(false)}
-                className="min-h-[46px] rounded-full surface-soft font-bold text-sm"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                id="reset-all-confirm-btn"
-                disabled={resetConfirmText.trim().toUpperCase() !== 'RESET'}
-                onClick={() => {
-                  onResetAll();
-                  setConfirmReset(false);
-                  setGeneratedCode('');
-                  onNotify('All data cleared', 'Your app is fresh and ready.', 'info');
-                }}
-                className="min-h-[46px] rounded-full bg-rose-600 text-white font-bold text-sm disabled:opacity-40"
-              >
-                Delete All
-              </button>
+            <div>
+              <h3 id="backup-reset-title" className="font-display text-lg font-bold">Erase everything?</h3>
+              <p id="backup-reset-desc" className="text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                Type <strong>RESET</strong> below to confirm.
+              </p>
             </div>
           </div>
+
+          <input
+            type="text"
+            aria-label="Type RESET to confirm erasing all data"
+            value={resetConfirmText}
+            onChange={(e) => setResetConfirmText(e.target.value)}
+            placeholder="Type RESET"
+            className="w-full h-[46px] rounded-full surface-soft px-4 font-bold outline-none border"
+            style={{ borderColor: 'var(--border-subtle)', fontSize: '16px' }}
+          />
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setConfirmReset(false)}
+              className="min-h-[46px] rounded-full surface-soft font-bold text-sm"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              id="reset-all-confirm-btn"
+              disabled={resetConfirmText.trim().toUpperCase() !== 'RESET'}
+              onClick={() => {
+                onResetAll();
+                setConfirmReset(false);
+                setGeneratedCode('');
+                onNotify('All data cleared', 'Your app is fresh and ready.', 'info');
+              }}
+              className="min-h-[46px] rounded-full bg-rose-600 text-white font-bold text-sm disabled:opacity-40"
+            >
+              Delete All
+            </button>
+          </div>
         </div>
-      )}
+      </AccessibleOverlay>
     </div>
   );
 }

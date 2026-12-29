@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Mic, MicOff, Send, Sparkles, X } from 'lucide-react';
 import type { ThemeMode, VoiceLang } from '../types/workout';
+import { AccessibleOverlay } from './AccessibleOverlay';
 
 interface SpeechRecognitionInstance {
   lang: string;
@@ -164,36 +165,29 @@ export function VoiceOverlay({
   };
 
   return (
-    <AnimatePresence>
-      {isOpen && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.22 }}
-          className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center p-2.5"
-          onClick={() => {
+    <AccessibleOverlay
+      isOpen={isOpen}
+      onClose={() => {
+        stopListening();
+        onClose();
+      }}
+      id="voice-overlay"
+      ariaLabel="Voice workout logger"
+      className="fixed inset-0 z-50 bg-black/45 flex items-end justify-center p-2.5"
+    >
+      <motion.div
+        initial={{ y: '100%' }}
+        animate={{ y: 0 }}
+        transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+        drag="y"
+        dragConstraints={{ top: 0, bottom: 0 }}
+        dragElastic={{ top: 0, bottom: 0.45 }}
+        onDragEnd={(_, info) => {
+          if (info.offset.y > 100 || info.velocity.y > 480) {
             stopListening();
             onClose();
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Voice workout logger"
-        >
-          <motion.div
-            initial={{ y: '100%' }}
-            animate={{ y: 0 }}
-            exit={{ y: '100%' }}
-            transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-            drag="y"
-            dragConstraints={{ top: 0, bottom: 0 }}
-            dragElastic={{ top: 0, bottom: 0.45 }}
-            onDragEnd={(_, info) => {
-              if (info.offset.y > 100 || info.velocity.y > 480) {
-                stopListening();
-                onClose();
-              }
-            }}
+          }
+        }}
             className="w-full max-w-lg rounded-[30px] px-5 pt-2.5 pb-6 pb-safe space-y-4 surface-solid"
             style={{
               backgroundColor: 'var(--bg-surface-solid)',
@@ -395,9 +389,7 @@ export function VoiceOverlay({
                 ))}
               </div>
             </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+      </motion.div>
+    </AccessibleOverlay>
   );
 }

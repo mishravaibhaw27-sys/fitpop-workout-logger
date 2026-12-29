@@ -41,6 +41,7 @@ import type {
 import { createId } from '../utils/date';
 import { scoreExerciseMatch } from '../utils/search';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
+import { AccessibleOverlay } from './AccessibleOverlay';
 
 interface PlanTabProps {
   exercises: Exercise[];
@@ -143,23 +144,6 @@ export function PlanTab({
   const [pickerQuery, setPickerQuery] = useState('');
   const [pickerMode, setPickerMode] = useState<'all' | WorkoutMode>('all');
   const [pickerMuscle, setPickerMuscle] = useState<'All' | MuscleGroup>('All');
-
-  // Escape closes dialogs safely without modifying anything
-  useEffect(() => {
-    if (resetStep === 0 && !pickerTarget && !editorOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (resetStep > 0) {
-        setResetStep(0);
-      } else if (pickerTarget) {
-        setPickerTarget(null);
-      } else if (editorOpen) {
-        setEditorOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [resetStep, pickerTarget, editorOpen]);
 
   // 300ms enable guard on entering Step 2 so rapid double-taps cannot skip reading
   useEffect(() => {
@@ -842,156 +826,159 @@ export function PlanTab({
       </main>
 
       {/* ================= STRICT 2-STEP RESET FIXED ROUTINE DIALOG ================= */}
-      {resetStep > 0 && (
+      <AccessibleOverlay
+        isOpen={resetStep > 0}
+        onClose={() => setResetStep(0)}
+        onBack={() => {
+          if (resetStep === 2) {
+            setResetStep(1);
+            return true;
+          }
+          return false;
+        }}
+        id="plan-reset-fixed-dialog"
+        role="alertdialog"
+        ariaLabelledBy="reset-fixed-title"
+        ariaDescribedBy="reset-fixed-desc"
+        className="fixed inset-0 z-[70] flex items-center justify-center p-5"
+        backdropStyle={{ backgroundColor: 'rgba(0, 0, 0, 0.55)' }}
+      >
         <div
-          className="fixed inset-0 z-[70] flex items-center justify-center p-5"
-          style={{ backgroundColor: 'rgba(0, 0, 0, 0.55)' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setResetStep(0);
-          }}
+          className="w-full max-w-sm rounded-[28px] p-5 space-y-4"
+          style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+          onClick={(e) => e.stopPropagation()}
         >
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="reset-fixed-title"
-            aria-describedby="reset-fixed-desc"
-            className="w-full max-w-sm rounded-[28px] p-5 space-y-4"
-            style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
-          >
-            {resetStep === 1 ? (
-              <>
-                <div className="space-y-1.5">
-                  <span
-                    className="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full"
-                    style={{
-                      backgroundColor: isDark ? '#262118' : '#FEF3C7',
-                      color: isDark ? '#FCD34D' : '#B45309',
-                    }}
-                  >
-                    Step 1 of 2
-                  </span>
-                  <h2 id="reset-fixed-title" className="font-display text-[20px] font-bold leading-tight">
-                    Reset Fixed Routine?
-                  </h2>
-                  <p
-                    id="reset-fixed-desc"
-                    className="text-[13.5px] leading-relaxed"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    Yes, do you want to reset &ldquo;Modified Push/Pull Split&rdquo;? All custom exercise and set changes you made inside it will be cleared.
-                  </p>
-                </div>
+          {resetStep === 1 ? (
+            <>
+              <div className="space-y-1.5">
+                <span
+                  className="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full"
+                  style={{
+                    backgroundColor: isDark ? '#262118' : '#FEF3C7',
+                    color: isDark ? '#FCD34D' : '#B45309',
+                  }}
+                >
+                  Step 1 of 2
+                </span>
+                <h2 id="reset-fixed-title" className="font-display text-[20px] font-bold leading-tight">
+                  Reset Fixed Routine?
+                </h2>
+                <p
+                  id="reset-fixed-desc"
+                  className="text-[13.5px] leading-relaxed"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  Yes, do you want to reset &ldquo;Modified Push/Pull Split&rdquo;? All custom exercise and set changes you made inside it will be cleared.
+                </p>
+              </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setResetStep(0)}
-                    className="h-11 rounded-full surface-soft text-[13.5px] font-semibold tap-bounce"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    id="reset-fixed-step1-btn"
-                    type="button"
-                    onClick={() => setResetStep(2)}
-                    className="h-11 rounded-full text-[13.5px] font-semibold text-white tap-bounce"
-                    style={{ backgroundColor: '#E5484D' }}
-                  >
-                    Yes, Reset
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="space-y-1.5">
-                  <span
-                    className="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full"
-                    style={{
-                      backgroundColor: isDark ? '#3B1E22' : '#FEE2E2',
-                      color: '#E5484D',
-                    }}
-                  >
-                    Step 2 of 2 · Final check
-                  </span>
-                  <h2 id="reset-fixed-title" className="font-display text-[20px] font-bold leading-tight">
-                    Are You Sure?
-                  </h2>
-                  <p
-                    id="reset-fixed-desc"
-                    className="text-[13.5px] leading-relaxed"
-                    style={{ color: 'var(--text-secondary)' }}
-                  >
-                    Confirm to restore the exact original Modified Push/Pull Split (6 days · 88 sets) just as it was. Your changes cannot be undone.
-                  </p>
-                </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setResetStep(0)}
+                  className="h-11 rounded-full surface-soft text-[13.5px] font-semibold tap-bounce"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  Cancel
+                </button>
+                <button
+                  id="reset-fixed-step1-btn"
+                  type="button"
+                  onClick={() => setResetStep(2)}
+                  className="h-11 rounded-full text-[13.5px] font-semibold text-white tap-bounce"
+                  style={{ backgroundColor: '#E5484D' }}
+                >
+                  Yes, Reset
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <span
+                  className="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full"
+                  style={{
+                    backgroundColor: isDark ? '#3B1E22' : '#FEE2E2',
+                    color: '#E5484D',
+                  }}
+                >
+                  Step 2 of 2 · Final check
+                </span>
+                <h2 id="reset-fixed-title" className="font-display text-[20px] font-bold leading-tight">
+                  Are You Sure?
+                </h2>
+                <p
+                  id="reset-fixed-desc"
+                  className="text-[13.5px] leading-relaxed"
+                  style={{ color: 'var(--text-secondary)' }}
+                >
+                  Confirm to restore the exact original Modified Push/Pull Split (6 days · 88 sets) just as it was. Your changes cannot be undone.
+                </p>
+              </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
-                  <button
-                    type="button"
-                    onClick={() => setResetStep(0)}
-                    className="h-11 rounded-full surface-soft text-[13px] font-semibold tap-bounce"
-                    style={{ color: 'var(--text-primary)' }}
-                  >
-                    Keep My Changes
-                  </button>
-                  <button
-                    id="reset-fixed-step2-btn"
-                    type="button"
-                    disabled={!step2Ready}
-                    onClick={handleConfirmResetFinal}
-                    className="h-11 rounded-full text-[13px] font-semibold text-white tap-bounce disabled:opacity-45"
-                    style={{ backgroundColor: '#DC2626' }}
-                  >
-                    Confirm &amp; Restore
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setResetStep(0)}
+                  className="h-11 rounded-full surface-soft text-[13px] font-semibold tap-bounce"
+                  style={{ color: 'var(--text-primary)' }}
+                >
+                  Keep My Changes
+                </button>
+                <button
+                  id="reset-fixed-step2-btn"
+                  type="button"
+                  disabled={!step2Ready}
+                  onClick={handleConfirmResetFinal}
+                  className="h-11 rounded-full text-[13px] font-semibold text-white tap-bounce disabled:opacity-45"
+                  style={{ backgroundColor: '#DC2626' }}
+                >
+                  Confirm &amp; Restore
+                </button>
+              </div>
+            </>
+          )}
         </div>
-      )}
+      </AccessibleOverlay>
 
       {/* ================= + ADD / EDIT ROUTINE BOTTOM SHEET ================= */}
-      {editorOpen && (
+      <AccessibleOverlay
+        isOpen={editorOpen}
+        onClose={() => setEditorOpen(false)}
+        id="plan-routine-editor"
+        ariaLabelledBy="plan-editor-title"
+        className="fixed inset-0 z-50 flex items-end justify-center p-2"
+        backdropStyle={{ backgroundColor: 'rgba(0, 0, 0, 0.45)' }}
+      >
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center p-2"
-          style={{ backgroundColor: 'rgba(0, 0, 0, 0.45)' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setEditorOpen(false);
-          }}
+          className="w-full max-w-lg max-h-[90dvh] rounded-[30px] flex flex-col overflow-hidden"
+          style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+          onClick={(e) => e.stopPropagation()}
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={editingId ? 'Edit weekly routine' : 'New weekly routine'}
-            className="w-full max-w-lg max-h-[90dvh] rounded-[30px] flex flex-col overflow-hidden"
-            style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
-          >
-            <div className="px-4 pt-4 pb-3 border-b flex items-center justify-between gap-2" style={{ borderColor: 'var(--border)' }}>
-              <div className="flex items-center gap-2 min-w-0">
-                <h2 className="font-display text-[18px] font-bold truncate">
-                  {editingId
-                    ? editingIsFixed
-                      ? 'Customize Fixed Routine'
-                      : 'Edit Weekly Routine'
-                    : 'New Weekly Routine'}
-                </h2>
-                {editingIsFixed && (
-                  <Lock className="w-3.5 h-3.5 shrink-0 opacity-65" style={{ color: 'var(--text-secondary)' }} />
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditorOpen(false)}
-                className="w-9 h-9 rounded-full surface-soft flex items-center justify-center tap-bounce shrink-0"
-                aria-label="Close routine editor"
-              >
-                <X className="w-4.5 h-4.5" />
-              </button>
+          <div className="px-4 pt-4 pb-3 border-b flex items-center justify-between gap-2" style={{ borderColor: 'var(--border)' }}>
+            <div className="flex items-center gap-2 min-w-0">
+              <h2 id="plan-editor-title" className="font-display text-[18px] font-bold truncate">
+                {editingId
+                  ? editingIsFixed
+                    ? 'Customize Fixed Routine'
+                    : 'Edit Weekly Routine'
+                  : 'New Weekly Routine'}
+              </h2>
+              {editingIsFixed && (
+                <Lock className="w-3.5 h-3.5 shrink-0 opacity-65" style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
+              )}
             </div>
+            <button
+              type="button"
+              onClick={() => setEditorOpen(false)}
+              className="w-9 h-9 rounded-full surface-soft flex items-center justify-center tap-bounce shrink-0"
+              aria-label="Close routine editor"
+            >
+              <X className="w-4.5 h-4.5" aria-hidden="true" />
+            </button>
+          </div>
 
-            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+          <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-3">
               {!editingId && (
                 <div className="grid grid-cols-2 gap-2">
                   <button
@@ -1014,6 +1001,7 @@ export function PlanTab({
               <div className="space-y-2">
                 <input
                   type="text"
+                  aria-label="Routine name"
                   value={draftName}
                   onChange={(e) => {
                     setDraftName(e.target.value);
@@ -1026,6 +1014,7 @@ export function PlanTab({
                 />
                 <input
                   type="text"
+                  aria-label="Routine subtitle"
                   value={draftSubtitle}
                   onChange={(e) => setDraftSubtitle(e.target.value)}
                   placeholder="Subtitle (e.g. Dumbbells · 4-Day)"
@@ -1040,13 +1029,16 @@ export function PlanTab({
                 )}
               </div>
 
-              <div className="grid grid-cols-7 gap-1 surface-soft p-1 rounded-full">
+              <div className="grid grid-cols-7 gap-1 surface-soft p-1 rounded-full" role="tablist" aria-label="Routine days">
                 {draftDays.map((d) => {
                   const active = d.weekday === editorDay;
                   return (
                     <button
                       key={d.weekday}
                       type="button"
+                      role="tab"
+                      aria-selected={active}
+                      aria-label={d.dayLabel}
                       onClick={() => setEditorDay(d.weekday)}
                       className="h-9 rounded-full text-[11px] font-bold tap-bounce"
                       style={
@@ -1064,6 +1056,7 @@ export function PlanTab({
               <div className="grid grid-cols-2 gap-1.5 surface-soft p-1 rounded-full">
                 <button
                   type="button"
+                  aria-pressed={!editorCurrentDay.isRestDay}
                   onClick={() => updateDraftDay(editorDay, (d) => ({ ...d, isRestDay: false }))}
                   className="h-8 rounded-full text-[12px] font-semibold tap-bounce"
                   style={
@@ -1076,6 +1069,7 @@ export function PlanTab({
                 </button>
                 <button
                   type="button"
+                  aria-pressed={Boolean(editorCurrentDay.isRestDay)}
                   onClick={() => updateDraftDay(editorDay, (d) => ({ ...d, isRestDay: true }))}
                   className="h-8 rounded-full text-[12px] font-semibold tap-bounce"
                   style={
@@ -1091,6 +1085,7 @@ export function PlanTab({
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
+                  aria-label="Day title"
                   value={editorCurrentDay.title}
                   onChange={(e) => updateDraftDay(editorDay, (d) => ({ ...d, title: e.target.value }))}
                   placeholder="Day title"
@@ -1099,6 +1094,7 @@ export function PlanTab({
                 />
                 <input
                   type="text"
+                  aria-label="Day focus"
                   value={editorCurrentDay.focus ?? ''}
                   onChange={(e) => updateDraftDay(editorDay, (d) => ({ ...d, focus: e.target.value }))}
                   placeholder="Focus (opt.)"
@@ -1204,6 +1200,7 @@ export function PlanTab({
 
                           <input
                             type="text"
+                            aria-label={`Reps or note for ${ex?.name ?? item.exerciseId}`}
                             value={item.repNote ?? ''}
                             onChange={(e) =>
                               updateDraftDay(editorDay, (d) => ({
@@ -1220,6 +1217,7 @@ export function PlanTab({
 
                           <button
                             type="button"
+                            aria-pressed={Boolean(item.isFinisher)}
                             onClick={() =>
                               updateDraftDay(editorDay, (d) => ({
                                 ...d,
@@ -1272,51 +1270,50 @@ export function PlanTab({
                 Save Routine
               </button>
             </div>
-          </div>
         </div>
-      )}
+      </AccessibleOverlay>
 
       {/* ================= SEARCHABLE EXERCISE PICKER (ADD & SWAP) ================= */}
-      {pickerTarget && (
+      <AccessibleOverlay
+        isOpen={Boolean(pickerTarget)}
+        onClose={() => setPickerTarget(null)}
+        id="plan-exercise-picker"
+        ariaLabelledBy="plan-picker-title"
+        className="fixed inset-0 z-[60] flex items-end justify-center p-2"
+        backdropStyle={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}
+      >
         <div
-          className="fixed inset-0 z-[60] flex items-end justify-center p-2"
-          style={{ backgroundColor: 'rgba(0, 0, 0, 0.5)' }}
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setPickerTarget(null);
-          }}
+          className="w-full max-w-lg max-h-[82dvh] rounded-[30px] flex flex-col overflow-hidden"
+          style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
+          onClick={(e) => e.stopPropagation()}
         >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label={pickerTarget.kind.startsWith('swap') ? 'Swap exercise' : 'Add exercise to routine'}
-            className="w-full max-w-lg max-h-[82dvh] rounded-[30px] flex flex-col overflow-hidden"
-            style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
-          >
-            <div className="px-4 pt-4 pb-2.5 space-y-2.5 border-b" style={{ borderColor: 'var(--border)' }}>
-              <div className="flex items-center justify-between">
-                <h3 className="font-display text-[17px] font-bold">
-                  {pickerTarget.kind.startsWith('swap') ? 'Swap Exercise' : 'Add Exercise'}
-                </h3>
-                <button
-                  type="button"
-                  onClick={() => setPickerTarget(null)}
-                  className="w-8 h-8 rounded-full surface-soft flex items-center justify-center"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+          <div className="px-4 pt-4 pb-2.5 space-y-2.5 border-b" style={{ borderColor: 'var(--border)' }}>
+            <div className="flex items-center justify-between">
+              <h3 id="plan-picker-title" className="font-display text-[17px] font-bold">
+                {pickerTarget?.kind.startsWith('swap') ? 'Swap Exercise' : 'Add Exercise'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setPickerTarget(null)}
+                className="w-8 h-8 rounded-full surface-soft flex items-center justify-center"
+                aria-label="Close exercise picker"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+              </button>
+            </div>
 
-              <div className="rounded-full surface-soft h-10 px-3 flex items-center gap-2">
-                <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--text-secondary)' }} />
-                <input
-                  type="search"
-                  value={pickerQuery}
-                  onChange={(e) => setPickerQuery(e.target.value)}
-                  placeholder="Search English or Hindi..."
-                  className="flex-1 bg-transparent outline-none text-[15px]"
-                  style={{ color: 'var(--text-primary)' }}
-                />
-              </div>
+            <div className="rounded-full surface-soft h-10 px-3 flex items-center gap-2">
+              <Search className="w-4 h-4 shrink-0" style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
+              <input
+                type="search"
+                aria-label="Search exercises"
+                value={pickerQuery}
+                onChange={(e) => setPickerQuery(e.target.value)}
+                placeholder="Search English or Hindi..."
+                className="flex-1 bg-transparent outline-none text-[15px]"
+                style={{ color: 'var(--text-primary)', fontSize: '16px' }}
+              />
+            </div>
 
               <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
                 {(
@@ -1362,7 +1359,7 @@ export function PlanTab({
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto px-3 py-2 divide-y" style={{ borderColor: 'var(--border)' }}>
+            <div className="flex-1 overflow-y-auto overscroll-contain px-3 py-2 divide-y" style={{ borderColor: 'var(--border)' }}>
               {filteredPickerExercises.map((ex) => (
                 <button
                   key={ex.id}
@@ -1377,10 +1374,10 @@ export function PlanTab({
                       {ex.requiresBar ? ' · Pull-up bar' : ex.equipment ? ` · ${EQUIPMENT_LABELS[ex.equipment] ?? ex.equipment}` : ''}
                     </p>
                   </div>
-                  {pickerTarget.kind.startsWith('swap') ? (
-                    <ArrowLeftRight className="w-4 h-4 shrink-0" style={{ color: '#E5484D' }} />
+                  {pickerTarget?.kind.startsWith('swap') ? (
+                    <ArrowLeftRight className="w-4 h-4 shrink-0" style={{ color: '#E5484D' }} aria-hidden="true" />
                   ) : (
-                    <Plus className="w-4 h-4 shrink-0" style={{ color: '#E5484D' }} />
+                    <Plus className="w-4 h-4 shrink-0" style={{ color: '#E5484D' }} aria-hidden="true" />
                   )}
                 </button>
               ))}
@@ -1390,9 +1387,8 @@ export function PlanTab({
                 </p>
               )}
             </div>
-          </div>
         </div>
-      )}
+      </AccessibleOverlay>
     </div>
   );
 }
