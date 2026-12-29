@@ -26,7 +26,7 @@ export const LAUNCH_QUOTES: string[] = [
   "Don't compare yourself to others; beat who you were yesterday.",
 ];
 
-const DECK_STORAGE_KEY = 'grow_day_quote_deck_v1';
+const DECK_STORAGE_KEY = 'launchQuoteDeck_v1';
 
 interface DeckState {
   remaining: number[];

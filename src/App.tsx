@@ -108,10 +108,24 @@ export function App() {
   const [toast, setToast] = useState<ToastData | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
-  // Ask-once name setup & fresh-open Dark Cartoon Dumbbell reveal
+  // Ask-once name setup & fresh-open Swipe-Up Launch Curtain
   const [introMounted, setIntroMounted] = useState(true);
   const [appRevealed, setAppRevealed] = useState(false);
   const [popDone, setPopDone] = useState(false);
+  const appBgRef = useRef<HTMLDivElement>(null);
+
+  // Lock background app out of TalkBack / keyboard focus while Launch Curtain is mounted
+  useEffect(() => {
+    const el = appBgRef.current;
+    if (!el) return;
+    const isLocked = introMounted;
+    (el as HTMLElement & { inert?: boolean }).inert = isLocked;
+    if (isLocked) {
+      el.setAttribute('inert', '');
+    } else {
+      el.removeAttribute('inert');
+    }
+  }, [introMounted]);
 
   // Safety fallback to clear transform class even if prefers-reduced-motion skips animationend
   useEffect(() => {
@@ -667,6 +681,10 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <div
+        ref={appBgRef}
+        aria-hidden={introMounted ? 'true' : undefined}
+      >
+      <div
         className={`app-shell overflow-x-clip ${appRevealed && !popDone ? 'animate-app-pop-open' : ''}`}
         onAnimationEnd={(e) => {
           if (e.target === e.currentTarget && e.animationName === 'appPopOpen') {
@@ -947,6 +965,8 @@ export function App() {
           showToast({ title: 'Custom exercise deleted', tone: 'info' }, 2500);
         }}
       />
+
+      </div>
 
       {introMounted && (
         <LaunchIntro

@@ -12,6 +12,7 @@ interface LaunchIntroProps {
 const SWIPE_THRESHOLD_PX = 72;
 const FLICK_VELOCITY_PX_MS = -0.45;
 const FLICK_MIN_PX = 28;
+const CAPTURE_START_PX = 10;
 const MAX_PULL_DOWN_PX = 22;
 
 export function LaunchIntro({
@@ -29,9 +30,10 @@ export function LaunchIntro({
   const [inputValue, setInputValue] = useState('');
   const [shake, setShake] = useState(false);
 
-  // GPU-only drag transform state
+  // GPU-only drag transform state & gentle tap-nudge cue
   const [dragY, setDragY] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
+  const [nudgeCount, setNudgeCount] = useState(0);
 
   const timersRef = useRef<number[]>([]);
   const finishedRef = useRef(false);
@@ -42,10 +44,12 @@ export function LaunchIntro({
 
   // Active pointer tracking for swipe-up gesture
   const pointerIdRef = useRef<number | null>(null);
+  const capturedRef = useRef(false);
   const startYRef = useRef(0);
   const lastYRef = useRef(0);
   const lastTimeRef = useRef(0);
   const velocityYRef = useRef(0);
+  const didDragRef = useRef(false);
 
   const clearAllTimers = () => {
     for (const id of timersRef.current) {
@@ -76,7 +80,7 @@ export function LaunchIntro({
     onComplete();
   };
 
-  // Match Android status bar to dark curtain while mounted, clean up on unmount
+  // Match Android status bar to solid dark curtain while mounted, clean up on unmount
   useEffect(() => {
     const meta = document.getElementById('meta-theme-color');
     if (meta) {
@@ -122,7 +126,6 @@ export function LaunchIntro({
     }
     onSaveName(cleaned);
     setDisplayName(cleaned);
-    // Keep the drawn quote fresh (already drawn once on mount)
     if (!quote) {
       setQuote(drawNextLaunchQuote());
     }
@@ -132,16 +135,12 @@ export function LaunchIntro({
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (phase !== 'curtain' || pointerIdRef.current !== null) return;
     pointerIdRef.current = e.pointerId;
+    capturedRef.current = false;
+    didDragRef.current = false;
     startYRef.current = e.clientY;
     lastYRef.current = e.clientY;
     lastTimeRef.current = e.timeStamp;
     velocityYRef.current = 0;
-    setIsDragging(true);
-    try {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    } catch {
-      // Safe fallback
-    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -154,10 +153,24 @@ export function LaunchIntro({
       lastTimeRef.current = e.timeStamp;
     }
 
+    // Only begin active drag & pointer capture after deliberate vertical movement
+    // so simple taps on Name, Quote, or bottom button pass through cleanly.
+    if (!capturedRef.current && Math.abs(rawDelta) > CAPTURE_START_PX) {
+      capturedRef.current = true;
+      didDragRef.current = true;
+      setIsDragging(true);
+      try {
+        e.currentTarget.setPointerCapture(e.pointerId);
+      } catch {
+        // Safe fallback
+      }
+    }
+
+    if (!capturedRef.current) return;
+
     if (rawDelta <= 0) {
       setDragY(rawDelta);
     } else {
-      // Subtle rubber-band clamp on downward drag
       setDragY(Math.min(MAX_PULL_DOWN_PX, rawDelta * 0.14));
     }
   };
@@ -165,27 +178,42 @@ export function LaunchIntro({
   const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     if (pointerIdRef.current !== e.pointerId) return;
     pointerIdRef.current = null;
-    try {
-      e.currentTarget.releasePointerCapture(e.pointerId);
-    } catch {
-      // Safe fallback
+    const wasCaptured = capturedRef.current;
+    capturedRef.current = false;
+
+    if (wasCaptured) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // Safe fallback
+      }
     }
 
     const totalDelta = e.clientY - startYRef.current;
     const isFlickUp =
-      totalDelta <= -FLICK_MIN_PX && velocityYRef.current <= FLICK_VELOCITY_PX_MS;
+      wasCaptured &&
+      totalDelta <= -FLICK_MIN_PX &&
+      velocityYRef.current <= FLICK_VELOCITY_PX_MS;
 
-    if (totalDelta <= -SWIPE_THRESHOLD_PX || isFlickUp) {
+    if (wasCaptured && (totalDelta <= -SWIPE_THRESHOLD_PX || isFlickUp)) {
       unlockCurtain();
-    } else {
-      setIsDragging(false);
-      setDragY(0);
+      return;
     }
+
+    setIsDragging(false);
+    setDragY(0);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+  const handleSurfaceClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (phase !== 'curtain' || didDragRef.current) return;
+    // Let the bottom unlock button handle its own click without double-triggering
+    if ((e.target as HTMLElement | null)?.closest('button')) return;
+    setNudgeCount((c) => c + 1);
+  };
+
+  const handleButtonKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
     if (phase !== 'curtain') return;
-    if (e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
+    if (e.key === 'ArrowUp') {
       e.preventDefault();
       unlockCurtain();
     }
@@ -249,7 +277,7 @@ export function LaunchIntro({
     isUnlocking
       ? 0
       : dragY < 0
-      ? Math.max(0.72, 1 - Math.abs(dragY) / 560)
+      ? Math.max(0.75, 1 - Math.abs(dragY) / 560)
       : 1;
 
   return (
@@ -257,18 +285,18 @@ export function LaunchIntro({
       id="launch-greeting-screen"
       role="dialog"
       aria-modal="true"
-      aria-label={`Hello, ${displayName}. Swipe up to open`}
-      tabIndex={0}
+      aria-label="Welcome screen"
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={endDrag}
       onPointerCancel={endDrag}
-      onKeyDown={handleKeyDown}
-      className="fixed inset-0 z-[100] flex flex-col items-center justify-center overflow-hidden select-none outline-none"
+      onClick={handleSurfaceClick}
+      className="fixed inset-x-0 top-0 z-[100] flex flex-col justify-between overflow-hidden launch-curtain-height"
       style={{
-        background: 'radial-gradient(circle at 50% 44%, #151A24 0%, #0B0D12 72%)',
+        backgroundColor: '#0B0D12',
         color: '#FFFFFF',
         touchAction: 'none',
+        userSelect: isDragging ? 'none' : undefined,
         transform: isUnlocking
           ? 'translate3d(0, -100%, 0)'
           : `translate3d(0, ${dragY}px, 0)`,
@@ -281,75 +309,105 @@ export function LaunchIntro({
         willChange: 'transform, opacity',
       }}
     >
-      {/* Center Block: Name + One Short English Quote (optically centered slightly above middle) */}
-      <div className="flex flex-col items-center text-center px-5 -mt-12 w-full max-w-sm animate-intro-text">
-        <p
-          className="font-medium leading-tight mb-1"
-          style={{
-            fontSize: 'clamp(0.95rem, 3.6vw, 1.2rem)',
-            color: '#9AA4B2',
-          }}
-        >
-          Hello,
-        </p>
-
+      {/* Top Section: User's Name in upper area (one semantic h1 for TalkBack) */}
+      <header
+        className="w-full text-center px-6 animate-intro-text"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top) + 36px)' }}
+      >
         <h1
-          className="font-display font-bold tracking-tight leading-[1.08] break-words max-w-full"
-          style={{
-            fontSize: 'clamp(2rem, 8.5vw, 3.4rem)',
-            color: '#FFFFFF',
-          }}
+          id="launch-greeting-heading"
+          className="font-display tracking-tight break-words max-w-full"
+          style={{ color: '#FFFFFF' }}
         >
-          {displayName}
+          <span
+            className="block leading-tight mb-1"
+            style={{
+              fontSize: 'clamp(1.1rem, 4.2vw, 1.35rem)',
+              color: '#A1ABB8',
+              fontWeight: 400,
+            }}
+          >
+            Hello,{' '}
+          </span>
+          <span
+            className="block leading-[1.08]"
+            style={{
+              fontSize: 'clamp(2.3rem, 9.8vw, 3.8rem)',
+              color: '#FFFFFF',
+              fontWeight: 700,
+            }}
+          >
+            {displayName}
+          </span>
         </h1>
+      </header>
 
+      {/* Middle Section: Large Simple English Quote (plain semantic p) */}
+      <main className="w-full px-6 flex items-center justify-center animate-intro-text">
         <p
           id="launch-quote-text"
-          className="mt-6"
+          className="text-center"
           style={{
-            maxWidth: '330px',
-            fontSize: 'clamp(0.95rem, 3.95vw, 1.12rem)',
-            fontWeight: 400,
-            lineHeight: 1.48,
-            color: '#CBD5E1',
+            maxWidth: '380px',
+            margin: '0 auto',
+            fontSize: 'clamp(1.5rem, 6.2vw, 2.05rem)',
+            fontWeight: 600,
+            lineHeight: 1.35,
+            color: '#F1F5F9',
             textWrap: 'balance',
           }}
         >
           {quote}
         </p>
-      </div>
+      </main>
 
-      {/* Minimal Swipe-Up Cue (Bottom Safe Area) */}
+      {/* Bottom Section: Minimal TalkBack-Friendly Swipe-Up Button */}
       <div
-        className="absolute left-0 right-0 flex flex-col items-center gap-1.5 pointer-events-none"
-        style={{ bottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}
-        aria-hidden="true"
+        className="w-full flex justify-center"
+        style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 28px)' }}
       >
-        <svg
-          width="20"
-          height="12"
-          viewBox="0 0 20 12"
-          fill="none"
-          className="animate-swipe-chevron"
+        <button
+          id="launch-open-btn"
+          type="button"
+          onClick={unlockCurtain}
+          onKeyDown={handleButtonKeyDown}
+          aria-label="Open Grow Day By Day app. Double tap or swipe up."
+          className="flex flex-col items-center gap-1.5 px-6 py-2 bg-transparent border-0 outline-none select-none cursor-pointer focus-visible:ring-2 focus-visible:ring-slate-500 rounded-full"
         >
-          <path
-            d="M2.5 9.5L10 2.5L17.5 9.5"
-            stroke="#9AA4B2"
-            strokeWidth="1.8"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-        <span
-          style={{
-            fontSize: '11.5px',
-            letterSpacing: '0.18em',
-            color: '#6B7280',
-            fontWeight: 500,
-          }}
-        >
-          Swipe up
-        </span>
+          <span
+            key={nudgeCount}
+            className={nudgeCount > 0 ? 'animate-swipe-nudge' : undefined}
+            aria-hidden="true"
+          >
+            <svg
+              width="22"
+              height="13"
+              viewBox="0 0 22 13"
+              fill="none"
+              className="animate-swipe-chevron"
+              aria-hidden="true"
+            >
+              <path
+                d="M2.5 10.5L11 2.5L19.5 10.5"
+                stroke="#94A3B8"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </span>
+          <span
+            aria-hidden="true"
+            style={{
+              fontSize: '12.5px',
+              letterSpacing: '0.06em',
+              color: '#94A3B8',
+              fontWeight: 500,
+            }}
+          >
+            Swipe up
+          </span>
+        </button>
       </div>
     </div>
   );
