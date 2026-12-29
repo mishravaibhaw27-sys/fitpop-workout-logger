@@ -677,6 +677,7 @@ export function QuickLoggerSheet({
                           <div className="flex items-center justify-between text-xs font-bold">
                             <span>
                               {parseLocalDate(row.dateStr).toLocaleDateString('en-IN', {
+                                weekday: 'short',
                                 day: 'numeric',
                                 month: 'short',
                                 year: 'numeric',

@@ -3,6 +3,8 @@ export type MuscleGroup =
   | 'Back'
   | 'Legs'
   | 'Shoulders'
+  | 'Biceps'
+  | 'Triceps'
   | 'Arms'
   | 'Core';
 

@@ -32,6 +32,44 @@ export function formatFriendlyDate(dateStr: string): string {
   });
 }
 
+/** e.g. "Tuesday, 29 Dec 2026" */
+export function formatWeekdayDateLong(dateStr: string): string {
+  const d = parseLocalDate(dateStr);
+  const weekday = d.toLocaleDateString('en-IN', { weekday: 'long' });
+  const dayPart = d.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  return `${weekday}, ${dayPart}`;
+}
+
+/** e.g. "Tue, 29 Dec" (adds year if from a previous/different year) */
+export function formatWeekdayDateShort(dateStr: string): string {
+  const d = parseLocalDate(dateStr);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  const weekday = d.toLocaleDateString('en-IN', { weekday: 'short' });
+  const dayPart = d.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: sameYear ? undefined : 'numeric',
+  });
+  return `${weekday}, ${dayPart}`;
+}
+
+/** e.g. "Tuesday, 29 Dec" (adds year if from a previous/different year) */
+export function formatWeekdayDateMedium(dateStr: string): string {
+  const d = parseLocalDate(dateStr);
+  const sameYear = d.getFullYear() === new Date().getFullYear();
+  const weekday = d.toLocaleDateString('en-IN', { weekday: 'long' });
+  const dayPart = d.toLocaleDateString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    year: sameYear ? undefined : 'numeric',
+  });
+  return `${weekday}, ${dayPart}`;
+}
+
 export function formatMonthYear(year: number, monthIndex: number): string {
   return new Date(year, monthIndex, 1).toLocaleDateString('en-IN', {
     month: 'long',

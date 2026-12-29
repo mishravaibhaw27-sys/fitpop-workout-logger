@@ -271,16 +271,16 @@ export const SEEDED_EXERCISES: Exercise[] = [
     ],
   },
 
-  // ============ ARMS (5) ============
+  // ============ BICEPS (3) & TRICEPS (2) ============
   {
     id: 'bicep-curls',
     name: 'Bicep Curls',
-    muscleGroup: 'Arms',
+    muscleGroup: 'Biceps',
     animationKey: 'bicep_curl',
     defaultUnit: 'kg',
     tip: 'Pin elbows by your ribs and squeeze at the top.',
     aliases: [
-      'bicep curl', 'bicep curls', 'bicep', 'biceps', 'dumbbell curl', 'barbell curl', 'arm curl',
+      'bicep curl', 'bicep curls', 'bicep', 'biceps', 'dumbbell curl', 'barbell curl', 'arm curl', 'arms',
       'बाइसेप कर्ल', 'बाइसेप', 'बाइसेप्स', 'बाइसेप कर्ल्स', 'डंबल कर्ल', 'बाजू कर्ल',
       'biceps curl', 'bicep karl', 'curls', 'curl', 'db curl',
     ],
@@ -288,12 +288,12 @@ export const SEEDED_EXERCISES: Exercise[] = [
   {
     id: 'hammer-curls',
     name: 'Hammer Curls',
-    muscleGroup: 'Arms',
+    muscleGroup: 'Biceps',
     animationKey: 'hammer_curl',
     defaultUnit: 'kg',
     tip: 'Keep palms facing each other throughout the curl.',
     aliases: [
-      'hammer curl', 'hammer curls', 'neutral curl', 'db hammer curl',
+      'hammer curl', 'hammer curls', 'neutral curl', 'db hammer curl', 'biceps', 'arms',
       'हैमर कर्ल', 'हैमर कर्ल्स', 'हैमर',
       'hamer curl', 'hammer karl', 'hammer',
     ],
@@ -301,12 +301,12 @@ export const SEEDED_EXERCISES: Exercise[] = [
   {
     id: 'tricep-pushdown',
     name: 'Tricep Pushdown',
-    muscleGroup: 'Arms',
+    muscleGroup: 'Triceps',
     animationKey: 'tricep_pushdown',
     defaultUnit: 'kg',
     tip: 'Lock elbows at your sides and push fully down.',
     aliases: [
-      'tricep pushdown', 'triceps pushdown', 'rope pushdown', 'cable pushdown', 'tricep push down',
+      'tricep pushdown', 'triceps pushdown', 'rope pushdown', 'cable pushdown', 'tricep push down', 'arms',
       'ट्राइसेप पुशडाउन', 'ट्राइसेप्स पुशडाउन', 'ट्राइसेप', 'रोप पुशडाउन', 'पुशडाउन ट्राइसेप',
       'tricep', 'triceps', 'tricep cable', 'pushdown tricep',
     ],
@@ -314,12 +314,12 @@ export const SEEDED_EXERCISES: Exercise[] = [
   {
     id: 'skull-crushers',
     name: 'Skull Crushers',
-    muscleGroup: 'Arms',
+    muscleGroup: 'Triceps',
     animationKey: 'skull_crusher',
     defaultUnit: 'kg',
     tip: 'Lower bar carefully behind forehead and extend up.',
     aliases: [
-      'skull crusher', 'skull crushers', 'lying tricep extension', 'ez bar tricep',
+      'skull crusher', 'skull crushers', 'lying tricep extension', 'ez bar tricep', 'triceps', 'arms',
       'स्कल क्रशर', 'स्कल क्रशर्स', 'ट्राइसेप एक्सटेंशन',
       'skullcrusher', 'skullcrushers', 'tricep extension',
     ],
@@ -327,12 +327,12 @@ export const SEEDED_EXERCISES: Exercise[] = [
   {
     id: 'concentration-curl',
     name: 'Concentration Curl',
-    muscleGroup: 'Arms',
+    muscleGroup: 'Biceps',
     animationKey: 'concentration_curl',
     defaultUnit: 'kg',
     tip: 'Rest elbow on inner thigh for strict peak isolation.',
     aliases: [
-      'concentration curl', 'concentration curls', 'seated curl', 'isolation curl',
+      'concentration curl', 'concentration curls', 'seated curl', 'isolation curl', 'biceps', 'arms',
       'कंसंट्रेशन कर्ल', 'कन्सन्ट्रेशन कर्ल', 'सीटेड कर्ल',
       'single arm curl', 'db concentration curl',
     ],

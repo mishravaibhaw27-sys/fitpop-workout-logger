@@ -1,4 +1,7 @@
-import type { MuscleGroup } from '../types/workout';
+import type { Exercise, MuscleGroup } from '../types/workout';
+
+export type ResolvedMuscleGroup = Exclude<MuscleGroup, 'Arms'>;
+export type ProgressCategory = 'All' | ResolvedMuscleGroup;
 
 export interface MuscleTheme {
   id: MuscleGroup;
@@ -17,13 +20,19 @@ export interface MuscleTheme {
   emoji: string;
 }
 
-export const MUSCLE_ORDER: MuscleGroup[] = [
+export const MUSCLE_ORDER: ResolvedMuscleGroup[] = [
   'Chest',
   'Back',
-  'Legs',
+  'Biceps',
+  'Triceps',
   'Shoulders',
-  'Arms',
+  'Legs',
   'Core',
+];
+
+export const PROGRESS_CATEGORY_ORDER: ProgressCategory[] = [
+  'All',
+  ...MUSCLE_ORDER,
 ];
 
 export const MUSCLE_THEMES: Record<MuscleGroup, MuscleTheme> = {
@@ -58,6 +67,38 @@ export const MUSCLE_THEMES: Record<MuscleGroup, MuscleTheme> = {
     textDark: '#93C5FD',
     dot: '#2563EB',
     emoji: '⚡',
+  },
+  Biceps: {
+    id: 'Biceps',
+    label: 'Biceps',
+    hindiLabel: 'बाइसेप्स',
+    primary: '#EC4899',
+    secondary: '#F472B6',
+    gradient: 'linear-gradient(135deg, #DB2777 0%, #EC4899 100%)',
+    softLight: '#FDF2F8',
+    softDark: '#2B1825',
+    borderLight: '#FADAE9',
+    borderDark: '#47253B',
+    textLight: '#BE185D',
+    textDark: '#F9A8D4',
+    dot: '#EC4899',
+    emoji: '💪',
+  },
+  Triceps: {
+    id: 'Triceps',
+    label: 'Triceps',
+    hindiLabel: 'ट्राइसेप्स',
+    primary: '#0D9488',
+    secondary: '#2DD4BF',
+    gradient: 'linear-gradient(135deg, #0F766E 0%, #0D9488 100%)',
+    softLight: '#F0FDFA',
+    softDark: '#122726',
+    borderLight: '#CCFBF1',
+    borderDark: '#1C3F3D',
+    textLight: '#0F766E',
+    textDark: '#5EEAD4',
+    dot: '#0D9488',
+    emoji: '🦾',
   },
   Legs: {
     id: 'Legs',
@@ -124,6 +165,47 @@ export const MUSCLE_THEMES: Record<MuscleGroup, MuscleTheme> = {
     emoji: '⭐',
   },
 };
+
+const BICEPS_HINT_RE =
+  /(bicep|biceps|curl|curls|hammer|preacher|concentration|बाइसेप|बाइसेप्स|कर्ल|हैमर|कंसंट्रेशन)/i;
+const TRICEPS_HINT_RE =
+  /(tricep|triceps|pushdown|push\s*down|skull\s*crusher|skullcrusher|extension|kickback|dip|dips|ट्राइसेप|ट्राइसेप्स|स्कल|पुशडाउन|एक्सटेंशन)/i;
+
+/**
+ * Resolves an exercise into one or more concrete muscle categories.
+ * Legacy custom exercises tagged "Arms" are inferred as Biceps/Triceps by name/id/aliases,
+ * or returned under BOTH ['Biceps', 'Triceps'] if ambiguous so nothing disappears.
+ */
+export function resolveExerciseCategories(
+  ex: Pick<Exercise, 'id' | 'name' | 'muscleGroup' | 'animationKey' | 'aliases'>
+): ResolvedMuscleGroup[] {
+  if (ex.muscleGroup !== 'Arms') {
+    return [ex.muscleGroup];
+  }
+  const haystack = `${ex.id} ${ex.name} ${ex.animationKey} ${(ex.aliases || []).join(' ')}`;
+  const isBiceps = BICEPS_HINT_RE.test(haystack);
+  const isTriceps = TRICEPS_HINT_RE.test(haystack);
+  if (isBiceps && !isTriceps) return ['Biceps'];
+  if (isTriceps && !isBiceps) return ['Triceps'];
+  return ['Biceps', 'Triceps'];
+}
+
+/** Primary display muscle group label (turns legacy "Arms" into "Biceps" or "Triceps" when clear). */
+export function getDisplayMuscleGroup(
+  ex: Pick<Exercise, 'id' | 'name' | 'muscleGroup' | 'animationKey' | 'aliases'>
+): MuscleGroup {
+  if (ex.muscleGroup !== 'Arms') return ex.muscleGroup;
+  const resolved = resolveExerciseCategories(ex);
+  return resolved.length === 1 ? resolved[0] : 'Arms';
+}
+
+export function matchesMuscleCategory(
+  ex: Pick<Exercise, 'id' | 'name' | 'muscleGroup' | 'animationKey' | 'aliases'>,
+  category: ProgressCategory
+): boolean {
+  if (category === 'All') return true;
+  return resolveExerciseCategories(ex).includes(category);
+}
 
 export function getMuscleTheme(group: MuscleGroup): MuscleTheme {
   return MUSCLE_THEMES[group] || MUSCLE_THEMES.Chest;

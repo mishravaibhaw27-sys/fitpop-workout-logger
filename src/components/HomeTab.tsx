@@ -7,15 +7,20 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { MUSCLE_ORDER, getMuscleTheme } from '../data/muscleThemes';
+import {
+  MUSCLE_ORDER,
+  getMuscleTheme,
+  matchesMuscleCategory,
+  type ResolvedMuscleGroup,
+} from '../data/muscleThemes';
 import { useInViewRef } from '../hooks/useInView';
-import type { Exercise, MuscleGroup, ThemeMode, WorkoutLog } from '../types/workout';
+import type { Exercise, ThemeMode, WorkoutLog } from '../types/workout';
 import { getTodayStr } from '../utils/date';
 import { triggerHaptic } from '../utils/haptics';
 import { scoreExerciseMatch, smartSortScore } from '../utils/search';
 import { ExerciseCartoon } from './ExerciseCartoon';
 
-type ChipFilter = 'Top Used' | 'All' | MuscleGroup;
+type ChipFilter = 'Top Used' | 'All' | ResolvedMuscleGroup;
 
 interface ExerciseCardProps {
   exercise: Exercise;
@@ -184,7 +189,7 @@ export function HomeTab({
           list = [...used, ...rest];
         }
       } else if (selectedChip !== 'All') {
-        list = list.filter((e) => e.muscleGroup === selectedChip);
+        list = list.filter((e) => matchesMuscleCategory(e, selectedChip));
         list.sort((a, b) => smartSortScore(b) - smartSortScore(a) || a.name.localeCompare(b.name));
       } else {
         list.sort((a, b) => smartSortScore(b) - smartSortScore(a) || a.name.localeCompare(b.name));

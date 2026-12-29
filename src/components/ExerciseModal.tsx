@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Trash2, X } from 'lucide-react';
 import { ANIMATION_TEMPLATE_OPTIONS } from '../data/exercises';
-import { MUSCLE_ORDER, getMuscleTheme } from '../data/muscleThemes';
+import { MUSCLE_ORDER, getDisplayMuscleGroup, getMuscleTheme } from '../data/muscleThemes';
 import type { AnimationKey, Exercise, MuscleGroup, ThemeMode } from '../types/workout';
 import { createId } from '../utils/date';
 import { triggerHaptic } from '../utils/haptics';
@@ -42,7 +42,8 @@ export function ExerciseModal({
     if (editingExercise) {
       setName(editingExercise.name);
       setAliasesText(editingExercise.aliases.join(', '));
-      setMuscleGroup(editingExercise.muscleGroup);
+      const displayGroup = getDisplayMuscleGroup(editingExercise);
+      setMuscleGroup(displayGroup === 'Arms' ? 'Biceps' : displayGroup);
       setAnimationKey(editingExercise.animationKey);
       setGifUrl(editingExercise.gifUrl ?? '');
       setIsBodyweight(Boolean(editingExercise.isBodyweight));
