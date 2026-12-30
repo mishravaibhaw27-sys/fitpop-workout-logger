@@ -1,5 +1,5 @@
-import { memo, useEffect, useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { motion } from 'framer-motion';
 import {
   ArrowDown,
   ArrowUp,
@@ -79,6 +79,86 @@ const SessionTimer = memo(function SessionTimer({
   );
 });
 
+const RestTimerBanner = memo(function RestTimerBanner({
+  trigger,
+}: {
+  trigger: number;
+}) {
+  const [active, setActive] = useState(false);
+  const [mode, setMode] = useState<'60' | '90' | 'up'>('60');
+  const [sec, setSec] = useState(0);
+  const lastTriggerRef = useRef(0);
+
+  useEffect(() => {
+    if (trigger === 0) {
+      lastTriggerRef.current = 0;
+      setActive(false);
+      setSec(0);
+      return;
+    }
+    if (trigger === lastTriggerRef.current) return;
+    lastTriggerRef.current = trigger;
+    setSec(mode === 'up' ? 0 : Number(mode));
+    setActive(true);
+  }, [trigger, mode]);
+
+  useEffect(() => {
+    if (!active) return;
+    const id = window.setInterval(() => {
+      setSec((prev) => {
+        if (mode === 'up') return prev + 1;
+        if (prev <= 1) {
+          setActive(false);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [active, mode]);
+
+  if (!active) return null;
+
+  return (
+    <div
+      className="surface-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 border-l-4"
+      style={{ borderLeftColor: '#0EA5E9' }}
+    >
+      <div className="flex items-center gap-2">
+        <Timer className="w-4.5 h-4.5 text-sky-500" />
+        <span className="font-display text-[15px] font-bold tabular-nums">
+          Rest: {formatDuration(sec)}
+        </span>
+      </div>
+      <div className="flex items-center gap-1">
+        {(['60', '90', 'up'] as const).map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => {
+              setMode(m);
+              setSec(m === 'up' ? 0 : Number(m));
+            }}
+            className={`px-2 py-1 rounded-lg text-[11px] font-bold ${
+              mode === m ? 'bg-sky-500 text-white' : 'surface-soft'
+            }`}
+          >
+            {m === 'up' ? 'Up' : `${m}s`}
+          </button>
+        ))}
+        <button
+          type="button"
+          onClick={() => setActive(false)}
+          className="w-7 h-7 rounded-full surface-soft flex items-center justify-center ml-1"
+          aria-label="Dismiss rest timer"
+        >
+          <X className="w-3.5 h-3.5" />
+        </button>
+      </div>
+    </div>
+  );
+});
+
 function AnimatedSetCheck({ checked }: { checked: boolean }) {
   return (
     <svg viewBox="0 0 24 24" className="w-5 h-5" fill="none">
@@ -126,10 +206,8 @@ export function SessionTab({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [pickerSearch, setPickerSearch] = useState('');
 
-  // Rest timer (optional & dismissible)
-  const [restActive, setRestActive] = useState(false);
-  const [restMode, setRestMode] = useState<'60' | '90' | 'up'>('60');
-  const [restSec, setRestSec] = useState(0);
+  // Isolated rest timer trigger (ticking state lives strictly inside RestTimerBanner leaf!)
+  const [restTrigger, setRestTrigger] = useState(0);
 
   // Confirm dialogs & summary sheets
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
@@ -146,22 +224,6 @@ export function SessionTab({
     () => sessions.find((s) => s.id === selectedSessionId) ?? null,
     [sessions, selectedSessionId]
   );
-
-  // Rest timer ticking
-  useEffect(() => {
-    if (!restActive) return;
-    const id = window.setInterval(() => {
-      setRestSec((prev) => {
-        if (restMode === 'up') return prev + 1;
-        if (prev <= 1) {
-          setRestActive(false);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [restActive, restMode]);
 
   const sortedExercises = useMemo(
     () =>
@@ -201,7 +263,7 @@ export function SessionTab({
     onUpdateDraft(draft, true);
     setTitleInput('');
     setSubTab('live');
-    setRestActive(false);
+    setRestTrigger(0);
   };
 
   const addExerciseToDraft = (ex: Exercise) => {
@@ -258,9 +320,7 @@ export function SessionTab({
       completedAt: nextDone ? new Date().toISOString() : null,
     }, true);
     if (nextDone) {
-      // Gently offer rest timer
-      setRestSec(restMode === 'up' ? 0 : Number(restMode));
-      setRestActive(true);
+      setRestTrigger((n) => n + 1);
     }
   };
 
@@ -347,7 +407,7 @@ export function SessionTab({
     playSoftConfirm();
     onSaveSession(saved);
     onUpdateDraft(null, true);
-    setRestActive(false);
+    setRestTrigger(0);
     setUncheckedFinishOpen(false);
     setCompletedSummary(saved);
   };
@@ -567,50 +627,8 @@ export function SessionTab({
           ) : (
             /* B. LIVE SESSION RUNNING */
             <div className="space-y-3.5">
-              {/* Optional Dismissible Rest Timer */}
-              <AnimatePresence>
-                {restActive && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -12, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -10, scale: 0.96 }}
-                    className="surface-card rounded-2xl px-3.5 py-2.5 flex items-center justify-between gap-2 border-l-4"
-                    style={{ borderLeftColor: '#0EA5E9' }}
-                  >
-                    <div className="flex items-center gap-2">
-                      <Timer className="w-4.5 h-4.5 text-sky-500" />
-                      <span className="font-display text-[15px] font-bold tabular-nums">
-                        Rest: {formatDuration(restSec)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      {(['60', '90', 'up'] as const).map((m) => (
-                        <button
-                          key={m}
-                          type="button"
-                          onClick={() => {
-                            setRestMode(m);
-                            setRestSec(m === 'up' ? 0 : Number(m));
-                          }}
-                          className={`px-2 py-1 rounded-lg text-[11px] font-bold ${
-                            restMode === m ? 'bg-sky-500 text-white' : 'surface-soft'
-                          }`}
-                        >
-                          {m === 'up' ? 'Up' : `${m}s`}
-                        </button>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => setRestActive(false)}
-                        className="w-7 h-7 rounded-full surface-soft flex items-center justify-center ml-1"
-                        aria-label="Dismiss rest timer"
-                      >
-                        <X className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {/* Isolated Rest Timer (ticks never re-render SessionTab!) */}
+              <RestTimerBanner trigger={restTrigger} />
 
               {/* Exercises inside active session */}
               {activeDraft.exercises.length === 0 ? (
@@ -1126,7 +1144,7 @@ export function SessionTab({
               type="button"
               onClick={() => {
                 onUpdateDraft(null, true);
-                setRestActive(false);
+                setRestTrigger(0);
                 setCancelConfirmOpen(false);
               }}
               className="min-h-[46px] rounded-2xl bg-rose-600 text-white font-bold text-sm"

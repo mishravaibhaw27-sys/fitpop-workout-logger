@@ -61,7 +61,7 @@ const ExerciseCard = memo(function ExerciseCard({
           onQuickLog(ex);
         }
       }}
-      className={`surface-card gpu-card observe-anim ${inView ? 'in-view' : ''} rounded-[26px] p-2.5 flex flex-col justify-between cursor-pointer`}
+      className={`surface-card virtual-card observe-anim ${inView ? 'in-view' : ''} rounded-[26px] p-2.5 flex flex-col justify-between cursor-pointer`}
     >
       {/* Clean unobstructed studio-lit stage (zero overlays, zero corner dots) */}
       <ExerciseStageBackdrop

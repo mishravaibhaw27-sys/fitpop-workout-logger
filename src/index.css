@@ -201,9 +201,16 @@ html.scrolling-bars-hidden .bottom-nav-shell nav {
   padding-bottom: calc(104px + env(safe-area-inset-bottom, 0px));
 }
 
-/* Safe strict containment on fixed-size card/stage boxes (no content-visibility scroll jumps) */
+/* Safe strict containment on fixed-size card/stage boxes */
 .gpu-card {
   contain: layout style paint;
+}
+
+/* Skip off-screen layout & paint across 100+ Workouts cards (with intrinsic height fallback) */
+.virtual-card {
+  contain: layout style paint;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 228px;
 }
 
 .pt-safe {
@@ -401,12 +408,25 @@ input[type='range'].fitpop-slider::-moz-range-thumb {
    ========================================================= */
 .cartoon-svg .anim {
   transform-box: view-box;
-  animation-timing-function: cubic-bezier(0.45, 0.05, 0.25, 1);
+  transition: none !important;
+  animation-timing-function: cubic-bezier(0.37, 0, 0.2, 1);
+  animation-delay: -0.75s; /* Crisp mid-rep recognizable pose when paused */
 }
 
-/* Pause off-screen cards, hidden tabs, overlays, and explicit pause toggle */
+/* Promote ONLY the single visible Hero / Detail rig onto its own GPU layer (never 100+ thumbnails!) */
+.cartoon-svg[data-hero='true'] .anim,
+.cartoon-svg[data-hero='true'] .muscle-highlight {
+  will-change: transform, opacity;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+  animation-delay: 0s;
+}
+
+/* Pause off-screen cards, hidden tabs, active touch-scrolling thumbnails, overlays, and explicit pause toggle */
 .observe-anim:not(.in-view) .cartoon-svg .anim,
 .observe-anim:not(.in-view) .cartoon-svg .muscle-highlight,
+html.is-scrolling #app-shell .cartoon-svg .anim,
+html.is-scrolling #app-shell .cartoon-svg .muscle-highlight,
 html.page-hidden .cartoon-svg .anim,
 html.page-hidden .cartoon-svg .muscle-highlight,
 html.overlay-is-open #app-shell .cartoon-svg,
@@ -422,7 +442,9 @@ html.overlay-is-open #app-shell .cartoon-svg *,
   50%, 66% { opacity: 0.26; }
 }
 .cartoon-svg .muscle-highlight {
-  animation: muscleFlatHighlight calc(1.55s * var(--tempo-scale, 1)) ease-in-out infinite;
+  transition: none !important;
+  animation: muscleFlatHighlight calc(2.2s * var(--tempo-scale, 1)) ease-in-out infinite;
+  animation-delay: -0.75s;
 }
 
 @keyframes animPressUpDown {
@@ -568,35 +590,39 @@ html.overlay-is-open #app-shell .cartoon-svg *,
   50% { opacity: 0.18; transform: scaleX(1.06); }
 }
 
-.anim-press { animation: animPressUpDown calc(1.55s * var(--tempo-scale, 1)) infinite; }
-.anim-press-sm { animation: animPressUpDownSmall calc(1.55s * var(--tempo-scale, 1)) infinite; }
-.anim-pulldown { animation: animPullDownBar calc(1.6s * var(--tempo-scale, 1)) infinite; }
-.anim-pullup { animation: animBodyPullUp calc(1.65s * var(--tempo-scale, 1)) infinite; }
-.anim-pushup { animation: animPushupBody calc(1.5s * var(--tempo-scale, 1)) infinite; }
-.anim-squat { animation: animSquatDrop calc(1.65s * var(--tempo-scale, 1)) infinite; }
-.anim-lunge { animation: animLungeDrop calc(1.6s * var(--tempo-scale, 1)) infinite; }
-.anim-deadlift { animation: animDeadliftPull calc(1.7s * var(--tempo-scale, 1)) infinite; }
-.anim-row { animation: animRowPull calc(1.5s * var(--tempo-scale, 1)) infinite; }
-.anim-seated-row { animation: animSeatedRowPull calc(1.55s * var(--tempo-scale, 1)) infinite; }
-.anim-leg-press { animation: animLegPressPush calc(1.65s * var(--tempo-scale, 1)) infinite; }
-.anim-fly-l { animation: animFlyCloseL calc(1.6s * var(--tempo-scale, 1)) infinite; }
-.anim-fly-r { animation: animFlyCloseR calc(1.6s * var(--tempo-scale, 1)) infinite; }
-.anim-cable-l { animation: animCableFlyL calc(1.6s * var(--tempo-scale, 1)) infinite; }
-.anim-cable-r { animation: animCableFlyR calc(1.6s * var(--tempo-scale, 1)) infinite; }
-.anim-curl { animation: animCurlArm calc(1.45s * var(--tempo-scale, 1)) infinite; }
-.anim-curl-alt { animation: animCurlArmAlt calc(1.45s * var(--tempo-scale, 1)) infinite; }
-.anim-lat-l { animation: animLatRaiseL calc(1.55s * var(--tempo-scale, 1)) infinite; }
-.anim-lat-r { animation: animLatRaiseR calc(1.55s * var(--tempo-scale, 1)) infinite; }
-.anim-front-raise { animation: animFrontRaise calc(1.55s * var(--tempo-scale, 1)) infinite; }
-.anim-tricep { animation: animTricepPush calc(1.45s * var(--tempo-scale, 1)) infinite; }
-.anim-skull { animation: animSkullCrush calc(1.55s * var(--tempo-scale, 1)) infinite; }
-.anim-hinge { animation: animHingeTorso calc(1.7s * var(--tempo-scale, 1)) infinite; }
-.anim-crunch { animation: animCrunchUp calc(1.5s * var(--tempo-scale, 1)) infinite; }
-.anim-leg-lift { animation: animLegLiftUp calc(1.65s * var(--tempo-scale, 1)) infinite; }
-.anim-leg-curl { animation: animLegCurlSwing calc(1.55s * var(--tempo-scale, 1)) infinite; }
-.anim-shimmer { animation: animCoreShimmer calc(1.3s * var(--tempo-scale, 1)) ease-in-out infinite; }
-.anim-breath { animation: animBreath calc(1.6s * var(--tempo-scale, 1)) ease-in-out infinite; }
-.anim-shadow { animation: animFloorShadow calc(1.55s * var(--tempo-scale, 1)) ease-in-out infinite; transform-origin: center; }
+.anim-press { animation: animPressUpDown calc(2.2s * var(--tempo-scale, 1)) infinite; }
+.anim-press-sm { animation: animPressUpDownSmall calc(2.2s * var(--tempo-scale, 1)) infinite; }
+.anim-pulldown { animation: animPullDownBar calc(2.3s * var(--tempo-scale, 1)) infinite; }
+.anim-pullup { animation: animBodyPullUp calc(2.4s * var(--tempo-scale, 1)) infinite; }
+.anim-pushup { animation: animPushupBody calc(2.1s * var(--tempo-scale, 1)) infinite; }
+.anim-squat { animation: animSquatDrop calc(2.4s * var(--tempo-scale, 1)) infinite; }
+.anim-lunge { animation: animLungeDrop calc(2.3s * var(--tempo-scale, 1)) infinite; }
+.anim-deadlift { animation: animDeadliftPull calc(2.5s * var(--tempo-scale, 1)) infinite; }
+.anim-row { animation: animRowPull calc(2.1s * var(--tempo-scale, 1)) infinite; }
+.anim-seated-row { animation: animSeatedRowPull calc(2.2s * var(--tempo-scale, 1)) infinite; }
+.anim-leg-press { animation: animLegPressPush calc(2.4s * var(--tempo-scale, 1)) infinite; }
+.anim-fly-l { animation: animFlyCloseL calc(2.3s * var(--tempo-scale, 1)) infinite; }
+.anim-fly-r { animation: animFlyCloseR calc(2.3s * var(--tempo-scale, 1)) infinite; }
+.anim-cable-l { animation: animCableFlyL calc(2.3s * var(--tempo-scale, 1)) infinite; }
+.anim-cable-r { animation: animCableFlyR calc(2.3s * var(--tempo-scale, 1)) infinite; }
+.anim-curl { animation: animCurlArm calc(2.1s * var(--tempo-scale, 1)) infinite; }
+.anim-curl-alt { animation: animCurlArmAlt calc(2.1s * var(--tempo-scale, 1)) infinite; }
+.anim-lat-l { animation: animLatRaiseL calc(2.2s * var(--tempo-scale, 1)) infinite; }
+.anim-lat-r { animation: animLatRaiseR calc(2.2s * var(--tempo-scale, 1)) infinite; }
+.anim-front-raise { animation: animFrontRaise calc(2.2s * var(--tempo-scale, 1)) infinite; }
+.anim-tricep { animation: animTricepPush calc(2.1s * var(--tempo-scale, 1)) infinite; }
+.anim-skull { animation: animSkullCrush calc(2.2s * var(--tempo-scale, 1)) infinite; }
+.anim-hinge { animation: animHingeTorso calc(2.5s * var(--tempo-scale, 1)) infinite; }
+.anim-crunch { animation: animCrunchUp calc(2.2s * var(--tempo-scale, 1)) infinite; }
+.anim-leg-lift { animation: animLegLiftUp calc(2.4s * var(--tempo-scale, 1)) infinite; }
+.anim-leg-curl { animation: animLegCurlSwing calc(2.2s * var(--tempo-scale, 1)) infinite; }
+.anim-shimmer { animation: animCoreShimmer calc(2.0s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-breath { animation: animBreath calc(2.4s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-shadow {
+  animation: animFloorShadow calc(2.2s * var(--tempo-scale, 1)) ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .cartoon-svg .anim,

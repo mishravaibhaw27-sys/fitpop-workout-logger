@@ -10,6 +10,7 @@ interface ExerciseCartoonProps {
   className?: string;
   paused?: boolean;
   speed?: 0.5 | 1;
+  isHero?: boolean;
 }
 
 const SKIN = '#F6C7A3';
@@ -914,6 +915,7 @@ export const ExerciseCartoon = memo(function ExerciseCartoon({
   className = '',
   paused = false,
   speed = 1,
+  isHero = false,
 }: ExerciseCartoonProps) {
   const theme = getMuscleTheme(muscleGroup);
   const [imgFailed, setImgFailed] = useState(false);
@@ -946,6 +948,7 @@ export const ExerciseCartoon = memo(function ExerciseCartoon({
       role="img"
       aria-label={alt}
       data-paused={paused ? 'true' : 'false'}
+      data-hero={isHero ? 'true' : 'false'}
       style={{ ['--tempo-scale' as string]: tempoScale }}
     >
       {/* Crisp flat color/opacity active-muscle highlight (NO glow filter) */}

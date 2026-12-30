@@ -45,17 +45,19 @@ export const ExerciseStageBackdrop = memo(function ExerciseStageBackdrop({
   const isFloor = FLOOR_KEYS.has(animationKey);
   const isHanging = HANGING_KEYS.has(animationKey);
 
-  const ringShadow = isDark
-    ? 'inset 0 0 0 1px rgba(255, 255, 255, 0.06)'
-    : 'inset 0 0 0 1px rgba(16, 24, 40, 0.05)';
+  const ringBorder = isDark
+    ? '1px solid rgba(255, 255, 255, 0.06)'
+    : '1px solid rgba(16, 24, 40, 0.05)';
 
   if (variant === 'thumb') {
     return (
       <div
         className={`relative overflow-hidden flex items-center justify-center ${className}`}
         style={{
-          background: `radial-gradient(circle at 50% 42%, ${isDark ? stage.arch : '#FFFFFF'} 0%, ${stage.bottom} 88%)`,
-          boxShadow: ringShadow,
+          backgroundColor: stage.bottom,
+          border: ringBorder,
+          contain: 'layout style paint',
+          isolation: 'isolate',
         }}
       >
         <ExerciseCartoon
@@ -65,6 +67,7 @@ export const ExerciseStageBackdrop = memo(function ExerciseStageBackdrop({
           alt={alt}
           paused={paused}
           speed={speed}
+          isHero={false}
           className={`relative z-10 ${cartoonClassName}`}
         />
       </div>
@@ -75,8 +78,10 @@ export const ExerciseStageBackdrop = memo(function ExerciseStageBackdrop({
     <div
       className={`relative overflow-hidden flex items-center justify-center ${className}`}
       style={{
-        background: `linear-gradient(180deg, ${stage.top} 0%, ${stage.bottom} 100%)`,
-        boxShadow: ringShadow,
+        backgroundColor: stage.top,
+        border: ringBorder,
+        contain: 'layout style paint',
+        isolation: 'isolate',
       }}
     >
       {/* Static Flat Vector Gym Studio Scene (ZERO animation overhead, ZERO blur/filter) */}
@@ -178,6 +183,7 @@ export const ExerciseStageBackdrop = memo(function ExerciseStageBackdrop({
         alt={alt}
         paused={paused}
         speed={speed}
+        isHero={variant === 'detail'}
         className={`relative z-10 ${cartoonClassName}`}
       />
 
