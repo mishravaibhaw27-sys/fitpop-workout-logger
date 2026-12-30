@@ -1,82 +1,66 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 
-const MAX_LIVE_THUMBNAILS = 4;
+export type InViewPreset = 'grid' | 'row';
 
-interface ObservedEntry {
-  cb: (live: boolean) => void;
-  ratio: number;
-  lastLive: boolean;
+// Two tiny shared singleton observers (zero per-card observers, zero max cap, zero React setState!).
+// - 'grid': ~2 extra rows (3–4 cards) above & below viewport
+// - 'row':  ~2–3 compact rows above & below viewport
+const PRESET_MARGINS: Record<InViewPreset, string> = {
+  grid: '420px 0px 420px 0px',
+  row: '260px 0px 260px 0px',
+};
+
+const observers: Partial<Record<InViewPreset, IntersectionObserver>> = {};
+
+function applyPlaybackState(el: Element, active: boolean): void {
+  el.classList.toggle('in-view', active);
+  el.setAttribute('data-anim', active ? 'running' : 'paused');
 }
 
-let sharedObserver: IntersectionObserver | null = null;
-const observedMap = new Map<Element, ObservedEntry>();
-
-function reconcileLiveSet(): void {
-  // Select up to MAX_LIVE_THUMBNAILS visible elements with highest intersectionRatio
-  const candidates: Array<[Element, ObservedEntry]> = [];
-  for (const [el, meta] of observedMap.entries()) {
-    if (meta.ratio >= 0.35) {
-      candidates.push([el, meta]);
-    }
-  }
-  candidates.sort((a, b) => b[1].ratio - a[1].ratio);
-
-  const allowed = new Set<Element>();
-  for (let i = 0; i < Math.min(MAX_LIVE_THUMBNAILS, candidates.length); i++) {
-    allowed.add(candidates[i][0]);
-  }
-
-  for (const [el, meta] of observedMap.entries()) {
-    const nextLive = allowed.has(el);
-    if (nextLive !== meta.lastLive) {
-      meta.lastLive = nextLive;
-      meta.cb(nextLive);
-    }
-  }
-}
-
-function getSharedObserver(): IntersectionObserver | null {
+function getSharedObserver(preset: InViewPreset): IntersectionObserver | null {
   if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') {
     return null;
   }
-  if (!sharedObserver) {
-    sharedObserver = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const meta = observedMap.get(entry.target);
-          if (!meta) continue;
-          meta.ratio = entry.isIntersecting ? entry.intersectionRatio : 0;
-        }
-        reconcileLiveSet();
-      },
-      { rootMargin: '0px', threshold: [0, 0.35, 0.75] }
-    );
-  }
-  return sharedObserver;
+  const existing = observers[preset];
+  if (existing) return existing;
+
+  const obs = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        applyPlaybackState(entry.target, entry.isIntersecting);
+      }
+    },
+    {
+      rootMargin: PRESET_MARGINS[preset],
+      threshold: 0.01,
+    }
+  );
+  observers[preset] = obs;
+  return obs;
 }
 
-export function useInViewRef<T extends HTMLElement>() {
+/**
+ * Attaches an element to the shared singleton IntersectionObserver for `preset` ('grid' | 'row').
+ * Toggles `.in-view` and `data-anim="running" | "paused"` directly on the DOM node —
+ * ZERO React setState re-renders while scrolling, and NO simultaneous live cap.
+ */
+export function useInViewRef<T extends HTMLElement>(preset: InViewPreset = 'grid') {
   const ref = useRef<T | null>(null);
-  // Start paused so initial mount of 167 cards doesn't burst all rigs simultaneously
-  const [inView, setInView] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const obs = getSharedObserver();
+    const obs = getSharedObserver(preset);
     if (!obs) {
-      setInView(true);
+      applyPlaybackState(el, true);
       return;
     }
 
-    observedMap.set(el, { cb: setInView, ratio: 0, lastLive: false });
     obs.observe(el);
     return () => {
       obs.unobserve(el);
-      observedMap.delete(el);
-      reconcileLiveSet();
     };
-  }, []);
+  }, [preset]);
 
-  return { ref, inView };
+  return ref;
 }

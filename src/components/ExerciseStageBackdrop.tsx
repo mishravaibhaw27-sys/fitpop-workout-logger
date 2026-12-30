@@ -1,5 +1,6 @@
 import { memo, type ReactNode } from 'react';
 import { getMuscleTheme } from '../data/muscleThemes';
+import { useInViewRef } from '../hooks/useInView';
 import type { AnimationKey, MuscleGroup } from '../types/workout';
 import { ExerciseCartoon } from './ExerciseCartoon';
 
@@ -26,6 +27,60 @@ const HANGING_KEYS = new Set<AnimationKey>([
   'hanging_leg_raise',
 ]);
 
+const ThumbStage = memo(function ThumbStage({
+  animationKey,
+  muscleGroup,
+  isDark,
+  gifUrl,
+  alt,
+  paused,
+  speed,
+  className,
+  cartoonClassName,
+}: {
+  animationKey: AnimationKey;
+  muscleGroup: MuscleGroup;
+  isDark: boolean;
+  gifUrl?: string;
+  alt: string;
+  paused: boolean;
+  speed: 0.5 | 1;
+  className: string;
+  cartoonClassName: string;
+}) {
+  const ref = useInViewRef<HTMLDivElement>('row');
+  const mTheme = getMuscleTheme(muscleGroup);
+  const stage = isDark ? mTheme.stageDark : mTheme.stageLight;
+  const ringBorder = isDark
+    ? '1px solid rgba(255, 255, 255, 0.06)'
+    : '1px solid rgba(16, 24, 40, 0.05)';
+
+  return (
+    <div
+      ref={ref}
+      data-anim="running"
+      className={`relative overflow-hidden flex items-center justify-center observe-anim in-view ${className}`}
+      style={{
+        backgroundColor: stage.bottom,
+        border: ringBorder,
+        contain: 'layout style paint',
+        isolation: 'isolate',
+      }}
+    >
+      <ExerciseCartoon
+        animationKey={animationKey}
+        muscleGroup={muscleGroup}
+        gifUrl={gifUrl}
+        alt={alt}
+        paused={paused}
+        speed={speed}
+        isHero={false}
+        className={`relative z-10 ${cartoonClassName}`}
+      />
+    </div>
+  );
+});
+
 export const ExerciseStageBackdrop = memo(function ExerciseStageBackdrop({
   animationKey,
   muscleGroup,
@@ -51,26 +106,17 @@ export const ExerciseStageBackdrop = memo(function ExerciseStageBackdrop({
 
   if (variant === 'thumb') {
     return (
-      <div
-        className={`relative overflow-hidden flex items-center justify-center ${className}`}
-        style={{
-          backgroundColor: stage.bottom,
-          border: ringBorder,
-          contain: 'layout style paint',
-          isolation: 'isolate',
-        }}
-      >
-        <ExerciseCartoon
-          animationKey={animationKey}
-          muscleGroup={muscleGroup}
-          gifUrl={gifUrl}
-          alt={alt}
-          paused={paused}
-          speed={speed}
-          isHero={false}
-          className={`relative z-10 ${cartoonClassName}`}
-        />
-      </div>
+      <ThumbStage
+        animationKey={animationKey}
+        muscleGroup={muscleGroup}
+        isDark={isDark}
+        gifUrl={gifUrl}
+        alt={alt}
+        paused={paused}
+        speed={speed}
+        className={className}
+        cartoonClassName={cartoonClassName}
+      />
     );
   }
 

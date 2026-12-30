@@ -206,11 +206,15 @@ html.scrolling-bars-hidden .bottom-nav-shell nav {
   contain: layout style paint;
 }
 
-/* Skip off-screen layout & paint across 100+ Workouts cards (with intrinsic height fallback) */
+/* Skip off-screen layout & paint across 100+ Workouts cards, but keep buffered in-view cards painted */
 .virtual-card {
   contain: layout style paint;
   content-visibility: auto;
   contain-intrinsic-size: auto 228px;
+}
+
+.virtual-card.in-view {
+  content-visibility: visible;
 }
 
 .pt-safe {
@@ -422,11 +426,11 @@ input[type='range'].fitpop-slider::-moz-range-thumb {
   animation-delay: 0s;
 }
 
-/* Pause off-screen cards, hidden tabs, active touch-scrolling thumbnails, overlays, and explicit pause toggle */
+/* Pause far off-buffer cards, hidden tabs, overlays, and explicit pause toggle (keeps running while scrolling!) */
 .observe-anim:not(.in-view) .cartoon-svg .anim,
 .observe-anim:not(.in-view) .cartoon-svg .muscle-highlight,
-html.is-scrolling #app-shell .cartoon-svg .anim,
-html.is-scrolling #app-shell .cartoon-svg .muscle-highlight,
+[data-anim='paused'] .cartoon-svg .anim,
+[data-anim='paused'] .cartoon-svg .muscle-highlight,
 html.page-hidden .cartoon-svg .anim,
 html.page-hidden .cartoon-svg .muscle-highlight,
 html.overlay-is-open #app-shell .cartoon-svg,

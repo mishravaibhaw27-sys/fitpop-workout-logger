@@ -35,7 +35,7 @@ const ExerciseCard = memo(function ExerciseCard({
   isDark,
   onQuickLog,
 }: ExerciseCardProps) {
-  const { ref, inView } = useInViewRef<HTMLDivElement>();
+  const ref = useInViewRef<HTMLDivElement>('grid');
   const mTheme = getMuscleTheme(ex.muscleGroup);
 
   const metaLine = lastLog
@@ -50,6 +50,7 @@ const ExerciseCard = memo(function ExerciseCard({
     <div
       ref={ref}
       id={`exercise-card-${ex.id}`}
+      data-anim="running"
       onClick={() => {
         onQuickLog(ex);
       }}
@@ -61,7 +62,7 @@ const ExerciseCard = memo(function ExerciseCard({
           onQuickLog(ex);
         }
       }}
-      className={`surface-card virtual-card observe-anim ${inView ? 'in-view' : ''} rounded-[26px] p-2.5 flex flex-col justify-between cursor-pointer`}
+      className="surface-card virtual-card observe-anim in-view rounded-[26px] p-2.5 flex flex-col justify-between cursor-pointer"
     >
       {/* Clean unobstructed studio-lit stage (zero overlays, zero corner dots) */}
       <ExerciseStageBackdrop
