@@ -88,6 +88,49 @@ export type VoiceLang = 'hi-IN' | 'en-IN';
 export type ThemeMode = 'light' | 'dark';
 export type AppTab = 'workouts' | 'session' | 'plan' | 'guide' | 'progress' | 'calendar' | 'backup';
 
+export type BodyTypeId =
+  | 'ectomorph'
+  | 'ecto_mesomorph'
+  | 'mesomorph'
+  | 'meso_endomorph'
+  | 'endomorph'
+  | 'ecto_endomorph';
+
+export type AppLocale = 'en-US' | 'en-GB' | 'hi' | 'hi-Latn' | 'zh-CN' | 'ja';
+
+export type DietMealSlot = 'morning' | 'afternoon' | 'evening' | 'night';
+export type DietGoalType = 'fat_loss' | 'maintain' | 'muscle_gain';
+export type DietActivityLevel = 'low' | 'moderate' | 'active' | 'very_active';
+export type DietPreference = 'veg' | 'eggetarian' | 'non_veg';
+
+export interface DietGoals {
+  goal: DietGoalType;
+  activity: DietActivityLevel;
+  dietPref: DietPreference;
+  customTargetKcal?: number | null;
+}
+
+export interface DietLogItem {
+  id: string;
+  foodId?: string;
+  mealSlot: DietMealSlot;
+  name: string;
+  servingLabel: string;
+  qty: number;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  isCustom?: boolean;
+}
+
+export interface DietDayLog {
+  items: DietLogItem[];
+  waterGlasses: number;
+}
+
+export type DietLogsMap = Record<string, DietDayLog>;
+
 export interface BodyProfile {
   weightKg: number | null;
   weightUnit: WeightUnit;
@@ -96,6 +139,7 @@ export interface BodyProfile {
   age?: number | null;
   sex?: 'male' | 'female' | null;
   bodyFatPct?: number | null;
+  bodyType?: BodyTypeId | null;
 }
 
 export interface Exercise {
@@ -313,6 +357,9 @@ export interface BackupPayload {
   fixedWeeklyRoutineOverride?: WeeklyRoutine | null;
   activeWeeklyRoutineId?: string | null;
   bodyProfile?: BodyProfile | null;
+  dietGoals?: DietGoals | null;
+  dietLogs?: DietLogsMap | null;
+  appLanguage?: AppLocale | null;
   settings: AppSettings;
 }
 

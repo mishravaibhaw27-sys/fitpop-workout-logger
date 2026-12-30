@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronUp, Ruler, Scale, Check, Trash2 } from 'lucide-react';
+import { ChevronDown, ChevronRight, ChevronUp, PersonStanding, Ruler, Scale, Check, Trash2 } from 'lucide-react';
+import { getBodyTypeInfo } from '../data/bodyTypes';
 import type { BodyProfile, HeightUnit, ThemeMode, WeightUnit } from '../types/workout';
 import {
   DEFAULT_BODY_PROFILE,
@@ -13,6 +14,7 @@ interface BodyProfilePanelProps {
   theme: ThemeMode;
   onSave: (next: BodyProfile) => void;
   onSaved?: () => void;
+  onOpenBodyTypeGuide?: () => void;
   compact?: boolean;
 }
 
@@ -39,6 +41,7 @@ export function BodyProfilePanel({
   theme,
   onSave,
   onSaved,
+  onOpenBodyTypeGuide,
   compact = false,
 }: BodyProfilePanelProps) {
   const isDark = theme === 'dark';
@@ -220,6 +223,7 @@ export function BodyProfilePanel({
       age: parsedAge,
       sex,
       bodyFatPct: parsedBodyFat,
+      bodyType: profile.bodyType ?? null,
     });
     onSave(normalized);
     setJustSaved(true);
@@ -244,7 +248,10 @@ export function BodyProfilePanel({
     profile.heightCm !== null ||
     profile.age != null ||
     profile.sex != null ||
-    profile.bodyFatPct != null;
+    profile.bodyFatPct != null ||
+    profile.bodyType != null;
+
+  const savedBodyTypeInfo = getBodyTypeInfo(profile.bodyType);
 
   return (
     <form onSubmit={handleSave} className={compact ? 'space-y-3.5' : 'space-y-4'}>
@@ -534,6 +541,33 @@ export function BodyProfilePanel({
                 Switches to Katch-McArdle athletic formula (±12%).
               </p>
             </div>
+          )}
+        </div>
+
+        <div className="h-px" style={{ backgroundColor: 'var(--border)' }} />
+
+        {/* Optional Body Type */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-[13px] font-semibold flex items-center gap-1.5" style={{ color: 'var(--text-primary)' }}>
+              <PersonStanding className="w-4 h-4 shrink-0" style={{ color: '#4F46E5' }} aria-hidden="true" />
+              Body Type
+            </p>
+            <p className="text-[12px] font-medium mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
+              {savedBodyTypeInfo ? `${savedBodyTypeInfo.en.label} (${savedBodyTypeInfo.en.shortTag})` : 'Not set'}
+            </p>
+          </div>
+          {onOpenBodyTypeGuide && (
+            <button
+              id="body-profile-bodytype-btn"
+              type="button"
+              onClick={onOpenBodyTypeGuide}
+              className="shrink-0 h-9 px-3 rounded-full surface-soft text-[12px] font-bold inline-flex items-center gap-1 tap-bounce"
+              style={{ color: '#E5484D' }}
+            >
+              <span>View all 6 &amp; match</span>
+              <ChevronRight className="w-3.5 h-3.5" aria-hidden="true" />
+            </button>
           )}
         </div>
       </section>

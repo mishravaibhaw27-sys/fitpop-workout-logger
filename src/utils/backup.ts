@@ -1,6 +1,9 @@
 import type {
+  AppLocale,
   BackupPayload,
   BodyProfile,
+  DietGoals,
+  DietLogsMap,
   Exercise,
   ExerciseOverride,
   SavedWorkoutGuide,
@@ -14,7 +17,14 @@ import {
   isFixedRoutineCustomized,
   normalizeFixedRoutineOverride,
 } from '../data/weeklyRoutines';
-import { createEmptyState, normalizeBodyProfile, type PersistedState } from './storage';
+import {
+  createEmptyState,
+  normalizeAppLocale,
+  normalizeBodyProfile,
+  normalizeDietGoals,
+  normalizeDietLogsMap,
+  type PersistedState,
+} from './storage';
 
 // Keep WLK1: prefix for 100% backward compatibility with older backups!
 const TRANSFER_PREFIX = 'WLK1:';
@@ -57,7 +67,10 @@ export function buildBackupPayload(
   savedWorkoutGuides: SavedWorkoutGuide[] = [],
   weeklyRoutines: WeeklyRoutine[] = [],
   activeWeeklyRoutineId: string | null = null,
-  bodyProfile?: BodyProfile | null
+  bodyProfile?: BodyProfile | null,
+  dietGoals?: DietGoals | null,
+  dietLogs?: DietLogsMap | null,
+  appLanguage?: AppLocale | null
 ): BackupPayload {
   const fixed = weeklyRoutines.find((r) => r.id === BUILTIN_ROUTINE_ID) ?? null;
   const fixedOverride = fixed && isFixedRoutineCustomized(fixed) ? fixed : null;
@@ -68,8 +81,11 @@ export function buildBackupPayload(
         bodyProfile.heightCm !== null ||
         bodyProfile.age != null ||
         bodyProfile.sex != null ||
-        bodyProfile.bodyFatPct != null)
+        bodyProfile.bodyFatPct != null ||
+        bodyProfile.bodyType != null)
   );
+  const prunedDietLogs = dietLogs ? normalizeDietLogsMap(dietLogs) : {};
+  const hasDietLogs = Object.keys(prunedDietLogs).length > 0;
   return {
     schemaVersion: 1,
     app: 'Grow Day By Day',
@@ -83,6 +99,9 @@ export function buildBackupPayload(
     fixedWeeklyRoutineOverride: fixedOverride,
     activeWeeklyRoutineId,
     bodyProfile: hasBodyProfile ? bodyProfile : undefined,
+    dietGoals: dietGoals ? normalizeDietGoals(dietGoals) : undefined,
+    dietLogs: hasDietLogs ? prunedDietLogs : undefined,
+    appLanguage: appLanguage ? normalizeAppLocale(appLanguage) : undefined,
     settings: state.settings,
   };
 }
@@ -93,7 +112,10 @@ export function encodeTransferCode(
   savedWorkoutGuides: SavedWorkoutGuide[] = [],
   weeklyRoutines: WeeklyRoutine[] = [],
   activeWeeklyRoutineId: string | null = null,
-  bodyProfile?: BodyProfile | null
+  bodyProfile?: BodyProfile | null,
+  dietGoals?: DietGoals | null,
+  dietLogs?: DietLogsMap | null,
+  appLanguage?: AppLocale | null
 ): string {
   const payload = buildBackupPayload(
     state,
@@ -101,7 +123,10 @@ export function encodeTransferCode(
     savedWorkoutGuides,
     weeklyRoutines,
     activeWeeklyRoutineId,
-    bodyProfile
+    bodyProfile,
+    dietGoals,
+    dietLogs,
+    appLanguage
   );
   const json = JSON.stringify(payload);
   return `${TRANSFER_PREFIX}${utf8ToBase64(json)}`;
@@ -243,6 +268,21 @@ export function parseBackupInput(rawInput: string): {
       ? normalizeBodyProfile(obj.bodyProfile)
       : undefined;
 
+  const validDietGoals =
+    obj.dietGoals && typeof obj.dietGoals === 'object'
+      ? normalizeDietGoals(obj.dietGoals)
+      : undefined;
+
+  const validDietLogs =
+    obj.dietLogs && typeof obj.dietLogs === 'object'
+      ? normalizeDietLogsMap(obj.dietLogs)
+      : undefined;
+
+  const validAppLanguage =
+    typeof obj.appLanguage === 'string'
+      ? normalizeAppLocale(obj.appLanguage)
+      : undefined;
+
   const fallback = createEmptyState().settings;
   const payload: BackupPayload = {
     schemaVersion: 1,
@@ -258,6 +298,9 @@ export function parseBackupInput(rawInput: string): {
     activeWeeklyRoutineId:
       typeof obj.activeWeeklyRoutineId === 'string' ? obj.activeWeeklyRoutineId : null,
     bodyProfile: validBodyProfile,
+    dietGoals: validDietGoals,
+    dietLogs: validDietLogs && Object.keys(validDietLogs).length > 0 ? validDietLogs : undefined,
+    appLanguage: validAppLanguage,
     settings: {
       ...fallback,
       ...(obj.settings && typeof obj.settings === 'object' ? obj.settings : {}),
@@ -392,6 +435,30 @@ export function mergeSavedGuides(
     if (!map.has(g.key)) map.set(g.key, g);
   }
   return Array.from(map.values()).sort((a, b) => b.lastViewedAt.localeCompare(a.lastViewedAt));
+}
+
+export function mergeDietLogs(
+  current: DietLogsMap,
+  incoming: DietLogsMap = {}
+): DietLogsMap {
+  const merged: DietLogsMap = { ...current };
+  for (const [dateKey, incDay] of Object.entries(incoming)) {
+    const curDay = merged[dateKey];
+    if (!curDay) {
+      merged[dateKey] = incDay;
+      continue;
+    }
+    const existingIds = new Set(curDay.items.map((i) => i.id));
+    const items = [...curDay.items];
+    for (const it of incDay.items) {
+      if (!existingIds.has(it.id)) items.push(it);
+    }
+    merged[dateKey] = {
+      items,
+      waterGlasses: Math.max(curDay.waterGlasses, incDay.waterGlasses),
+    };
+  }
+  return normalizeDietLogsMap(merged);
 }
 
 export function mergeWeeklyRoutines(

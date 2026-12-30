@@ -8,6 +8,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import type { AppTab } from '../types/workout';
+import { useTranslation, type TranslationKey } from '../i18n';
 
 interface BottomNavProps {
   activeTab: AppTab;
@@ -16,13 +17,13 @@ interface BottomNavProps {
   hasActiveSession: boolean;
 }
 
-const TABS: Array<{ id: AppTab; label: string; icon: typeof Dumbbell }> = [
-  { id: 'workouts', label: 'Workouts', icon: Dumbbell },
-  { id: 'session', label: 'Session', icon: PlayCircle },
-  { id: 'plan', label: 'Plan', icon: ListChecks },
-  { id: 'guide', label: 'Guide', icon: BookOpen },
-  { id: 'progress', label: 'Progress', icon: TrendingUp },
-  { id: 'calendar', label: 'Calendar', icon: CalendarDays },
+const TABS: Array<{ id: AppTab; labelKey: TranslationKey; icon: typeof Dumbbell }> = [
+  { id: 'workouts', labelKey: 'navWorkouts', icon: Dumbbell },
+  { id: 'session', labelKey: 'navSession', icon: PlayCircle },
+  { id: 'plan', labelKey: 'navPlan', icon: ListChecks },
+  { id: 'guide', labelKey: 'navGuide', icon: BookOpen },
+  { id: 'progress', labelKey: 'navProgress', icon: TrendingUp },
+  { id: 'calendar', labelKey: 'navCalendar', icon: CalendarDays },
 ];
 
 export const BottomNav = memo(function BottomNav({
@@ -30,7 +31,8 @@ export const BottomNav = memo(function BottomNav({
   onChange,
   hasActiveSession,
 }: BottomNavProps) {
-  const activeIndex = TABS.findIndex((t) => t.id === activeTab);
+  const { t } = useTranslation();
+  const activeIndex = TABS.findIndex((tItem) => tItem.id === activeTab);
   const showActivePill = activeIndex >= 0;
 
   return (
@@ -82,7 +84,7 @@ export const BottomNav = memo(function BottomNav({
                     active ? 'font-bold' : 'font-medium'
                   }`}
                 >
-                  {tab.label}
+                  {t(tab.labelKey)}
                 </span>
               </button>
             );

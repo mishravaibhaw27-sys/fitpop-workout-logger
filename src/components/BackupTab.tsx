@@ -7,11 +7,9 @@ import {
   Download,
   FileSpreadsheet,
   Layers,
-  Moon,
   RefreshCw,
   Scale,
   ShieldCheck,
-  Sun,
   Trash2,
   Upload,
   X,
@@ -39,8 +37,10 @@ import { daysSince, formatFriendlyDate, getTodayStr } from '../utils/date';
 import type { PersistedState } from '../utils/storage';
 import { AccessibleOverlay } from './AccessibleOverlay';
 import { BodyProfilePanel } from './BodyProfilePanel';
-import { LawsHeaderButton } from './LawsHeaderButton';
+import { HeaderMoreControls } from './HeaderMoreControls';
 import { SlidingSegmented } from './motion';
+import { useTranslation } from '../i18n';
+import type { AppLocale, DietGoals, DietLogsMap } from '../types/workout';
 
 interface BackupTabProps {
   state: PersistedState;
@@ -49,6 +49,9 @@ interface BackupTabProps {
   weeklyRoutines?: WeeklyRoutine[];
   activeWeeklyRoutineId?: string | null;
   bodyProfile: BodyProfile;
+  dietGoals: DietGoals;
+  dietLogs: DietLogsMap;
+  appLanguage: AppLocale;
   initialSubTab?: 'profile' | 'backup';
   allExercises: Exercise[];
   theme: ThemeMode;
@@ -57,6 +60,8 @@ interface BackupTabProps {
   voiceLang: 'hi-IN' | 'en-IN';
   soundEnabled: boolean;
   onToggleTheme: () => void;
+  onOpenMoreMenu: () => void;
+  onOpenBodyTypeGuide: () => void;
   onToggleVoiceLang: () => void;
   onToggleSound: () => void;
   onChangeName: (nextName: string) => void;
@@ -66,7 +71,6 @@ interface BackupTabProps {
   onRestoreMerge: (payload: BackupPayload) => void;
   onRestoreReplace: (payload: BackupPayload) => void;
   onResetAll: () => void;
-  onOpenLaws: () => void;
   onNotify: (title: string, subtitle: string, tone: 'success' | 'info' | 'warning' | 'error') => void;
 }
 
@@ -77,6 +81,9 @@ export function BackupTab({
   weeklyRoutines = [],
   activeWeeklyRoutineId = null,
   bodyProfile,
+  dietGoals,
+  dietLogs,
+  appLanguage,
   initialSubTab = 'backup',
   allExercises,
   theme,
@@ -85,6 +92,8 @@ export function BackupTab({
   voiceLang,
   soundEnabled,
   onToggleTheme,
+  onOpenMoreMenu,
+  onOpenBodyTypeGuide,
   onToggleVoiceLang,
   onToggleSound,
   onChangeName,
@@ -94,9 +103,9 @@ export function BackupTab({
   onRestoreMerge,
   onRestoreReplace,
   onResetAll,
-  onOpenLaws,
   onNotify,
 }: BackupTabProps) {
+  const { t } = useTranslation();
   const isDark = theme === 'dark';
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -145,7 +154,10 @@ export function BackupTab({
       savedWorkoutGuides,
       weeklyRoutines,
       activeWeeklyRoutineId,
-      bodyProfile
+      bodyProfile,
+      dietGoals,
+      dietLogs,
+      appLanguage
     );
     setGeneratedCode(code);
     try {
@@ -206,7 +218,10 @@ export function BackupTab({
       savedWorkoutGuides,
       weeklyRoutines,
       activeWeeklyRoutineId,
-      bodyProfile
+      bodyProfile,
+      dietGoals,
+      dietLogs,
+      appLanguage
     );
     const filename = `grow-day-by-day-backup-${getTodayStr()}.json`;
     triggerFileDownload(filename, JSON.stringify(payload, null, 2), 'application/json');
@@ -262,30 +277,24 @@ export function BackupTab({
                 ) : (
                   <ShieldCheck className="w-5.5 h-5.5 shrink-0 text-emerald-500" />
                 )}
-                <span className="truncate">{subTab === 'profile' ? 'Body Profile' : 'Backup'}</span>
+                <span className="truncate">
+                  {subTab === 'profile' ? t('bodyProfileTitle') : t('backupTitle')}
+                </span>
               </h1>
               <p className="text-[12px] font-medium mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
-                {subTab === 'profile'
-                  ? 'Weight & height for calorie estimates'
-                  : 'Transfer logs & sessions between phones'}
+                {subTab === 'profile' ? t('bodyProfileSub') : t('backupSub')}
               </p>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <LawsHeaderButton isDark={isDark} onClick={onOpenLaws} />
-              <button
-                type="button"
-                id="backup-theme-toggle-btn"
-                onClick={() => {
-                  onToggleTheme();
-                }}
-                className="h-10 px-3 rounded-full surface-soft flex items-center gap-1.5 text-xs font-bold shrink-0 tap-bounce"
-                style={{ color: isDark ? '#F59E0B' : '#475569' }}
-                aria-label={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
-              >
-                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                <span>{isDark ? 'Light' : 'Dark'}</span>
-              </button>
-            </div>
+            <HeaderMoreControls
+              isDark={isDark}
+              onToggleTheme={onToggleTheme}
+              onOpenMoreMenu={onOpenMoreMenu}
+              showRedDot={
+                bodyProfile.weightKg == null ||
+                bodyProfile.heightCm == null ||
+                bodyProfile.age == null
+              }
+            />
           </div>
 
           <SlidingSegmented
@@ -313,6 +322,7 @@ export function BackupTab({
           <BodyProfilePanel
             profile={bodyProfile}
             theme={theme}
+            onOpenBodyTypeGuide={onOpenBodyTypeGuide}
             onSave={(next) => {
               onSaveBodyProfile(next);
               if (next.weightKg !== null) {

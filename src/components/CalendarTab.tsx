@@ -20,7 +20,8 @@ import {
 } from '../utils/date';
 import type { MonthlyRecapData } from '../utils/monthlyRecap';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
-import { LawsHeaderButton } from './LawsHeaderButton';
+import { HeaderMoreControls } from './HeaderMoreControls';
+import { useTranslation } from '../i18n';
 
 interface CalendarTabProps {
   exercises: Exercise[];
@@ -28,11 +29,13 @@ interface CalendarTabProps {
   theme: ThemeMode;
   selectedDate: string;
   monthlyRecap: MonthlyRecapData;
+  onToggleTheme: () => void;
+  onOpenMoreMenu: () => void;
+  needsBodyProfileBadge?: boolean;
   onSelectDate: (dateStr: string) => void;
   onAddWorkoutForDate: (dateStr: string) => void;
   onOpenVoice: () => void;
   onOpenMonthlyReward: () => void;
-  onOpenLaws: () => void;
   onEditLog: (log: WorkoutLog) => void;
   onDuplicateLog: (log: WorkoutLog) => void;
   onDeleteLog: (logId: string) => void;
@@ -46,15 +49,18 @@ export function CalendarTab({
   theme,
   selectedDate,
   monthlyRecap,
+  onToggleTheme,
+  onOpenMoreMenu,
+  needsBodyProfileBadge = false,
   onSelectDate,
   onAddWorkoutForDate,
   onOpenVoice,
   onOpenMonthlyReward,
-  onOpenLaws,
   onEditLog,
   onDuplicateLog,
   onDeleteLog,
 }: CalendarTabProps) {
+  const { t } = useTranslation();
   const isDark = theme === 'dark';
   const todayStr = getTodayStr();
   const [viewYear, setViewYear] = useState(() => Number(selectedDate.slice(0, 4)));
@@ -126,9 +132,9 @@ export function CalendarTab({
       <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-3">
         <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <h1 className="font-display text-[24px] font-bold leading-none flex items-center gap-2">
-              <CalendarDays className="w-6 h-6 text-blue-600 dark:text-blue-400" />
-              Calendar
+            <h1 className="font-display text-[22px] sm:text-[24px] font-bold leading-none flex items-center gap-2 truncate">
+              <CalendarDays className="w-5.5 h-5.5 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span className="truncate">{t('calendarTitle')}</span>
             </h1>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -136,23 +142,28 @@ export function CalendarTab({
                 <button
                   type="button"
                   onClick={jumpToToday}
-                  className="px-3 h-10 rounded-full surface-soft text-[12px] font-bold text-blue-600 dark:text-blue-300 tap-bounce"
+                  className="px-2.5 h-9 rounded-full surface-soft text-[11.5px] font-bold text-blue-600 dark:text-blue-300 tap-bounce"
                 >
-                  Today
+                  {t('today')}
                 </button>
               )}
-              <LawsHeaderButton isDark={isDark} onClick={onOpenLaws} />
               <button
                 type="button"
                 id="calendar-voice-mic-btn"
                 onClick={onOpenVoice}
-                className="w-10 h-10 rounded-full text-white flex items-center justify-center tap-bounce shadow-sm"
+                className="w-9 h-9 rounded-full text-white flex items-center justify-center tap-bounce shrink-0"
                 style={{ background: 'linear-gradient(135deg, #FF6B4A 0%, #EC4899 100%)' }}
                 aria-label="Open voice workout logger"
                 title="Voice log"
               >
-                <Mic className="w-4.5 h-4.5" />
+                <Mic className="w-4 h-4" />
               </button>
+              <HeaderMoreControls
+                isDark={isDark}
+                onToggleTheme={onToggleTheme}
+                onOpenMoreMenu={onOpenMoreMenu}
+                showRedDot={needsBodyProfileBadge}
+              />
             </div>
           </div>
 

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { getBodyTypeInfo } from '../data/bodyTypes';
 import { drawNextLaunchQuote } from '../data/launchQuotes';
-import type { BodyProfile, HeightUnit, WeightUnit } from '../types/workout';
+import type { BodyProfile, BodyTypeId, HeightUnit, WeightUnit } from '../types/workout';
 import {
   hasCoreBodyProfile,
   isOnboardingDoneV2,
@@ -9,12 +10,14 @@ import {
   normalizeBodyProfile,
 } from '../utils/storage';
 import { AccessibleOverlay } from './AccessibleOverlay';
+import { BodyTypeSilhouette } from './BodyTypeReferenceOverlay';
 
 interface LaunchIntroProps {
   savedName: string | null;
   savedProfile: BodyProfile;
   appTheme: 'light' | 'dark';
   onSaveOnboarding: (name: string | null, profile: BodyProfile) => void;
+  onOpenBodyTypeGuide?: () => void;
   onStartAppReveal: () => void;
   onComplete: () => void;
 }
@@ -46,6 +49,7 @@ export function LaunchIntro({
   savedProfile,
   appTheme,
   onSaveOnboarding,
+  onOpenBodyTypeGuide,
   onStartAppReveal,
   onComplete,
 }: LaunchIntroProps) {
@@ -75,11 +79,19 @@ export function LaunchIntro({
   const initFtIn = cmToFtIn(savedProfile.heightCm);
   const [ftInput, setFtInput] = useState<string>(initFtIn.ft);
   const [inInput, setInInput] = useState<string>(initFtIn.inches);
+  const [bodyTypeDraft, setBodyTypeDraft] = useState<BodyTypeId | null>(savedProfile.bodyType ?? null);
   const [showBodyFat, setShowBodyFat] = useState<boolean>(savedProfile.bodyFatPct != null);
   const [bodyFatInput, setBodyFatInput] = useState<string>(
     savedProfile.bodyFatPct != null ? String(savedProfile.bodyFatPct) : ''
   );
   const [formError, setFormError] = useState<string | null>(null);
+
+  // Sync bodyType when picked from stacked BodyTypeReferenceOverlay
+  useEffect(() => {
+    if (savedProfile.bodyType != null) {
+      setBodyTypeDraft(savedProfile.bodyType);
+    }
+  }, [savedProfile.bodyType]);
 
   // GPU-only drag transform state & gentle tap-nudge cue
   const [dragY, setDragY] = useState(0);
@@ -275,6 +287,7 @@ export function LaunchIntro({
       age: ageVal,
       sex,
       bodyFatPct: bfVal,
+      bodyType: bodyTypeDraft,
     });
 
     onSaveOnboarding(cleanedName, nextProfile);
@@ -667,6 +680,73 @@ export function LaunchIntro({
                     </span>
                   </div>
                 </div>
+              )}
+            </div>
+
+            {/* Optional Body Type Selector */}
+            <div
+              className="rounded-[18px] p-3.5 space-y-2.5"
+              style={{
+                backgroundColor: '#141923',
+                border: '1px solid #252D3D',
+              }}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[12.5px] font-bold" style={{ color: '#F1F5F9' }}>
+                  What&apos;s your body type?
+                </p>
+                {bodyTypeDraft && (
+                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2 py-0.5 rounded-full" style={{ backgroundColor: '#2A181C', color: '#FF8A8E' }}>
+                    <BodyTypeSilhouette id={bodyTypeDraft} sex={sex} isDark active size={12} />
+                    {getBodyTypeInfo(bodyTypeDraft)?.en.label}
+                  </span>
+                )}
+              </div>
+
+              {!bodyTypeDraft && (
+                <p className="text-[11.5px] leading-snug" style={{ color: '#94A3B8' }}>
+                  Choose your frame so Guide suggests smarter starting workouts.
+                </p>
+              )}
+
+              <div className="grid grid-cols-3 gap-1.5">
+                {(
+                  [
+                    { id: 'ectomorph', label: 'Slim' },
+                    { id: 'mesomorph', label: 'Athletic' },
+                    { id: 'endomorph', label: 'Broad' },
+                  ] as Array<{ id: BodyTypeId; label: string }>
+                ).map((opt) => {
+                  const active = bodyTypeDraft === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      id={`onb-bt-${opt.id}`}
+                      type="button"
+                      onClick={() => setBodyTypeDraft(opt.id)}
+                      className="min-h-[38px] rounded-full text-[12px] font-semibold tap-bounce"
+                      style={
+                        active
+                          ? { backgroundColor: '#E5484D', color: '#FFFFFF' }
+                          : { backgroundColor: '#0F141D', color: '#CBD5E1', border: '1px solid #252D3D' }
+                      }
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {onOpenBodyTypeGuide && (
+                <button
+                  id="onb-bt-explore-btn"
+                  type="button"
+                  onClick={onOpenBodyTypeGuide}
+                  className="w-full py-1 text-[12px] font-semibold text-center tap-bounce"
+                  style={{ color: '#FF7075' }}
+                >
+                  Explore all 6 types →
+                </button>
               )}
             </div>
 

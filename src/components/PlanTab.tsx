@@ -42,20 +42,23 @@ import { scoreExerciseMatch } from '../utils/search';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { AccessibleOverlay } from './AccessibleOverlay';
 import { BackButton } from './BackButton';
-import { LawsHeaderButton } from './LawsHeaderButton';
+import { HeaderMoreControls } from './HeaderMoreControls';
+import { useTranslation } from '../i18n';
 
 interface PlanTabProps {
   exercises: Exercise[];
   routines: WeeklyRoutine[];
   activeRoutineId: string;
   theme: ThemeMode;
+  onToggleTheme: () => void;
+  onOpenMoreMenu: () => void;
+  needsBodyProfileBadge?: boolean;
   onSelectRoutine: (id: string) => void;
   onSaveRoutine: (routine: WeeklyRoutine) => void;
   onDeleteRoutine: (id: string) => void;
   onResetFixedRoutine: () => void;
   onOpenExerciseDetail: (exercise: Exercise) => void;
   onStartDayInSession: (routine: WeeklyRoutine, day: WeeklyRoutineDay) => void;
-  onOpenLaws: () => void;
   onNotify: (title: string, subtitle?: string, tone?: 'success' | 'info' | 'warning' | 'error') => void;
 }
 
@@ -103,15 +106,18 @@ export function PlanTab({
   routines,
   activeRoutineId,
   theme,
+  onToggleTheme,
+  onOpenMoreMenu,
+  needsBodyProfileBadge = false,
   onSelectRoutine,
   onSaveRoutine,
   onDeleteRoutine,
   onResetFixedRoutine,
   onOpenExerciseDetail,
   onStartDayInSession,
-  onOpenLaws,
   onNotify,
 }: PlanTabProps) {
+  const { t } = useTranslation();
   const isDark = theme === 'dark';
   const todayWeekday = useMemo(() => getTodayWeekday(), []);
 
@@ -356,55 +362,60 @@ export function PlanTab({
         <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <h1 className="font-display text-[24px] font-bold leading-none truncate">
-                Plan
+              <h1 className="font-display text-[22px] sm:text-[24px] font-bold leading-none truncate">
+                {t('planTitle')}
               </h1>
               <p className="text-[12px] font-medium mt-0.5 truncate tabular-nums" style={{ color: 'var(--text-secondary)' }}>
                 {activeRoutine.subtitle} · {routineSets} sets/wk
               </p>
             </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              {/* Prominent Top Reset Fixed Routine Button (only on fixed routine view) */}
-              {activeRoutine.isFixed && (
-                <button
-                  id="plan-reset-fixed-top-btn"
-                  type="button"
-                  onClick={handleResetTap}
-                  className="h-10 px-3 rounded-full text-[11.5px] font-semibold flex items-center gap-1.5 tap-bounce"
-                  style={
-                    isFixedCustomized
-                      ? {
-                          backgroundColor: isDark ? '#2B1F23' : '#FCEAEA',
-                          color: '#E5484D',
-                          boxShadow: 'inset 0 0 0 1px rgba(229, 72, 77, 0.35)',
-                        }
-                      : {
-                          backgroundColor: 'var(--bg-subtle)',
-                          color: 'var(--text-secondary)',
-                          opacity: 0.72,
-                        }
-                  }
-                  aria-label="Reset Fixed Routine"
-                >
-                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={2.4} />
-                  <span>{isFixedCustomized ? 'Reset Fixed' : 'Default'}</span>
-                </button>
-              )}
+            <HeaderMoreControls
+              isDark={isDark}
+              onToggleTheme={onToggleTheme}
+              onOpenMoreMenu={onOpenMoreMenu}
+              showRedDot={needsBodyProfileBadge}
+            />
+          </div>
 
-              <LawsHeaderButton isDark={isDark} onClick={onOpenLaws} />
-
+          {/* Compact Reset Fixed Routine pill row (kept clear above routine switcher) */}
+          {activeRoutine.isFixed && (
+            <div className="flex items-center justify-end gap-2">
+              <button
+                id="plan-reset-fixed-top-btn"
+                type="button"
+                onClick={handleResetTap}
+                className="h-8 px-3 rounded-full text-[11.5px] font-semibold flex items-center gap-1.5 tap-bounce"
+                style={
+                  isFixedCustomized
+                    ? {
+                        backgroundColor: isDark ? '#2B1F23' : '#FCEAEA',
+                        color: '#E5484D',
+                        boxShadow: 'inset 0 0 0 1px rgba(229, 72, 77, 0.35)',
+                      }
+                    : {
+                        backgroundColor: 'var(--bg-subtle)',
+                        color: 'var(--text-secondary)',
+                        opacity: 0.78,
+                      }
+                }
+                aria-label="Reset Fixed Routine"
+              >
+                <RotateCcw className="w-3.5 h-3.5" strokeWidth={2.4} />
+                <span>{isFixedCustomized ? 'Reset Fixed' : 'Default'}</span>
+              </button>
               <button
                 id="plan-add-routine-top-btn"
                 type="button"
                 onClick={() => openNewRoutineEditor('blank')}
-                className="w-10 h-10 rounded-full flex items-center justify-center shrink-0 text-white tap-bounce"
+                className="h-8 px-3 rounded-full flex items-center gap-1 text-[11.5px] font-bold text-white tap-bounce"
                 style={{ backgroundColor: '#E5484D' }}
                 aria-label="Add new weekly routine"
               >
-                <Plus className="w-5 h-5" strokeWidth={2.5} />
+                <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
+                <span>New</span>
               </button>
             </div>
-          </div>
+          )}
 
           {/* Top Routine Switcher Row */}
           <div className="flex items-center gap-2 overflow-x-auto no-scrollbar -mx-4 px-4 pb-0.5">

@@ -8,6 +8,7 @@ interface BodyProfileSheetProps {
   profile: BodyProfile;
   theme: ThemeMode;
   onSave: (next: BodyProfile) => void;
+  onOpenBodyTypeGuide?: () => void;
   onClose: () => void;
 }
 
@@ -21,6 +22,7 @@ export function BodyProfileSheet({
   profile,
   theme,
   onSave,
+  onOpenBodyTypeGuide,
   onClose,
 }: BodyProfileSheetProps) {
   return (
@@ -60,6 +62,7 @@ export function BodyProfileSheet({
           compact
           onSave={onSave}
           onSaved={onClose}
+          onOpenBodyTypeGuide={onOpenBodyTypeGuide}
         />
       </div>
     </AccessibleOverlay>

@@ -2,14 +2,18 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
 import { BackupTab } from './components/BackupTab';
 import { BodyProfileSheet } from './components/BodyProfileSheet';
+import { BodyTypeReferenceOverlay } from './components/BodyTypeReferenceOverlay';
 import { BottomNav } from './components/BottomNav';
 import { CalendarTab } from './components/CalendarTab';
+import { DietTrackerOverlay } from './components/DietTrackerOverlay';
 import { ExerciseLawsOverlay } from './components/ExerciseLawsOverlay';
 import { ExerciseModal } from './components/ExerciseModal';
 import { GuideTab } from './components/GuideTab';
 import { HomeTab } from './components/HomeTab';
+import { LanguageOverlay } from './components/LanguageOverlay';
 import { LaunchIntro } from './components/LaunchIntro';
 import { MonthlyRewardModal } from './components/MonthlyRewardModal';
+import { MoreMenuOverlay } from './components/MoreMenuOverlay';
 import { PlanTab } from './components/PlanTab';
 import { ProgressTab } from './components/ProgressTab';
 import { QuickLoggerSheet } from './components/QuickLoggerSheet';
@@ -17,6 +21,7 @@ import { SessionTab } from './components/SessionTab';
 import { Toast } from './components/Toast';
 import { VoiceOverlay } from './components/VoiceOverlay';
 import { WorkoutOverviewCurtain } from './components/WorkoutOverviewCurtain';
+import { computeDietTargets } from './data/dietFoods';
 import { SEEDED_EXERCISES } from './data/exercises';
 import {
   BUILTIN_ROUTINE_ID,
@@ -29,11 +34,15 @@ import {
   getGuideModeLabel,
 } from './data/workoutGuides';
 import { useAutoHideBars } from './hooks/useAutoHideBars';
+import { I18nProvider } from './i18n';
 import type {
   ActiveWorkoutSession,
+  AppLocale,
   AppTab,
   BackupPayload,
   BodyProfile,
+  DietGoals,
+  DietLogsMap,
   Exercise,
   SavedWorkoutGuide,
   SessionExercise,
@@ -47,6 +56,7 @@ import type {
 import {
   applyBackupMerge,
   applyBackupReplace,
+  mergeDietLogs,
   mergeSavedGuides,
   mergeWeeklyRoutines,
   mergeWorkoutSessions,
@@ -56,11 +66,15 @@ import { formatTimeDisplay } from './utils/haptics';
 import { buildMonthlyRecap, getMonthKey } from './utils/monthlyRecap';
 import {
   DEFAULT_BODY_PROFILE,
+  DEFAULT_DIET_GOALS,
   createEmptyState,
   hasCoreBodyProfile,
   loadActiveRoutineIdSync,
   loadActiveSessionDraft,
+  loadAppLanguageSync,
   loadBodyProfileSync,
+  loadDietGoalsSync,
+  loadDietLogsSync,
   loadSavedGuidesSync,
   loadSessionsSync,
   loadStateSync,
@@ -70,7 +84,10 @@ import {
   readStateFromIDB,
   saveActiveRoutineIdSync,
   saveActiveSessionDraft,
+  saveAppLanguageSync,
   saveBodyProfileSync,
+  saveDietGoalsSync,
+  saveDietLogsSync,
   saveFixedRoutineOverrideSync,
   saveSavedGuidesSync,
   saveSessionsSync,
@@ -144,8 +161,15 @@ export function App() {
 
   // Body Profile & Pre-Workout Summary Curtain state
   const [bodyProfile, setBodyProfile] = useState<BodyProfile>(() => loadBodyProfileSync());
+  const [dietGoals, setDietGoals] = useState<DietGoals>(() => loadDietGoalsSync());
+  const [dietLogs, setDietLogs] = useState<DietLogsMap>(() => loadDietLogsSync());
+  const [appLanguage, setAppLanguage] = useState<AppLocale>(() => loadAppLanguageSync());
   const needsBodyProfileBadge = !hasCoreBodyProfile(bodyProfile);
   const [bodyProfileSheetOpen, setBodyProfileSheetOpen] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [dietOpen, setDietOpen] = useState(false);
+  const [bodyTypeOpen, setBodyTypeOpen] = useState(false);
+  const [languageOpen, setLanguageOpen] = useState(false);
   const [lawsOpen, setLawsOpen] = useState(false);
   const [backupInitialSubTab, setBackupInitialSubTab] = useState<'profile' | 'backup'>('backup');
   const [overviewPace, setOverviewPace] = useState<WorkoutPace>('normal');
@@ -243,6 +267,18 @@ export function App() {
   useEffect(() => {
     saveBodyProfileSync(bodyProfile);
   }, [bodyProfile]);
+
+  useEffect(() => {
+    saveDietGoalsSync(dietGoals);
+  }, [dietGoals]);
+
+  useEffect(() => {
+    saveDietLogsSync(dietLogs);
+  }, [dietLogs]);
+
+  useEffect(() => {
+    saveAppLanguageSync(appLanguage);
+  }, [appLanguage]);
 
   // Debounced draft persistence (250ms on rapid typing, instant flush on discrete actions/pagehide)
   const draftTimerRef = useRef<number | null>(null);
@@ -619,10 +655,24 @@ export function App() {
           age: prev.age ?? inc.age ?? null,
           sex: prev.sex ?? inc.sex ?? null,
           bodyFatPct: prev.bodyFatPct ?? inc.bodyFatPct ?? null,
+          bodyType: prev.bodyType ?? inc.bodyType ?? null,
         };
         if (hasCoreBodyProfile(merged)) markOnboardingDoneV2();
         return merged;
       });
+    }
+    if (payload.dietGoals) {
+      setDietGoals((prev) => ({
+        ...prev,
+        ...payload.dietGoals,
+        customTargetKcal: prev.customTargetKcal ?? payload.dietGoals?.customTargetKcal ?? null,
+      }));
+    }
+    if (payload.dietLogs) {
+      setDietLogs((prev) => mergeDietLogs(prev, payload.dietLogs ?? {}));
+    }
+    if (payload.appLanguage) {
+      setAppLanguage(payload.appLanguage);
     }
   };
 
@@ -650,6 +700,9 @@ export function App() {
       setBodyProfile(payload.bodyProfile);
       if (hasCoreBodyProfile(payload.bodyProfile)) markOnboardingDoneV2();
     }
+    if (payload.dietGoals) setDietGoals(payload.dietGoals);
+    if (payload.dietLogs) setDietLogs(payload.dietLogs);
+    if (payload.appLanguage) setAppLanguage(payload.appLanguage);
   };
 
   const handleSaveRoutine = useCallback((routine: WeeklyRoutine) => {
@@ -938,8 +991,27 @@ export function App() {
     rewardModalOpen ||
     exerciseModalOpen ||
     bodyProfileSheetOpen ||
+    moreMenuOpen ||
+    dietOpen ||
+    bodyTypeOpen ||
+    languageOpen ||
+    lawsOpen ||
     Boolean(overviewCurtain);
   useAutoHideBars(anyOverlayOpen);
+
+  const todayDietSummary = useMemo(() => {
+    const todayKey = getTodayStr();
+    const day = dietLogs[todayKey];
+    const kcal = day
+      ? Math.round(day.items.reduce((sum, it) => sum + it.kcal * it.qty, 0))
+      : 0;
+    const targets = computeDietTargets(bodyProfile, dietGoals);
+    return {
+      kcal,
+      targetKcal: targets.targetKcal,
+      hasItems: Boolean(day && day.items.length > 0),
+    };
+  }, [dietLogs, bodyProfile, dietGoals]);
 
   const toggleTheme = useCallback(() => {
     setState((prev) => ({
@@ -952,6 +1024,7 @@ export function App() {
   }, []);
 
   return (
+    <I18nProvider externalLocale={appLanguage} onLocaleChange={setAppLanguage}>
     <MotionConfig reducedMotion="user">
       <div id="app-shell">
       <div
@@ -981,7 +1054,7 @@ export function App() {
                 setBackupInitialSubTab(needsBodyProfileBadge ? 'profile' : 'backup');
                 setActiveTab('backup');
               }}
-              onOpenLaws={() => setLawsOpen(true)}
+              onOpenMoreMenu={() => setMoreMenuOpen(true)}
               showBackupReminder={showBackupReminder}
               needsBodyProfileBadge={needsBodyProfileBadge}
             />
@@ -995,6 +1068,9 @@ export function App() {
               bodyProfile={bodyProfile}
               theme={state.settings.theme}
               defaultUnit={state.settings.defaultUnit}
+              onToggleTheme={toggleTheme}
+              onOpenMoreMenu={() => setMoreMenuOpen(true)}
+              needsBodyProfileBadge={needsBodyProfileBadge}
               onUpdateDraft={updateActiveDraft}
               onSaveSession={(session) => {
                 setWorkoutSessions((prev) =>
@@ -1023,7 +1099,6 @@ export function App() {
                 setEditingExercise(null);
                 setExerciseModalOpen(true);
               }}
-              onOpenLaws={() => setLawsOpen(true)}
             />
           )}
 
@@ -1033,6 +1108,9 @@ export function App() {
               routines={weeklyRoutines}
               activeRoutineId={activeRoutineId}
               theme={state.settings.theme}
+              onToggleTheme={toggleTheme}
+              onOpenMoreMenu={() => setMoreMenuOpen(true)}
+              needsBodyProfileBadge={needsBodyProfileBadge}
               onSelectRoutine={setActiveRoutineId}
               onSaveRoutine={handleSaveRoutine}
               onDeleteRoutine={handleDeleteRoutine}
@@ -1041,7 +1119,6 @@ export function App() {
               onStartDayInSession={(routine, day) => {
                 setOverviewCurtain({ kind: 'plan', routine, day });
               }}
-              onOpenLaws={() => setLawsOpen(true)}
               onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone: tone ?? 'info' })}
             />
           )}
@@ -1053,12 +1130,17 @@ export function App() {
               bodyProfile={bodyProfile}
               theme={state.settings.theme}
               revealedGuideSignal={revealedGuideSignal}
+              onToggleTheme={toggleTheme}
+              onOpenMoreMenu={() => setMoreMenuOpen(true)}
+              needsBodyProfileBadge={needsBodyProfileBadge}
               onSaveGuide={handleSaveGuide}
               onDeleteGuide={handleDeleteGuide}
               onOpenExerciseDetail={(ex) => openQuickLoggerForExercise(ex, 'history')}
               onQuickLogExercise={(ex) => openQuickLoggerForExercise(ex, 'log')}
               onStartInSession={handleStartGuideInSession}
               onOpenBodyProfile={() => setBodyProfileSheetOpen(true)}
+              onOpenBodyType={() => setBodyTypeOpen(true)}
+              onOpenDiet={() => setDietOpen(true)}
               onOpenLaws={() => setLawsOpen(true)}
               onShowGuideOverview={(guide) => {
                 setOverviewCurtain({ kind: 'guide', guide });
@@ -1071,6 +1153,9 @@ export function App() {
               exercises={allExercises}
               logs={state.logs}
               theme={state.settings.theme}
+              onToggleTheme={toggleTheme}
+              onOpenMoreMenu={() => setMoreMenuOpen(true)}
+              needsBodyProfileBadge={needsBodyProfileBadge}
               onOpenExerciseHistory={(ex) => openQuickLoggerForExercise(ex, 'history')}
               onEditLog={(log) => {
                 setEditingLog(log);
@@ -1081,7 +1166,6 @@ export function App() {
                 setLoggerOpen(true);
               }}
               onDeleteLog={handleDeleteLog}
-              onOpenLaws={() => setLawsOpen(true)}
             />
           )}
 
@@ -1092,11 +1176,13 @@ export function App() {
               theme={state.settings.theme}
               selectedDate={selectedDate}
               monthlyRecap={monthlyRecap}
+              onToggleTheme={toggleTheme}
+              onOpenMoreMenu={() => setMoreMenuOpen(true)}
+              needsBodyProfileBadge={needsBodyProfileBadge}
               onSelectDate={setSelectedDate}
               onAddWorkoutForDate={openQuickLoggerForDate}
               onOpenVoice={() => setVoiceOpen(true)}
               onOpenMonthlyReward={() => setRewardModalOpen(true)}
-              onOpenLaws={() => setLawsOpen(true)}
               onEditLog={(log) => {
                 setEditingLog(log);
                 setLoggerExerciseId(log.exerciseId);
@@ -1118,6 +1204,9 @@ export function App() {
               weeklyRoutines={weeklyRoutines}
               activeWeeklyRoutineId={activeRoutineId}
               bodyProfile={bodyProfile}
+              dietGoals={dietGoals}
+              dietLogs={dietLogs}
+              appLanguage={appLanguage}
               initialSubTab={backupInitialSubTab}
               allExercises={allExercises}
               theme={state.settings.theme}
@@ -1126,6 +1215,8 @@ export function App() {
               voiceLang={state.settings.voiceLang}
               soundEnabled={soundEnabled}
               onToggleTheme={toggleTheme}
+              onOpenMoreMenu={() => setMoreMenuOpen(true)}
+              onOpenBodyTypeGuide={() => setBodyTypeOpen(true)}
               onToggleVoiceLang={toggleVoiceLang}
               onToggleSound={toggleSound}
               onChangeName={saveUserName}
@@ -1152,9 +1243,10 @@ export function App() {
                 setWeeklyRoutines(ensureBuiltinRoutine([]));
                 setActiveRoutineId(BUILTIN_ROUTINE_ID);
                 setBodyProfile({ ...DEFAULT_BODY_PROFILE });
+                setDietGoals({ ...DEFAULT_DIET_GOALS });
+                setDietLogs({});
                 updateActiveDraft(null, true);
               }}
-              onOpenLaws={() => setLawsOpen(true)}
               onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone })}
             />
           )}
@@ -1300,6 +1392,7 @@ export function App() {
         isOpen={bodyProfileSheetOpen}
         profile={bodyProfile}
         theme={state.settings.theme}
+        onOpenBodyTypeGuide={() => setBodyTypeOpen(true)}
         onSave={(next) => {
           setBodyProfile(next);
           if (next.weightKg !== null) {
@@ -1310,6 +1403,57 @@ export function App() {
         }}
         onClose={() => setBodyProfileSheetOpen(false)}
       />
+
+      <MoreMenuOverlay
+        isOpen={moreMenuOpen}
+        theme={state.settings.theme}
+        bodyType={bodyProfile.bodyType}
+        needsBodyProfileBadge={needsBodyProfileBadge}
+        todayDietKcal={todayDietSummary.kcal}
+        todayDietTargetKcal={todayDietSummary.targetKcal}
+        hasDietItemsToday={todayDietSummary.hasItems}
+        onClose={() => setMoreMenuOpen(false)}
+        onOpenDiet={() => setDietOpen(true)}
+        onOpenBodyType={() => setBodyTypeOpen(true)}
+        onOpenLaws={() => setLawsOpen(true)}
+        onOpenLanguage={() => setLanguageOpen(true)}
+        onOpenProfileBackup={() => {
+          setBackupInitialSubTab(needsBodyProfileBadge ? 'profile' : 'backup');
+          setActiveTab('backup');
+        }}
+        onOpenAddCustomExercise={() => {
+          setEditingExercise(null);
+          setExerciseModalOpen(true);
+        }}
+      />
+
+      <DietTrackerOverlay
+        isOpen={dietOpen}
+        theme={state.settings.theme}
+        bodyProfile={bodyProfile}
+        dietGoals={dietGoals}
+        dietLogs={dietLogs}
+        onChangeGoals={setDietGoals}
+        onChangeLogs={setDietLogs}
+        onOpenBodyType={() => setBodyTypeOpen(true)}
+        onOpenBodyProfile={() => setBodyProfileSheetOpen(true)}
+        onClose={() => setDietOpen(false)}
+      />
+
+      <BodyTypeReferenceOverlay
+        isOpen={bodyTypeOpen}
+        selectedBodyType={bodyProfile.bodyType}
+        sex={bodyProfile.sex}
+        theme={state.settings.theme}
+        appLocale={appLanguage}
+        onSelect={(btId) => {
+          setBodyProfile((prev) => ({ ...prev, bodyType: btId }));
+          showToast({ title: 'Body type saved', tone: 'success' }, 2000);
+        }}
+        onClose={() => setBodyTypeOpen(false)}
+      />
+
+      <LanguageOverlay isOpen={languageOpen} onClose={() => setLanguageOpen(false)} />
 
       <ExerciseLawsOverlay isOpen={lawsOpen} onClose={() => setLawsOpen(false)} />
 
@@ -1322,6 +1466,7 @@ export function App() {
             if (name) saveUserName(name);
             setBodyProfile(nextProfile);
           }}
+          onOpenBodyTypeGuide={() => setBodyTypeOpen(true)}
           onStartAppReveal={() => setAppRevealed(true)}
           onComplete={() => {
             setAppRevealed(true);
@@ -1330,6 +1475,7 @@ export function App() {
         />
       )}
     </MotionConfig>
+    </I18nProvider>
   );
 }
 

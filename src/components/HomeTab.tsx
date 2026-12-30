@@ -1,11 +1,8 @@
 import { memo, useDeferredValue, useMemo, useState } from 'react';
 import {
   Mic,
-  Moon,
   Plus,
   Search,
-  ShieldCheck,
-  Sun,
   X,
 } from 'lucide-react';
 import {
@@ -15,11 +12,12 @@ import {
   type ResolvedMuscleGroup,
 } from '../data/muscleThemes';
 import { useInViewRef } from '../hooks/useInView';
+import { useTranslation } from '../i18n';
 import type { Exercise, ThemeMode, WorkoutLog } from '../types/workout';
 import { getTodayStr } from '../utils/date';
 import { scoreExerciseMatch, smartSortScore } from '../utils/search';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
-import { LawsHeaderButton } from './LawsHeaderButton';
+import { HeaderMoreControls } from './HeaderMoreControls';
 
 type ChipFilter = 'Top Used' | 'All' | ResolvedMuscleGroup;
 
@@ -122,7 +120,7 @@ interface HomeTabProps {
   onOpenExerciseModal: (exercise?: Exercise) => void;
   onJumpToProgress: () => void;
   onOpenBackup: () => void;
-  onOpenLaws: () => void;
+  onOpenMoreMenu: () => void;
   showBackupReminder?: boolean;
   needsBodyProfileBadge?: boolean;
 }
@@ -136,11 +134,10 @@ export function HomeTab({
   onQuickLog,
   onOpenExerciseModal,
   onJumpToProgress,
-  onOpenBackup,
-  onOpenLaws,
-  showBackupReminder = false,
+  onOpenMoreMenu,
   needsBodyProfileBadge = false,
 }: HomeTabProps) {
+  const { t } = useTranslation();
   const [searchQuery, setSearchQuery] = useState('');
   const deferredQuery = useDeferredValue(searchQuery);
   const [selectedChip, setSelectedChip] = useState<ChipFilter>('Top Used');
@@ -223,74 +220,20 @@ export function HomeTab({
       {/* Clean Airy Top Header + Single Floating Search Pill + Borderless Chips */}
       <header className="sticky top-0 z-30 glass-header pt-safe px-3.5 sm:px-4 pb-3" style={{ borderBottom: 'none' }}>
         <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
-          {/* Row 1: Title + compact circular icon buttons (fits 360px cleanly) */}
+          {/* Row 1: Title (Grow on narrow <400px, Grow Day By Day wider) + Theme + ⋮ More Menu */}
           <div className="flex items-center justify-between gap-2">
-            <h1 className="font-display text-[16.5px] sm:text-[20px] font-semibold leading-none tracking-tight min-w-0 truncate">
-              Grow Day By Day
+            <h1 className="font-display text-[21px] sm:text-[22px] font-semibold leading-none tracking-tight min-w-0 truncate">
+              <span className="min-[400px]:hidden">{t('appShortName')}</span>
+              <span className="hidden min-[400px]:inline">{t('appName')}</span>
             </h1>
 
-            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-              <button
-                type="button"
-                id="add-custom-exercise-btn"
-                onClick={() => {
-                  onOpenExerciseModal();
-                }}
-                className="w-10 h-10 rounded-full surface-soft flex items-center justify-center tap-bounce"
-                style={{ color: 'var(--text-primary)' }}
-                title="Add custom exercise"
-                aria-label="Add custom exercise"
-              >
-                <Plus className="w-[20px] h-[20px]" strokeWidth={2.3} />
-              </button>
-              <LawsHeaderButton id="header-laws-btn" isDark={isDark} onClick={onOpenLaws} />
-              <button
-                type="button"
-                id="header-backup-btn"
-                onClick={onOpenBackup}
-                className="relative w-10 h-10 rounded-full surface-soft flex items-center justify-center tap-bounce"
-                style={{ color: 'var(--text-primary)' }}
-                title="Backup & Settings"
-                aria-label={
-                  needsBodyProfileBadge
-                    ? 'Settings and Backup — Add your age, weight, and height for better calorie estimates'
-                    : 'Open backup and settings'
-                }
-              >
-                <ShieldCheck className="w-[19px] h-[19px]" strokeWidth={2.1} />
-                {needsBodyProfileBadge ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0.5 right-0.5 rounded-full"
-                    style={{
-                      width: '9px',
-                      height: '9px',
-                      backgroundColor: '#FF3B30',
-                      border: `2px solid ${isDark ? '#0B0D12' : '#F7F8FA'}`,
-                    }}
-                  />
-                ) : showBackupReminder ? (
-                  <span
-                    className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full"
-                    style={{ backgroundColor: '#F59E0B' }}
-                    aria-hidden="true"
-                  />
-                ) : null}
-              </button>
-              <button
-                type="button"
-                id="theme-toggle-btn"
-                onClick={() => {
-                  onToggleTheme();
-                }}
-                className="w-10 h-10 rounded-full surface-soft flex items-center justify-center tap-bounce"
-                style={{ color: isDark ? '#F59E0B' : 'var(--text-primary)' }}
-                title={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
-                aria-label={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
-              >
-                {isDark ? <Sun className="w-[19px] h-[19px]" /> : <Moon className="w-[19px] h-[19px]" />}
-              </button>
-            </div>
+            <HeaderMoreControls
+              isDark={isDark}
+              onToggleTheme={onToggleTheme}
+              onOpenMoreMenu={onOpenMoreMenu}
+              showRedDot={needsBodyProfileBadge}
+              moreBtnId="header-more-btn"
+            />
           </div>
 
           {/* Row 2: One clean floating 48px search pill with Voice Mic tucked inside */}
@@ -301,7 +244,7 @@ export function HomeTab({
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search exercises..."
+              placeholder={t('workoutsSearchPlaceholder')}
               className="flex-1 bg-transparent outline-none font-medium min-w-0"
               style={{ color: 'var(--text-primary)', fontSize: '16px' }}
             />

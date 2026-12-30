@@ -28,7 +28,8 @@ import { logMatchesParsedQuery, parseProgressQuery } from '../utils/progressFilt
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { SparklineChart } from './SparklineChart';
 import { SlidingSegmented } from './motion';
-import { LawsHeaderButton } from './LawsHeaderButton';
+import { HeaderMoreControls } from './HeaderMoreControls';
+import { useTranslation } from '../i18n';
 
 type ProgressView = 'recent' | 'exercise' | 'prs';
 type Timeframe = '7d' | '30d' | 'all';
@@ -37,10 +38,12 @@ interface ProgressTabProps {
   exercises: Exercise[];
   logs: WorkoutLog[];
   theme: ThemeMode;
+  onToggleTheme: () => void;
+  onOpenMoreMenu: () => void;
+  needsBodyProfileBadge?: boolean;
   onOpenExerciseHistory: (exercise: Exercise) => void;
   onEditLog: (log: WorkoutLog) => void;
   onDeleteLog: (logId: string) => void;
-  onOpenLaws: () => void;
 }
 
 function getCutoffDateStr(tf: Timeframe): string | null {
@@ -66,11 +69,14 @@ export function ProgressTab({
   exercises,
   logs,
   theme,
+  onToggleTheme,
+  onOpenMoreMenu,
+  needsBodyProfileBadge = false,
   onOpenExerciseHistory,
   onEditLog,
   onDeleteLog,
-  onOpenLaws,
 }: ProgressTabProps) {
+  const { t } = useTranslation();
   const isDark = theme === 'dark';
   const [view, setView] = useState<ProgressView>('recent');
   const [timeframe, setTimeframe] = useState<Timeframe>('30d');
@@ -233,42 +239,48 @@ export function ProgressTab({
       {/* Clean Solid Zero-Blur Sticky Header */}
       <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-3" style={{ borderBottom: 'none' }}>
         <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
-          {/* Row 1: Title + Timeframe */}
+          {/* Row 1: Title + Theme + ⋮ More Menu */}
           <div className="flex items-center justify-between gap-2">
-            <h1 className="font-display text-[22px] font-semibold leading-none tracking-tight">
-              Progress
+            <h1 className="font-display text-[22px] font-semibold leading-none tracking-tight truncate">
+              {t('progressTitle')}
             </h1>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <LawsHeaderButton isDark={isDark} onClick={onOpenLaws} />
-              <div className="surface-soft rounded-full p-0.5 flex items-center gap-0.5">
-                {(['7d', '30d', 'all'] as Timeframe[]).map((tf) => {
-                  const active = monthOverrideActive ? tf === 'all' : timeframe === tf;
-                  return (
-                    <button
-                      key={tf}
-                      id={`progress-tf-${tf}`}
-                      type="button"
-                      onClick={() => {
-                        setTimeframe(tf);
-                      }}
-                      className={`px-2.5 h-7 rounded-full text-[11px] font-semibold uppercase tap-bounce ${
-                        active ? 'shadow-sm' : ''
-                      }`}
-                      style={
-                        active
-                          ? {
-                              backgroundColor: 'var(--bg-surface)',
-                              color: 'var(--text-primary)',
-                            }
-                          : { color: 'var(--text-secondary)' }
-                      }
-                    >
-                      {tf}
-                    </button>
-                  );
-                })}
-              </div>
+            <HeaderMoreControls
+              isDark={isDark}
+              onToggleTheme={onToggleTheme}
+              onOpenMoreMenu={onOpenMoreMenu}
+              showRedDot={needsBodyProfileBadge}
+            />
+          </div>
+
+          <div className="flex justify-end">
+            <div className="surface-soft rounded-full p-0.5 flex items-center gap-0.5">
+              {(['7d', '30d', 'all'] as Timeframe[]).map((tf) => {
+                const active = monthOverrideActive ? tf === 'all' : timeframe === tf;
+                return (
+                  <button
+                    key={tf}
+                    id={`progress-tf-${tf}`}
+                    type="button"
+                    onClick={() => {
+                      setTimeframe(tf);
+                    }}
+                    className={`px-2.5 h-7 rounded-full text-[11px] font-semibold uppercase tap-bounce ${
+                      active ? 'shadow-sm' : ''
+                    }`}
+                    style={
+                      active
+                        ? {
+                            backgroundColor: 'var(--bg-surface)',
+                            color: 'var(--text-primary)',
+                          }
+                        : { color: 'var(--text-secondary)' }
+                    }
+                  >
+                    {tf}
+                  </button>
+                );
+              })}
             </div>
           </div>
 

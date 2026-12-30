@@ -15,7 +15,9 @@ import {
   Plus,
   Scale,
   Trash2,
+  Utensils,
 } from 'lucide-react';
+import { getBodyTypeInfo } from '../data/bodyTypes';
 import {
   GUIDE_MUSCLE_META,
   GUIDE_MUSCLE_ORDER,
@@ -49,10 +51,11 @@ import {
 } from '../utils/workoutSummary';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { BackButton } from './BackButton';
-import { LawsHeaderButton } from './LawsHeaderButton';
+import { HeaderMoreControls } from './HeaderMoreControls';
 import { MuscleIcon } from './MuscleIcon';
 import { SlidingSegmented, TactileNumber } from './motion';
 import { useBackHandler } from '../hooks/useBackHandler';
+import { useTranslation } from '../i18n';
 import {
   formatPlainGuideText,
   formatRirPlain,
@@ -67,12 +70,17 @@ interface GuideTabProps {
   bodyProfile: BodyProfile;
   theme: ThemeMode;
   revealedGuideSignal?: { guide: SavedWorkoutGuide; seq: number } | null;
+  onToggleTheme: () => void;
+  onOpenMoreMenu: () => void;
+  needsBodyProfileBadge?: boolean;
   onSaveGuide: (guide: SavedWorkoutGuide) => void;
   onDeleteGuide: (key: string) => void;
   onOpenExerciseDetail: (exercise: Exercise) => void;
   onQuickLogExercise: (exercise: Exercise) => void;
   onStartInSession: (guide: SavedWorkoutGuide) => void;
   onOpenBodyProfile: () => void;
+  onOpenBodyType: () => void;
+  onOpenDiet: () => void;
   onOpenLaws: () => void;
   onShowGuideOverview: (guide: SavedWorkoutGuide) => void;
 }
@@ -129,16 +137,24 @@ export function GuideTab({
   bodyProfile,
   theme,
   revealedGuideSignal,
+  onToggleTheme,
+  onOpenMoreMenu,
+  needsBodyProfileBadge = false,
   onSaveGuide,
   onDeleteGuide,
   onOpenExerciseDetail,
   onQuickLogExercise,
   onStartInSession,
   onOpenBodyProfile,
+  onOpenBodyType,
+  onOpenDiet,
   onOpenLaws,
   onShowGuideOverview,
 }: GuideTabProps) {
+  const { t, locale } = useTranslation();
   const isDark = theme === 'dark';
+  const bodyTypeInfo = useMemo(() => getBodyTypeInfo(bodyProfile.bodyType), [bodyProfile.bodyType]);
+  const btLang = locale === 'hi-Latn' || locale === 'hi' ? 'hi' : 'en';
 
   const [subTab, setSubTab] = useState<'find' | 'saved'>('find');
 
@@ -308,15 +324,20 @@ export function GuideTab({
         <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
-              <h1 className="font-display text-[24px] font-bold leading-none flex items-center gap-2">
+              <h1 className="font-display text-[22px] sm:text-[24px] font-bold leading-none flex items-center gap-2">
                 <BookOpen className="w-5.5 h-5.5 shrink-0" style={{ color: '#E5484D' }} />
-                Guide
+                <span className="truncate">{t('guideTitle')}</span>
               </h1>
               <p className="text-[12px] font-medium mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
-                Gym, Bodyweight &amp; Dumbbell workout planner
+                {t('guideSubtitle')}
               </p>
             </div>
-            <LawsHeaderButton isDark={isDark} onClick={onOpenLaws} />
+            <HeaderMoreControls
+              isDark={isDark}
+              onToggleTheme={onToggleTheme}
+              onOpenMoreMenu={onOpenMoreMenu}
+              showRedDot={needsBodyProfileBadge}
+            />
           </div>
 
           <SlidingSegmented
@@ -599,6 +620,23 @@ export function GuideTab({
                       </span>
                     </p>
                   )}
+                </div>
+              )}
+
+              {bodyTypeInfo && (
+                <div
+                  id="guide-result-bodytype-tip"
+                  className="rounded-[16px] px-3 py-2 text-[12px] leading-snug flex items-start gap-2"
+                  style={{
+                    backgroundColor: isDark ? '#1E2438' : '#EEF2FF',
+                    color: isDark ? '#C7D2FE' : '#3730A3',
+                    border: `1px solid ${isDark ? '#313B5E' : '#C7D2FE'}`,
+                  }}
+                >
+                  <PersonStanding className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                  <span>
+                    <strong>{bodyTypeInfo[btLang].label}:</strong> {bodyTypeInfo[btLang].tip}
+                  </span>
                 </div>
               )}
 
@@ -1062,7 +1100,7 @@ export function GuideTab({
               </button>
             </div>
 
-            {/* Sleek entry banner for 10 Basic Laws of Exercise */}
+            {/* Sleek entry banner for 15 Basic Laws to Improve Your Body */}
             <button
               id="guide-laws-banner"
               type="button"
@@ -1083,13 +1121,79 @@ export function GuideTab({
               </span>
               <span className="flex-1 min-w-0">
                 <span className="block font-display text-[14.5px] font-bold leading-tight truncate" style={{ color: 'var(--text-primary)' }}>
-                  15 Basic Laws to Improve Your Body
+                  {t('lawsBannerTitle')}
                 </span>
                 <span className="block text-[12px] font-medium leading-tight mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
-                  English / Hinglish · Read before you train
+                  {t('lawsBannerSub')}
                 </span>
               </span>
               <ChevronRight className="w-4.5 h-4.5 shrink-0" style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
+            </button>
+
+            {/* Body Type Smart Match Bar (or slim selector pill if unset) */}
+            {bodyTypeInfo ? (
+              <div
+                id="guide-bodytype-match-bar"
+                className="w-full surface-card rounded-[18px] px-3.5 py-2.5 flex items-center justify-between gap-2"
+                style={{
+                  border: `1px solid ${isDark ? '#313B5E' : '#DCE3F8'}`,
+                  backgroundColor: isDark ? '#181E2E' : '#F4F6FD',
+                }}
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="text-[12.5px] font-bold leading-tight truncate" style={{ color: 'var(--text-primary)' }}>
+                    {bodyTypeInfo[btLang].label} · {t('bodyTypeSuggestedPrefix')}: {bodyTypeInfo[btLang].workoutFocusLabel}
+                  </p>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    id="guide-bodytype-apply-btn"
+                    type="button"
+                    onClick={() => handleSelectFocus(bodyTypeInfo.recommendedFocus)}
+                    className="h-7 px-2.5 rounded-full text-[11.5px] font-bold text-white tap-bounce"
+                    style={{ backgroundColor: '#E5484D' }}
+                  >
+                    {t('apply')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onOpenBodyType}
+                    className="h-7 px-2 rounded-full text-[11.5px] font-semibold tap-bounce"
+                    style={{ color: 'var(--text-secondary)' }}
+                  >
+                    {t('change')}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <button
+                id="guide-bodytype-unset-pill"
+                type="button"
+                onClick={onOpenBodyType}
+                className="w-full surface-card rounded-[18px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left tap-bounce"
+              >
+                <span className="flex items-center gap-2 min-w-0 text-[12.5px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+                  <PersonStanding className="w-4 h-4 shrink-0" style={{ color: '#4F46E5' }} aria-hidden="true" />
+                  <span className="truncate">
+                    {t('bodyTypeQuestion')} · {t('bodyTypePillHint')}
+                  </span>
+                </span>
+                <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
+              </button>
+            )}
+
+            {/* Slim Diet & Calories Quick-Entry Card */}
+            <button
+              id="guide-diet-shortcut"
+              type="button"
+              onClick={onOpenDiet}
+              className="w-full surface-card rounded-[18px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-left tap-bounce"
+            >
+              <span className="flex items-center gap-2 min-w-0 text-[12.5px] font-semibold" style={{ color: 'var(--text-primary)' }}>
+                <Utensils className="w-4 h-4 shrink-0" style={{ color: '#059669' }} aria-hidden="true" />
+                <span className="truncate">{t('menuDiet')}</span>
+              </span>
+              <ChevronRight className="w-4 h-4 shrink-0" style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
             </button>
 
             {/* Step 1: Workout Mode (Gym / Home Bodyweight / Home Dumbbells) */}
