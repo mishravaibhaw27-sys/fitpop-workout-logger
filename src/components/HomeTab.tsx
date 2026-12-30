@@ -19,6 +19,7 @@ import type { Exercise, ThemeMode, WorkoutLog } from '../types/workout';
 import { getTodayStr } from '../utils/date';
 import { scoreExerciseMatch, smartSortScore } from '../utils/search';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
+import { LawsHeaderButton } from './LawsHeaderButton';
 
 type ChipFilter = 'Top Used' | 'All' | ResolvedMuscleGroup;
 
@@ -121,6 +122,7 @@ interface HomeTabProps {
   onOpenExerciseModal: (exercise?: Exercise) => void;
   onJumpToProgress: () => void;
   onOpenBackup: () => void;
+  onOpenLaws: () => void;
   showBackupReminder?: boolean;
   needsBodyProfileBadge?: boolean;
 }
@@ -135,6 +137,7 @@ export function HomeTab({
   onOpenExerciseModal,
   onJumpToProgress,
   onOpenBackup,
+  onOpenLaws,
   showBackupReminder = false,
   needsBodyProfileBadge = false,
 }: HomeTabProps) {
@@ -218,15 +221,15 @@ export function HomeTab({
   return (
     <div className="pb-island-nav">
       {/* Clean Airy Top Header + Single Floating Search Pill + Borderless Chips */}
-      <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-3" style={{ borderBottom: 'none' }}>
+      <header className="sticky top-0 z-30 glass-header pt-safe px-3.5 sm:px-4 pb-3" style={{ borderBottom: 'none' }}>
         <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
-          {/* Row 1: Title + 2 soft circular icon buttons */}
+          {/* Row 1: Title + compact circular icon buttons (fits 360px cleanly) */}
           <div className="flex items-center justify-between gap-2">
-            <h1 className="font-display text-[20px] font-semibold leading-none tracking-tight truncate">
+            <h1 className="font-display text-[16.5px] sm:text-[20px] font-semibold leading-none tracking-tight min-w-0 truncate">
               Grow Day By Day
             </h1>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
               <button
                 type="button"
                 id="add-custom-exercise-btn"
@@ -240,6 +243,7 @@ export function HomeTab({
               >
                 <Plus className="w-[20px] h-[20px]" strokeWidth={2.3} />
               </button>
+              <LawsHeaderButton id="header-laws-btn" isDark={isDark} onClick={onOpenLaws} />
               <button
                 type="button"
                 id="header-backup-btn"

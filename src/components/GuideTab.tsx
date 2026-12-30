@@ -4,6 +4,7 @@ import {
   BookOpen,
   Building2,
   Check,
+  ChevronRight,
   Clock,
   Droplets,
   Dumbbell,
@@ -48,6 +49,7 @@ import {
 } from '../utils/workoutSummary';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { BackButton } from './BackButton';
+import { LawsHeaderButton } from './LawsHeaderButton';
 import { MuscleIcon } from './MuscleIcon';
 import { SlidingSegmented, TactileNumber } from './motion';
 import { useBackHandler } from '../hooks/useBackHandler';
@@ -71,6 +73,7 @@ interface GuideTabProps {
   onQuickLogExercise: (exercise: Exercise) => void;
   onStartInSession: (guide: SavedWorkoutGuide) => void;
   onOpenBodyProfile: () => void;
+  onOpenLaws: () => void;
   onShowGuideOverview: (guide: SavedWorkoutGuide) => void;
 }
 
@@ -132,6 +135,7 @@ export function GuideTab({
   onQuickLogExercise,
   onStartInSession,
   onOpenBodyProfile,
+  onOpenLaws,
   onShowGuideOverview,
 }: GuideTabProps) {
   const isDark = theme === 'dark';
@@ -303,15 +307,16 @@ export function GuideTab({
       <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-3" style={{ borderBottom: 'none' }}>
         <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div>
+            <div className="min-w-0">
               <h1 className="font-display text-[24px] font-bold leading-none flex items-center gap-2">
-                <BookOpen className="w-5.5 h-5.5" style={{ color: '#E5484D' }} />
+                <BookOpen className="w-5.5 h-5.5 shrink-0" style={{ color: '#E5484D' }} />
                 Guide
               </h1>
-              <p className="text-[12px] font-medium mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+              <p className="text-[12px] font-medium mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
                 Gym, Bodyweight &amp; Dumbbell workout planner
               </p>
             </div>
+            <LawsHeaderButton isDark={isDark} onClick={onOpenLaws} />
           </div>
 
           <SlidingSegmented
@@ -1056,6 +1061,36 @@ export function GuideTab({
                 )}
               </button>
             </div>
+
+            {/* Sleek entry banner for 10 Basic Laws of Exercise */}
+            <button
+              id="guide-laws-banner"
+              type="button"
+              onClick={onOpenLaws}
+              className="w-full surface-card rounded-[22px] px-3.5 py-3 flex items-center gap-3 text-left tap-bounce"
+              style={{
+                border: `1px solid ${isDark ? '#2A3346' : '#E2E6EF'}`,
+              }}
+            >
+              <span
+                className="w-10 h-10 rounded-full flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: isDark ? '#2A181C' : '#FCEAEA',
+                  color: '#E5484D',
+                }}
+              >
+                <BookOpen className="w-[19px] h-[19px]" strokeWidth={2.2} aria-hidden="true" />
+              </span>
+              <span className="flex-1 min-w-0">
+                <span className="block font-display text-[14.5px] font-bold leading-tight truncate" style={{ color: 'var(--text-primary)' }}>
+                  10 Basic Laws of Exercise
+                </span>
+                <span className="block text-[12px] font-medium leading-tight mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
+                  English / Hinglish · Read before you train
+                </span>
+              </span>
+              <ChevronRight className="w-4.5 h-4.5 shrink-0" style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
+            </button>
 
             {/* Step 1: Workout Mode (Gym / Home Bodyweight / Home Dumbbells) */}
             <section className="surface-card rounded-[26px] p-4 space-y-3">

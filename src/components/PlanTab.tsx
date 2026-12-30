@@ -42,6 +42,7 @@ import { scoreExerciseMatch } from '../utils/search';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { AccessibleOverlay } from './AccessibleOverlay';
 import { BackButton } from './BackButton';
+import { LawsHeaderButton } from './LawsHeaderButton';
 
 interface PlanTabProps {
   exercises: Exercise[];
@@ -54,6 +55,7 @@ interface PlanTabProps {
   onResetFixedRoutine: () => void;
   onOpenExerciseDetail: (exercise: Exercise) => void;
   onStartDayInSession: (routine: WeeklyRoutine, day: WeeklyRoutineDay) => void;
+  onOpenLaws: () => void;
   onNotify: (title: string, subtitle?: string, tone?: 'success' | 'info' | 'warning' | 'error') => void;
 }
 
@@ -107,6 +109,7 @@ export function PlanTab({
   onResetFixedRoutine,
   onOpenExerciseDetail,
   onStartDayInSession,
+  onOpenLaws,
   onNotify,
 }: PlanTabProps) {
   const isDark = theme === 'dark';
@@ -387,6 +390,8 @@ export function PlanTab({
                   <span>{isFixedCustomized ? 'Reset Fixed' : 'Default'}</span>
                 </button>
               )}
+
+              <LawsHeaderButton isDark={isDark} onClick={onOpenLaws} />
 
               <button
                 id="plan-add-routine-top-btn"

@@ -37,6 +37,7 @@ import { calculateWorkoutSummary, sessionToSummaryInputs } from '../utils/workou
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { AccessibleOverlay } from './AccessibleOverlay';
 import { BackButton } from './BackButton';
+import { LawsHeaderButton } from './LawsHeaderButton';
 
 interface SessionTabProps {
   exercises: Exercise[];
@@ -50,6 +51,7 @@ interface SessionTabProps {
   onUpdateSavedSession: (session: WorkoutSession) => void;
   onDeleteSavedSession: (sessionId: string) => void;
   onOpenCustomExercise: () => void;
+  onOpenLaws: () => void;
 }
 
 const QUICK_TITLES = ['Push', 'Pull', 'Legs', 'Upper', 'Shoulders', 'Full Body'];
@@ -202,6 +204,7 @@ export function SessionTab({
   onUpdateSavedSession,
   onDeleteSavedSession,
   onOpenCustomExercise,
+  onOpenLaws,
 }: SessionTabProps) {
   const isDark = theme === 'dark';
   const exerciseMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
@@ -478,12 +481,12 @@ export function SessionTab({
       <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-3">
         <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div>
-              <h1 className="font-display text-[26px] font-bold leading-none flex items-center gap-2">
+            <div className="min-w-0">
+              <h1 className="font-display text-[23px] sm:text-[26px] font-bold leading-none flex items-center gap-2">
                 {activeDraft && subTab === 'live' ? (
                   <>
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse" />
-                    <span className="truncate max-w-[180px]">{activeDraft.title}</span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                    <span className="truncate max-w-[140px]">{activeDraft.title}</span>
                   </>
                 ) : (
                   'Live Session'
@@ -496,24 +499,27 @@ export function SessionTab({
                   completedSets={activeSummary?.completedSets ?? 0}
                 />
               ) : (
-                <p className="text-[12px] font-medium mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                <p className="text-[12px] font-medium mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
                   Separate live gym tracker with set checkmarks
                 </p>
               )}
             </div>
 
-            {activeDraft && subTab === 'live' && (
-              <motion.button
-                type="button"
-                id="session-finish-btn"
-                whileTap={{ scale: 0.94 }}
-                onClick={handleFinishTap}
-                className="px-4 h-11 rounded-2xl text-white font-display text-[15px] font-bold shadow-md shrink-0"
-                style={{ background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)' }}
-              >
-                Finish
-              </motion.button>
-            )}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <LawsHeaderButton isDark={isDark} onClick={onOpenLaws} />
+              {activeDraft && subTab === 'live' && (
+                <motion.button
+                  type="button"
+                  id="session-finish-btn"
+                  whileTap={{ scale: 0.94 }}
+                  onClick={handleFinishTap}
+                  className="px-4 h-11 rounded-2xl text-white font-display text-[15px] font-bold shadow-md shrink-0"
+                  style={{ background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)' }}
+                >
+                  Finish
+                </motion.button>
+              )}
+            </div>
           </div>
 
           {/* Segmented Control: Live / History */}

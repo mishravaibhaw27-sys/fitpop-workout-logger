@@ -28,6 +28,7 @@ import { logMatchesParsedQuery, parseProgressQuery } from '../utils/progressFilt
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { SparklineChart } from './SparklineChart';
 import { SlidingSegmented } from './motion';
+import { LawsHeaderButton } from './LawsHeaderButton';
 
 type ProgressView = 'recent' | 'exercise' | 'prs';
 type Timeframe = '7d' | '30d' | 'all';
@@ -39,6 +40,7 @@ interface ProgressTabProps {
   onOpenExerciseHistory: (exercise: Exercise) => void;
   onEditLog: (log: WorkoutLog) => void;
   onDeleteLog: (logId: string) => void;
+  onOpenLaws: () => void;
 }
 
 function getCutoffDateStr(tf: Timeframe): string | null {
@@ -67,6 +69,7 @@ export function ProgressTab({
   onOpenExerciseHistory,
   onEditLog,
   onDeleteLog,
+  onOpenLaws,
 }: ProgressTabProps) {
   const isDark = theme === 'dark';
   const [view, setView] = useState<ProgressView>('recent');
@@ -236,33 +239,36 @@ export function ProgressTab({
               Progress
             </h1>
 
-            <div className="surface-soft rounded-full p-0.5 flex items-center gap-0.5">
-              {(['7d', '30d', 'all'] as Timeframe[]).map((tf) => {
-                const active = monthOverrideActive ? tf === 'all' : timeframe === tf;
-                return (
-                  <button
-                    key={tf}
-                    id={`progress-tf-${tf}`}
-                    type="button"
-                    onClick={() => {
-                      setTimeframe(tf);
-                    }}
-                    className={`px-2.5 h-7 rounded-full text-[11px] font-semibold uppercase tap-bounce ${
-                      active ? 'shadow-sm' : ''
-                    }`}
-                    style={
-                      active
-                        ? {
-                            backgroundColor: 'var(--bg-surface)',
-                            color: 'var(--text-primary)',
-                          }
-                        : { color: 'var(--text-secondary)' }
-                    }
-                  >
-                    {tf}
-                  </button>
-                );
-              })}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <LawsHeaderButton isDark={isDark} onClick={onOpenLaws} />
+              <div className="surface-soft rounded-full p-0.5 flex items-center gap-0.5">
+                {(['7d', '30d', 'all'] as Timeframe[]).map((tf) => {
+                  const active = monthOverrideActive ? tf === 'all' : timeframe === tf;
+                  return (
+                    <button
+                      key={tf}
+                      id={`progress-tf-${tf}`}
+                      type="button"
+                      onClick={() => {
+                        setTimeframe(tf);
+                      }}
+                      className={`px-2.5 h-7 rounded-full text-[11px] font-semibold uppercase tap-bounce ${
+                        active ? 'shadow-sm' : ''
+                      }`}
+                      style={
+                        active
+                          ? {
+                              backgroundColor: 'var(--bg-surface)',
+                              color: 'var(--text-primary)',
+                            }
+                          : { color: 'var(--text-secondary)' }
+                      }
+                    >
+                      {tf}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
 

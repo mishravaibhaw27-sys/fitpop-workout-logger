@@ -172,7 +172,14 @@ export function AccessibleOverlay({
     if (!isTopmost || !dismissible || !closeOnBack || bare) return;
     if (e.clientX > 24 || edgePointerIdRef.current !== null) return;
     const t = e.target as HTMLElement | null;
-    if (t && t.closest('input[type="range"], input, textarea, select')) return;
+    if (
+      t &&
+      t.closest(
+        'input[type="range"], input, textarea, select, [data-no-edge-swipe-back="true"]'
+      )
+    ) {
+      return;
+    }
     edgePointerIdRef.current = e.pointerId;
     edgeCapturedRef.current = false;
     edgeStartXRef.current = e.clientX;

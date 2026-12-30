@@ -39,6 +39,7 @@ import { daysSince, formatFriendlyDate, getTodayStr } from '../utils/date';
 import type { PersistedState } from '../utils/storage';
 import { AccessibleOverlay } from './AccessibleOverlay';
 import { BodyProfilePanel } from './BodyProfilePanel';
+import { LawsHeaderButton } from './LawsHeaderButton';
 import { SlidingSegmented } from './motion';
 
 interface BackupTabProps {
@@ -65,6 +66,7 @@ interface BackupTabProps {
   onRestoreMerge: (payload: BackupPayload) => void;
   onRestoreReplace: (payload: BackupPayload) => void;
   onResetAll: () => void;
+  onOpenLaws: () => void;
   onNotify: (title: string, subtitle: string, tone: 'success' | 'info' | 'warning' | 'error') => void;
 }
 
@@ -92,6 +94,7 @@ export function BackupTab({
   onRestoreMerge,
   onRestoreReplace,
   onResetAll,
+  onOpenLaws,
   onNotify,
 }: BackupTabProps) {
   const isDark = theme === 'dark';
@@ -252,34 +255,37 @@ export function BackupTab({
       <header className="sticky top-0 z-30 glass-header pt-safe px-4 pb-3">
         <div className="max-w-lg mx-auto pt-2.5 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div>
-              <h1 className="font-display text-[24px] font-bold leading-none flex items-center gap-2">
+            <div className="min-w-0">
+              <h1 className="font-display text-[21px] sm:text-[24px] font-bold leading-none flex items-center gap-2 truncate">
                 {subTab === 'profile' ? (
-                  <Scale className="w-6 h-6" style={{ color: '#E5484D' }} />
+                  <Scale className="w-5.5 h-5.5 shrink-0" style={{ color: '#E5484D' }} />
                 ) : (
-                  <ShieldCheck className="w-6 h-6 text-emerald-500" />
+                  <ShieldCheck className="w-5.5 h-5.5 shrink-0 text-emerald-500" />
                 )}
-                {subTab === 'profile' ? 'Body Profile' : 'Backup & Transfer'}
+                <span className="truncate">{subTab === 'profile' ? 'Body Profile' : 'Backup'}</span>
               </h1>
-              <p className="text-[12.5px] font-medium mt-0.5" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-[12px] font-medium mt-0.5 truncate" style={{ color: 'var(--text-muted)' }}>
                 {subTab === 'profile'
-                  ? 'Weight & height for realistic calorie burn estimates'
-                  : 'Move all logs & sessions between phones in 1 minute'}
+                  ? 'Weight & height for calorie estimates'
+                  : 'Transfer logs & sessions between phones'}
               </p>
             </div>
-            <button
-              type="button"
-              id="backup-theme-toggle-btn"
-              onClick={() => {
-                onToggleTheme();
-              }}
-              className="h-10 px-3.5 rounded-full surface-soft flex items-center gap-1.5 text-xs font-bold shrink-0 tap-bounce"
-              style={{ color: isDark ? '#F59E0B' : '#475569' }}
-              aria-label={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
-            >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              <span>{isDark ? 'Light' : 'Dark'}</span>
-            </button>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <LawsHeaderButton isDark={isDark} onClick={onOpenLaws} />
+              <button
+                type="button"
+                id="backup-theme-toggle-btn"
+                onClick={() => {
+                  onToggleTheme();
+                }}
+                className="h-10 px-3 rounded-full surface-soft flex items-center gap-1.5 text-xs font-bold shrink-0 tap-bounce"
+                style={{ color: isDark ? '#F59E0B' : '#475569' }}
+                aria-label={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+              >
+                {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                <span>{isDark ? 'Light' : 'Dark'}</span>
+              </button>
+            </div>
           </div>
 
           <SlidingSegmented

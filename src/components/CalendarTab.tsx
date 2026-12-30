@@ -20,6 +20,7 @@ import {
 } from '../utils/date';
 import type { MonthlyRecapData } from '../utils/monthlyRecap';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
+import { LawsHeaderButton } from './LawsHeaderButton';
 
 interface CalendarTabProps {
   exercises: Exercise[];
@@ -31,6 +32,7 @@ interface CalendarTabProps {
   onAddWorkoutForDate: (dateStr: string) => void;
   onOpenVoice: () => void;
   onOpenMonthlyReward: () => void;
+  onOpenLaws: () => void;
   onEditLog: (log: WorkoutLog) => void;
   onDuplicateLog: (log: WorkoutLog) => void;
   onDeleteLog: (logId: string) => void;
@@ -48,6 +50,7 @@ export function CalendarTab({
   onAddWorkoutForDate,
   onOpenVoice,
   onOpenMonthlyReward,
+  onOpenLaws,
   onEditLog,
   onDuplicateLog,
   onDeleteLog,
@@ -128,16 +131,17 @@ export function CalendarTab({
               Calendar
             </h1>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1.5 shrink-0">
               {selectedDate !== todayStr && (
                 <button
                   type="button"
                   onClick={jumpToToday}
-                  className="px-3.5 h-10 rounded-full surface-soft text-[12.5px] font-bold text-blue-600 dark:text-blue-300 tap-bounce"
+                  className="px-3 h-10 rounded-full surface-soft text-[12px] font-bold text-blue-600 dark:text-blue-300 tap-bounce"
                 >
                   Today
                 </button>
               )}
+              <LawsHeaderButton isDark={isDark} onClick={onOpenLaws} />
               <button
                 type="button"
                 id="calendar-voice-mic-btn"

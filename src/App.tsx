@@ -4,6 +4,7 @@ import { BackupTab } from './components/BackupTab';
 import { BodyProfileSheet } from './components/BodyProfileSheet';
 import { BottomNav } from './components/BottomNav';
 import { CalendarTab } from './components/CalendarTab';
+import { ExerciseLawsOverlay } from './components/ExerciseLawsOverlay';
 import { ExerciseModal } from './components/ExerciseModal';
 import { GuideTab } from './components/GuideTab';
 import { HomeTab } from './components/HomeTab';
@@ -145,6 +146,7 @@ export function App() {
   const [bodyProfile, setBodyProfile] = useState<BodyProfile>(() => loadBodyProfileSync());
   const needsBodyProfileBadge = !hasCoreBodyProfile(bodyProfile);
   const [bodyProfileSheetOpen, setBodyProfileSheetOpen] = useState(false);
+  const [lawsOpen, setLawsOpen] = useState(false);
   const [backupInitialSubTab, setBackupInitialSubTab] = useState<'profile' | 'backup'>('backup');
   const [overviewPace, setOverviewPace] = useState<WorkoutPace>('normal');
   const [overviewCurtain, setOverviewCurtain] = useState<
@@ -979,6 +981,7 @@ export function App() {
                 setBackupInitialSubTab(needsBodyProfileBadge ? 'profile' : 'backup');
                 setActiveTab('backup');
               }}
+              onOpenLaws={() => setLawsOpen(true)}
               showBackupReminder={showBackupReminder}
               needsBodyProfileBadge={needsBodyProfileBadge}
             />
@@ -1020,6 +1023,7 @@ export function App() {
                 setEditingExercise(null);
                 setExerciseModalOpen(true);
               }}
+              onOpenLaws={() => setLawsOpen(true)}
             />
           )}
 
@@ -1037,6 +1041,7 @@ export function App() {
               onStartDayInSession={(routine, day) => {
                 setOverviewCurtain({ kind: 'plan', routine, day });
               }}
+              onOpenLaws={() => setLawsOpen(true)}
               onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone: tone ?? 'info' })}
             />
           )}
@@ -1054,6 +1059,7 @@ export function App() {
               onQuickLogExercise={(ex) => openQuickLoggerForExercise(ex, 'log')}
               onStartInSession={handleStartGuideInSession}
               onOpenBodyProfile={() => setBodyProfileSheetOpen(true)}
+              onOpenLaws={() => setLawsOpen(true)}
               onShowGuideOverview={(guide) => {
                 setOverviewCurtain({ kind: 'guide', guide });
               }}
@@ -1075,6 +1081,7 @@ export function App() {
                 setLoggerOpen(true);
               }}
               onDeleteLog={handleDeleteLog}
+              onOpenLaws={() => setLawsOpen(true)}
             />
           )}
 
@@ -1089,6 +1096,7 @@ export function App() {
               onAddWorkoutForDate={openQuickLoggerForDate}
               onOpenVoice={() => setVoiceOpen(true)}
               onOpenMonthlyReward={() => setRewardModalOpen(true)}
+              onOpenLaws={() => setLawsOpen(true)}
               onEditLog={(log) => {
                 setEditingLog(log);
                 setLoggerExerciseId(log.exerciseId);
@@ -1146,6 +1154,7 @@ export function App() {
                 setBodyProfile({ ...DEFAULT_BODY_PROFILE });
                 updateActiveDraft(null, true);
               }}
+              onOpenLaws={() => setLawsOpen(true)}
               onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone })}
             />
           )}
@@ -1301,6 +1310,8 @@ export function App() {
         }}
         onClose={() => setBodyProfileSheetOpen(false)}
       />
+
+      <ExerciseLawsOverlay isOpen={lawsOpen} onClose={() => setLawsOpen(false)} />
 
       {introMounted && (
         <LaunchIntro
