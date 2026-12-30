@@ -131,15 +131,43 @@ const BAR_REQUIRED_IDS = new Set<string>([
   'pull-ups', 'chin-ups', 'negative-chin-ups', 'dead-hang',
 ]);
 
+// Exact 15 new Cardio / Fat Loss conditioning exercises (zero duplicates)
+export const CARDIO_EXERCISE_META: Record<
+  string,
+  { modes: WorkoutMode[]; cardioTier: 'low' | 'medium' | 'high'; impact: 'none' | 'low' | 'high' }
+> = {
+  'march-in-place': { modes: ['home_bodyweight', 'home_dumbbells', 'gym'], cardioTier: 'low', impact: 'none' },
+  'step-jacks': { modes: ['home_bodyweight', 'home_dumbbells', 'gym'], cardioTier: 'low', impact: 'none' },
+  'wall-push-ups': { modes: ['home_bodyweight', 'home_dumbbells', 'gym'], cardioTier: 'low', impact: 'none' },
+  'side-step-touch': { modes: ['home_bodyweight', 'home_dumbbells', 'gym'], cardioTier: 'low', impact: 'none' },
+  'standing-knee-to-elbow': { modes: ['home_bodyweight', 'home_dumbbells', 'gym'], cardioTier: 'low', impact: 'none' },
+  'jumping-jacks': { modes: ['home_bodyweight', 'home_dumbbells', 'gym'], cardioTier: 'medium', impact: 'high' },
+  'high-knees': { modes: ['home_bodyweight', 'home_dumbbells', 'gym'], cardioTier: 'medium', impact: 'high' },
+  'shadow-boxing': { modes: ['home_bodyweight', 'home_dumbbells', 'gym'], cardioTier: 'medium', impact: 'low' },
+  'skater-steps': { modes: ['home_bodyweight', 'home_dumbbells', 'gym'], cardioTier: 'medium', impact: 'low' },
+  'half-burpees': { modes: ['home_bodyweight', 'home_dumbbells', 'gym'], cardioTier: 'medium', impact: 'low' },
+  'full-burpees': { modes: ['home_bodyweight', 'home_dumbbells', 'gym'], cardioTier: 'high', impact: 'high' },
+  'jump-squats': { modes: ['home_bodyweight', 'home_dumbbells', 'gym'], cardioTier: 'high', impact: 'high' },
+  'db-thrusters': { modes: ['home_dumbbells', 'gym'], cardioTier: 'medium', impact: 'low' },
+  'db-swing': { modes: ['home_dumbbells', 'gym'], cardioTier: 'medium', impact: 'low' },
+  'incline-treadmill': { modes: ['gym'], cardioTier: 'low', impact: 'low' },
+};
+
 function mkEx(s: ExSpec): Exercise {
   const id = s[0];
   const loc = s[4];
   const isJugaad = DESI_JUGAAD_IDS.has(id);
   const jugaadItem = JUGAAD_ITEM_LABELS[id];
-  const modes: WorkoutMode[] = [];
-  if (loc === 'gym' || loc === 'both') modes.push('gym');
-  if (HOME_BODYWEIGHT_IDS.has(id) || isJugaad) modes.push('home_bodyweight');
-  if (HOME_DUMBBELL_IDS.has(id)) modes.push('home_dumbbells');
+  const cardio = CARDIO_EXERCISE_META[id];
+  const modes: WorkoutMode[] = cardio
+    ? [...cardio.modes]
+    : (() => {
+        const list: WorkoutMode[] = [];
+        if (loc === 'gym' || loc === 'both') list.push('gym');
+        if (HOME_BODYWEIGHT_IDS.has(id) || isJugaad) list.push('home_bodyweight');
+        if (HOME_DUMBBELL_IDS.has(id)) list.push('home_dumbbells');
+        return list;
+      })();
 
   return {
     id,
@@ -155,6 +183,9 @@ function mkEx(s: ExSpec): Exercise {
     isBodyweight: s[8] || undefined,
     isJugaad: isJugaad || undefined,
     jugaadItem,
+    isCardio: Boolean(cardio) || undefined,
+    cardioTier: cardio?.cardioTier,
+    impact: cardio?.impact,
     subRegion: s[9],
     subRegionLabel: s[10],
     movementRole: s[11],
@@ -881,6 +912,68 @@ const SPECS: ExSpec[] = [
     'gastrocnemius', 'Standing · Gastroc', 'secondary',
     'Hold a sturdy wall with one hand, wear/hold a bag, drop heel low off a step edge, pause at top.',
     ['backpack single leg calf raise', 'bag calf raise', 'seedhi calf raise', 'deewar calf raise', 'बैग काफ रेज', 'सीढ़ी काफ रेज']],
+
+  // ================= CARDIO / FAT LOSS (15 NEW) =================
+  ['march-in-place', 'March in Place', 'Full Body', 'high_knees', 'both', 'bodyweight', 'beginner', true, true,
+    'cardio-low', 'Low Impact Cardio', 'isolation',
+    'Stand tall, lift knees softly to hip height and swing opposite arms in a steady zero-impact rhythm.',
+    ['march in place', 'marching', 'walk in place', 'spot march', 'kadam taal', 'जगह पर चलना', 'मार्च इन प्लेस', 'cardio']],
+  ['step-jacks', 'Step Jacks (No-Jump)', 'Full Body', 'jumping_jacks', 'both', 'bodyweight', 'beginner', true, true,
+    'cardio-low', 'Zero-Jump Cardio', 'isolation',
+    'Step one foot out sideways while raising arms overhead, alternate sides smoothly with zero jumping.',
+    ['step jacks', 'no jump jumping jack', 'low impact jacks', 'side step jack', 'स्टेप जैक्स', 'नो जंप जैक्स', 'cardio']],
+  ['wall-push-ups', 'Wall Push-Ups', 'Full Body', 'pushup', 'both', 'bodyweight', 'beginner', true, true,
+    'cardio-low', 'Beginner Push', 'secondary',
+    'Hands flat on a solid wall at chest height, slow bend and press — ideal if floor push-ups feel too hard.',
+    ['wall push ups', 'wall pushup', 'deewar pushup', 'deewar push up', 'standing pushup', 'वॉल पुश अप', 'दीवार पुश अप', 'easy pushup']],
+  ['side-step-touch', 'Side Step Touch', 'Full Body', 'jumping_jacks', 'both', 'bodyweight', 'beginner', false, true,
+    'cardio-low', 'Low Impact Rhythm', 'isolation',
+    'Step lightly side-to-side tapping the trailing foot in, sweeping arms gently to keep your heart rate up.',
+    ['side step touch', 'step touch', 'lateral step', 'side steps', 'साइड स्टेप टच', 'साइड स्टेप', 'cardio']],
+  ['standing-knee-to-elbow', 'Standing Knee-to-Elbow', 'Full Body', 'high_knees', 'both', 'bodyweight', 'beginner', false, true,
+    'cardio-low', 'Core + Cardio', 'isolation',
+    'Zero-impact standing crunch: bring opposite knee and elbow toward each other with a controlled exhale.',
+    ['standing knee to elbow', 'standing crunch', 'cross knee lift', 'नी टू एल्बो', 'स्टैंडिंग क्रंच', 'cardio']],
+  ['jumping-jacks', 'Jumping Jacks', 'Full Body', 'jumping_jacks', 'both', 'bodyweight', 'beginner', true, true,
+    'cardio-med', 'Full-Body Cardio', 'secondary',
+    'Jump feet out wide while sweeping arms overhead, land softly on mid-foot; use step jacks if winded.',
+    ['jumping jacks', 'star jumps', 'jacks', 'जंपिंग जैक्स', 'स्टार जंप', 'cardio', 'fat loss']],
+  ['high-knees', 'High Knees', 'Full Body', 'high_knees', 'both', 'bodyweight', 'intermediate', true, true,
+    'cardio-med', 'Brisk Cardio', 'secondary',
+    'Drive knees quickly up to hip height with active arms; slow to a brisk march anytime if winded.',
+    ['high knees', 'knee drives', 'running in place', 'हाई नीज', 'हाई नी', 'cardio', 'fat loss']],
+  ['shadow-boxing', 'Shadow Boxing', 'Full Body', 'shadow_boxing', 'both', 'bodyweight', 'beginner', true, true,
+    'cardio-med', 'Upper + Cardio', 'secondary',
+    'Stay light on your feet in a guard stance, throw crisp controlled punches and keep elbows tucked.',
+    ['shadow boxing', 'boxing', 'punches', 'air boxing', 'शैडो बॉक्सिंग', 'बॉक्सिंग', 'मुक्के', 'cardio']],
+  ['skater-steps', 'Skater Steps / Hops', 'Full Body', 'lunges', 'both', 'bodyweight', 'intermediate', false, true,
+    'cardio-med', 'Lateral Agility', 'secondary',
+    'Step sideways and sweep the back foot behind your front heel with balanced knees; add a small hop on High.',
+    ['skater steps', 'skater hops', 'skaters', 'lateral skater', 'स्केटर स्टेप्स', 'स्केटर हॉप्स', 'cardio']],
+  ['half-burpees', 'Half Burpees (No Push-Up)', 'Full Body', 'burpee', 'both', 'bodyweight', 'intermediate', true, true,
+    'cardio-med', 'Conditioning', 'primary',
+    'Squat, hands down, step or hop back to plank, bring feet in, and stand tall — step back for zero jumping.',
+    ['half burpees', 'half burpee', 'no pushup burpee', 'up downs', 'हाफ बर्पी', 'बर्पी', 'cardio', 'fat loss']],
+  ['full-burpees', 'Full Burpees', 'Full Body', 'burpee', 'both', 'bodyweight', 'advanced', true, true,
+    'cardio-high', 'High-Output Burn', 'primary',
+    'Squat, drop to plank with a push-up, drive feet under hips, and jump up softly with arms overhead.',
+    ['full burpees', 'burpees', 'burpee', 'फुल बर्पी', 'बर्पीज', 'cardio', 'fat loss']],
+  ['jump-squats', 'Jump Squats', 'Full Body', 'squat', 'both', 'bodyweight', 'advanced', true, true,
+    'cardio-high', 'Power Cardio', 'primary',
+    'Lower into a controlled squat, drive straight up into a small jump, and land softly through bent knees.',
+    ['jump squats', 'squat jumps', 'plyo squat', 'जंप स्क्वाट', 'स्क्वाट जंप', 'cardio', 'fat loss']],
+  ['db-thrusters', 'Dumbbell Thrusters', 'Full Body', 'ohp', 'both', 'dumbbell', 'intermediate', true, false,
+    'cardio-med', 'DB Conditioning', 'primary',
+    'Hold light-to-moderate dumbbells at shoulders, squat smoothly, and drive straight into an overhead press.',
+    ['dumbbell thrusters', 'db thrusters', 'thrusters', 'squat to press', 'डंबल थ्रस्टर', 'थ्रस्टर्स', 'fat loss']],
+  ['db-swing', 'Dumbbell Swing', 'Full Body', 'rdl', 'both', 'dumbbell', 'intermediate', true, false,
+    'cardio-med', 'Hip-Hinge Cardio', 'primary',
+    'Hold one dumbbell securely with both hands, hinge hips back, and snap hips forward to swing to chest height.',
+    ['dumbbell swing', 'db swing', 'kettlebell style swing', 'hip hinge swing', 'डंबल स्विंग', 'स्विंग', 'fat loss']],
+  ['incline-treadmill', 'Incline Treadmill Walk / Run', 'Full Body', 'treadmill_walk', 'gym', 'machine', 'beginner', true, true,
+    'cardio-low', 'Gym Cardio', 'primary',
+    'Low: brisk 3–5% incline walk · Medium: power walk / light jog · High: short incline intervals. Swap bike/elliptical anytime.',
+    ['incline treadmill', 'treadmill walk', 'treadmill run', 'incline walk', 'ट्रेडमिल', 'इन्क्लाइन ट्रेडमिल', 'कार्डियो']],
 ];
 
 export const SEEDED_EXERCISES: Exercise[] = SPECS.map(mkEx);
@@ -917,4 +1010,9 @@ export const ANIMATION_TEMPLATE_OPTIONS: Array<{
   { key: 'plank', label: 'Plank' },
   { key: 'crunches', label: 'Crunches' },
   { key: 'hanging_leg_raise', label: 'Hanging Leg Raise' },
+  { key: 'jumping_jacks', label: 'Jumping Jacks' },
+  { key: 'high_knees', label: 'High Knees' },
+  { key: 'shadow_boxing', label: 'Shadow Boxing' },
+  { key: 'burpee', label: 'Burpees' },
+  { key: 'treadmill_walk', label: 'Treadmill Walk' },
 ];

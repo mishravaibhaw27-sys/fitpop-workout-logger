@@ -871,6 +871,155 @@ function renderScene(key: AnimationKey, primary: string, secondary: string) {
         </g>
       );
 
+    /* ============ CARDIO / FAT LOSS ============ */
+    case 'jumping_jacks':
+      return (
+        <g>
+          <Floor y={106} />
+          <g className="anim anim-cardio-hop" style={{ transformOrigin: '80px 64px' }}>
+            {/* Arms */}
+            <g className="anim anim-jack-arm-l" style={{ transformOrigin: '70px 44px' }}>
+              <line x1={70} y1={44} x2={68} y2={72} stroke={SKIN_SHADE} strokeWidth={7} strokeLinecap="round" />
+              <circle cx={68} cy={73} r={3.8} fill={SKIN} />
+            </g>
+            <g className="anim anim-jack-arm-r" style={{ transformOrigin: '90px 44px' }}>
+              <line x1={90} y1={44} x2={92} y2={72} stroke={SKIN} strokeWidth={7} strokeLinecap="round" />
+              <circle cx={92} cy={73} r={3.8} fill={SKIN} />
+            </g>
+            {/* Legs */}
+            <g className="anim anim-jack-leg-l" style={{ transformOrigin: '74px 72px' }}>
+              <line x1={74} y1={72} x2={72} y2={100} stroke={SKIN_SHADE} strokeWidth={8} strokeLinecap="round" />
+              <Shoe x={70} y={101} color={primary} flip />
+            </g>
+            <g className="anim anim-jack-leg-r" style={{ transformOrigin: '86px 72px' }}>
+              <line x1={86} y1={72} x2={88} y2={100} stroke={SKIN} strokeWidth={8} strokeLinecap="round" />
+              <Shoe x={90} y={101} color={primary} />
+            </g>
+            {/* Torso & Head */}
+            <rect x={68} y={40} width={24} height={28} rx={9} fill={primary} />
+            <rect x={69} y={63} width={22} height={12} rx={5.5} fill={SHORTS} />
+            <Head x={80} y={29} accent={secondary} r={10} />
+          </g>
+        </g>
+      );
+
+    case 'high_knees':
+      return (
+        <g>
+          <Floor y={106} />
+          <g className="anim anim-cardio-hop" style={{ transformOrigin: '80px 64px' }}>
+            {/* Back arm */}
+            <g className="anim anim-run-arm-r" style={{ transformOrigin: '76px 46px' }}>
+              <path d="M 76 46 L 84 62 L 96 56" stroke={SKIN_SHADE} strokeWidth={6.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            </g>
+            {/* Back leg */}
+            <g className="anim anim-high-knee-r" style={{ transformOrigin: '78px 70px' }}>
+              <line x1={78} y1={70} x2={78} y2={100} stroke={SKIN_SHADE} strokeWidth={8} strokeLinecap="round" />
+              <Shoe x={82} y={101} color={primary} />
+            </g>
+            {/* Torso & Head */}
+            <rect x={69} y={41} width={22} height={27} rx={9} fill={primary} />
+            <rect x={69} y={63} width={22} height={12} rx={5.5} fill={SHORTS} />
+            <Head x={82} y={30} accent={secondary} r={9.8} side effort />
+            {/* Front leg */}
+            <g className="anim anim-high-knee-l" style={{ transformOrigin: '82px 70px' }}>
+              <line x1={82} y1={70} x2={82} y2={100} stroke={SKIN} strokeWidth={8.5} strokeLinecap="round" />
+              <Shoe x={86} y={101} color={primary} />
+            </g>
+            {/* Front arm */}
+            <g className="anim anim-run-arm-l" style={{ transformOrigin: '80px 46px' }}>
+              <path d="M 80 46 L 88 61 L 100 54" stroke={SKIN} strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            </g>
+          </g>
+        </g>
+      );
+
+    case 'shadow_boxing':
+      return (
+        <g>
+          <Floor y={106} />
+          {/* Athletic guard legs */}
+          <line x1={68} y1={70} x2={58} y2={101} stroke={SKIN_SHADE} strokeWidth={8.5} strokeLinecap="round" />
+          <Shoe x={56} y={101} color={primary} flip />
+          <line x1={86} y1={70} x2={98} y2={101} stroke={SKIN} strokeWidth={8.5} strokeLinecap="round" />
+          <Shoe x={102} y={101} color={primary} />
+          <rect x={66} y={63} width={24} height={12} rx={5.5} fill={SHORTS} />
+          {/* Bobbing boxer upper body */}
+          <g className="anim anim-box-bob" style={{ transformOrigin: '78px 66px' }}>
+            {/* Back punch */}
+            <g className="anim anim-punch-r" style={{ transformOrigin: '80px 46px' }}>
+              <line x1={80} y1={46} x2={98} y2={44} stroke={SKIN_SHADE} strokeWidth={7} strokeLinecap="round" />
+              <circle cx={102} cy={44} r={6} fill={secondary} />
+            </g>
+            <rect x={65} y={40} width={25} height={26} rx={9} fill={primary} />
+            <Head x={79} y={29} accent={secondary} r={10} side effort />
+            {/* Front jab */}
+            <g className="anim anim-punch-l" style={{ transformOrigin: '82px 49px' }}>
+              <line x1={82} y1={49} x2={100} y2={48} stroke={SKIN} strokeWidth={7.5} strokeLinecap="round" />
+              <circle cx={104} cy={48} r={6.5} fill={primary} stroke="#FFFFFF" strokeWidth={1.5} />
+            </g>
+          </g>
+        </g>
+      );
+
+    case 'burpee':
+      return (
+        <g>
+          <Floor y={106} />
+          <g className="anim anim-burpee-body" style={{ transformOrigin: '80px 98px' }}>
+            {/* Arms swing overhead at hop peak */}
+            <g className="anim anim-burpee-arms" style={{ transformOrigin: '70px 44px' }}>
+              <line x1={70} y1={44} x2={70} y2={70} stroke={SKIN_SHADE} strokeWidth={6.5} strokeLinecap="round" />
+            </g>
+            <g className="anim anim-burpee-arms" style={{ transformOrigin: '90px 44px' }}>
+              <line x1={90} y1={44} x2={90} y2={70} stroke={SKIN} strokeWidth={6.5} strokeLinecap="round" />
+            </g>
+            {/* Legs */}
+            <line x1={74} y1={70} x2={72} y2={100} stroke={SKIN_SHADE} strokeWidth={8} strokeLinecap="round" />
+            <Shoe x={70} y={101} color={primary} flip />
+            <line x1={86} y1={70} x2={88} y2={100} stroke={SKIN} strokeWidth={8} strokeLinecap="round" />
+            <Shoe x={90} y={101} color={primary} />
+            {/* Torso & Head */}
+            <rect x={68} y={40} width={24} height={28} rx={9} fill={primary} />
+            <rect x={69} y={63} width={22} height={12} rx={5.5} fill={SHORTS} />
+            <Head x={80} y={29} accent={secondary} r={9.8} effort />
+          </g>
+        </g>
+      );
+
+    case 'treadmill_walk':
+      return (
+        <g>
+          <Floor y={106} />
+          {/* Sleek treadmill deck & console */}
+          <path d="M 38 98 L 116 86" stroke={METAL_DARK} strokeWidth={9} strokeLinecap="round" />
+          <path d="M 40 97 L 114 86" stroke={METAL} strokeWidth={4} strokeLinecap="round" strokeDasharray="7 5" />
+          <line x1={110} y1={86} x2={116} y2={42} stroke={METAL_DARK} strokeWidth={6} strokeLinecap="round" />
+          <rect x={103} y={36} width={22} height={10} rx={4} fill={METAL_DARK} />
+          <rect x={107} y={39} width={12} height={4} rx={1.5} fill={secondary} />
+          {/* Walker on inclined belt */}
+          <g transform="translate(-4, -4)">
+            <g className="anim anim-run-arm-r" style={{ transformOrigin: '74px 44px' }}>
+              <path d="M 74 44 L 82 58 L 94 53" stroke={SKIN_SHADE} strokeWidth={6} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            </g>
+            <g className="anim anim-stride-r" style={{ transformOrigin: '76px 68px' }}>
+              <line x1={76} y1={68} x2={76} y2={95} stroke={SKIN_SHADE} strokeWidth={7.5} strokeLinecap="round" />
+              <Shoe x={80} y={96} color={primary} />
+            </g>
+            <rect x={68} y={39} width={20} height={26} rx={8.5} fill={primary} />
+            <rect x={68} y={60} width={20} height={11} rx={5} fill={SHORTS} />
+            <Head x={81} y={28} accent={secondary} r={9.5} side />
+            <g className="anim anim-stride-l" style={{ transformOrigin: '80px 68px' }}>
+              <line x1={80} y1={68} x2={80} y2={95} stroke={SKIN} strokeWidth={8} strokeLinecap="round" />
+              <Shoe x={84} y={96} color={primary} />
+            </g>
+            <g className="anim anim-run-arm-l" style={{ transformOrigin: '78px 44px' }}>
+              <path d="M 78 44 L 86 58 L 98 53" stroke={SKIN} strokeWidth={6.5} strokeLinecap="round" strokeLinejoin="round" fill="none" />
+            </g>
+          </g>
+        </g>
+      );
+
     default:
       return null;
   }
@@ -905,6 +1054,11 @@ const TARGET_GLOW_SPOT: Record<AnimationKey, { cx: number; cy: number; rx: numbe
   plank: { cx: 78, cy: 78, rx: 24, ry: 12 },
   crunches: { cx: 66, cy: 84, rx: 20, ry: 11 },
   hanging_leg_raise: { cx: 80, cy: 66, rx: 18, ry: 13 },
+  jumping_jacks: { cx: 80, cy: 58, rx: 24, ry: 18 },
+  high_knees: { cx: 80, cy: 62, rx: 22, ry: 17 },
+  shadow_boxing: { cx: 82, cy: 50, rx: 24, ry: 15 },
+  burpee: { cx: 80, cy: 62, rx: 24, ry: 18 },
+  treadmill_walk: { cx: 76, cy: 62, rx: 22, ry: 17 },
 };
 
 export const ExerciseCartoon = memo(function ExerciseCartoon({

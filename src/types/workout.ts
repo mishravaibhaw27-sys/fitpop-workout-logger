@@ -10,6 +10,7 @@ export type MuscleGroup =
   | 'Legs'
   | 'Glutes'
   | 'Calves'
+  | 'Full Body'
   | 'Arms' // Legacy backward-compatible alias
   | 'Core'; // Legacy backward-compatible alias
 
@@ -30,7 +31,7 @@ export type WorkoutMode = 'gym' | 'home_bodyweight' | 'home_dumbbells';
 export type GuideLocation = 'home' | 'gym' | 'home_bodyweight' | 'home_dumbbells';
 export type GuideLevel = 'beginner' | 'intermediate' | 'advanced';
 export type GuideIntensity = 'low' | 'medium' | 'high';
-export type GuideFocus = 'muscle' | 'strength';
+export type GuideFocus = 'muscle' | 'strength' | 'fat_loss';
 
 export type ExerciseLocation = 'gym' | 'home' | 'both';
 export type ExerciseEquipment =
@@ -74,7 +75,12 @@ export type AnimationKey =
   | 'concentration_curl'
   | 'plank'
   | 'crunches'
-  | 'hanging_leg_raise';
+  | 'hanging_leg_raise'
+  | 'jumping_jacks'
+  | 'high_knees'
+  | 'shadow_boxing'
+  | 'burpee'
+  | 'treadmill_walk';
 
 export type WeightUnit = 'kg' | 'lbs';
 export type HeightUnit = 'cm' | 'ft_in';
@@ -114,6 +120,9 @@ export interface Exercise {
   isCustom?: boolean;
   isJugaad?: boolean;
   jugaadItem?: string;
+  isCardio?: boolean;
+  cardioTier?: 'low' | 'medium' | 'high';
+  impact?: 'none' | 'low' | 'high';
   usageCount?: number;
   lastLoggedAt?: string | null;
 }
@@ -140,12 +149,24 @@ export interface WorkoutLog {
 /* =========================================================
    Guide — Deterministic Saved Workout Reference Lists
    ========================================================= */
+export interface GuideCircuitMeta {
+  rounds: number;
+  warmupSec: number;
+  cooldownSec: number;
+  workSec: number;
+  restSec: number;
+  roundBreakSec: number;
+  targetMinutes: number;
+}
+
 export interface GuideExerciseEntry {
   exerciseId: string;
-  muscleGroup: GuideMuscle | 'Core'; // 'Core' kept for legacy saved guides
+  muscleGroup: GuideMuscle | 'Core' | 'Full Body'; // 'Core' legacy, 'Full Body' fat_loss circuits
   sets: number;
-  reps: string; // e.g. "8–10 reps" or "25–35s hold"
+  reps: string; // e.g. "8–10 reps", "25–35s hold", or "35s work"
   restSeconds: number;
+  workSeconds?: number;
+  repCue?: string;
   subRegion?: string;
   subRegionLabel?: string;
   rir?: string;
@@ -155,15 +176,16 @@ export interface GuideExerciseEntry {
 }
 
 export interface SavedWorkoutGuide {
-  key: string; // canonical: mode__level__intensity__focus__sortedMuscles (optional __nojug when Desi Jugaad OFF)
+  key: string; // canonical: mode__level__intensity__focus__sortedMuscles (or __fat_loss__fullbody)
   location: GuideLocation;
   level: GuideLevel;
   intensity?: GuideIntensity;
   focus?: GuideFocus;
   engineVersion?: number;
   includeJugaad?: boolean;
+  circuitMeta?: GuideCircuitMeta;
   muscleGroups: Array<GuideMuscle | 'Core'>;
-  title: string; // e.g. "Back & Biceps"
+  title: string; // e.g. "Back & Biceps" or "Fat Loss · 40 min"
   entries: GuideExerciseEntry[];
   totalSets?: number;
   estimatedMinutes?: number;

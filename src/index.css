@@ -628,6 +628,93 @@ html.overlay-is-open #app-shell .cartoon-svg *,
   transform-origin: 50% 50%;
 }
 
+/* Cardio / Fat Loss compositor-only animations (transform + opacity only) */
+@keyframes animJackArmL {
+  0%, 100% { transform: rotate(22deg); }
+  50% { transform: rotate(150deg); }
+}
+@keyframes animJackArmR {
+  0%, 100% { transform: rotate(-22deg); }
+  50% { transform: rotate(-150deg); }
+}
+@keyframes animJackLegL {
+  0%, 100% { transform: rotate(4deg); }
+  50% { transform: rotate(26deg); }
+}
+@keyframes animJackLegR {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(-26deg); }
+}
+@keyframes animCardioHop {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+@keyframes animHighKneeL {
+  0%, 100% { transform: rotate(6deg); }
+  50% { transform: rotate(-52deg); }
+}
+@keyframes animHighKneeR {
+  0%, 100% { transform: rotate(-52deg); }
+  50% { transform: rotate(6deg); }
+}
+@keyframes animRunArmL {
+  0%, 100% { transform: rotate(-24deg); }
+  50% { transform: rotate(30deg); }
+}
+@keyframes animRunArmR {
+  0%, 100% { transform: rotate(30deg); }
+  50% { transform: rotate(-24deg); }
+}
+@keyframes animPunchL {
+  0%, 20%, 100% { transform: translateX(0); }
+  40% { transform: translateX(18px); }
+  60% { transform: translateX(0); }
+}
+@keyframes animPunchR {
+  0%, 55%, 100% { transform: translateX(0); }
+  75% { transform: translateX(20px); }
+  92% { transform: translateX(0); }
+}
+@keyframes animBoxBob {
+  0%, 100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-3px) rotate(2deg); }
+}
+@keyframes animBurpeeCycle {
+  0%, 100% { transform: translateY(0) scaleY(1); }
+  30% { transform: translateY(16px) scaleY(0.86); }
+  55% { transform: translateY(20px) scaleY(0.76); }
+  78% { transform: translateY(-10px) scaleY(1.04); }
+}
+@keyframes animBurpeeArms {
+  0%, 55%, 100% { transform: rotate(10deg); }
+  78% { transform: rotate(-145deg); }
+}
+@keyframes animStrideL {
+  0%, 100% { transform: rotate(-24deg); }
+  50% { transform: rotate(24deg); }
+}
+@keyframes animStrideR {
+  0%, 100% { transform: rotate(24deg); }
+  50% { transform: rotate(-24deg); }
+}
+
+.anim-jack-arm-l { animation: animJackArmL calc(1.1s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-jack-arm-r { animation: animJackArmR calc(1.1s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-jack-leg-l { animation: animJackLegL calc(1.1s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-jack-leg-r { animation: animJackLegR calc(1.1s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-cardio-hop { animation: animCardioHop calc(1.1s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-high-knee-l { animation: animHighKneeL calc(0.95s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-high-knee-r { animation: animHighKneeR calc(0.95s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-run-arm-l { animation: animRunArmL calc(0.95s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-run-arm-r { animation: animRunArmR calc(0.95s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-punch-l { animation: animPunchL calc(1.2s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-punch-r { animation: animPunchR calc(1.2s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-box-bob { animation: animBoxBob calc(1.2s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-burpee-body { animation: animBurpeeCycle calc(1.9s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-burpee-arms { animation: animBurpeeArms calc(1.9s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-stride-l { animation: animStrideL calc(1.15s * var(--tempo-scale, 1)) ease-in-out infinite; }
+.anim-stride-r { animation: animStrideR calc(1.15s * var(--tempo-scale, 1)) ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
   .cartoon-svg .anim,
   .cartoon-svg .muscle-highlight {

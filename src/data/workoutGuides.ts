@@ -422,7 +422,7 @@ const HOME_DB_MIX_POOLS: Record<GuideMuscle, MixedPool> = {
   },
 };
 
-export const GUIDE_ENGINE_VERSION = 3;
+export const GUIDE_ENGINE_VERSION = 4;
 
 const PUSHUP_HIGH_REP_IDS = new Set<string>([
   'push-ups',
@@ -430,6 +430,13 @@ const PUSHUP_HIGH_REP_IDS = new Set<string>([
   'incline-push-ups',
   'decline-push-ups',
   'diamond-push-ups',
+]);
+
+const BEGINNER_LOW_AVOID_IDS = new Set<string>([
+  'decline-push-ups',
+  'diamond-push-ups',
+  'archer-push-ups',
+  'elevated-pike-push-up',
 ]);
 
 const JUGAAD_LOADED_IDS = new Set<string>([
@@ -476,6 +483,10 @@ function getSetPattern(
   intensity: GuideIntensity,
   targetCount: number
 ): number[] {
+  // Dedicated Beginner + Low calibration: 2 ex × 2 sets (large = 4 sets) / 1 ex × 2 sets (small = 2 sets)
+  if (level === 'beginner' && intensity === 'low') {
+    return Array(targetCount).fill(2);
+  }
   let raw: number[];
   if (isLarge) {
     if (intensity === 'low') raw = [2, 1, 1];
@@ -498,6 +509,10 @@ function getBaseExerciseCount(
   level: GuideLevel,
   intensity: GuideIntensity
 ): number {
+  // Dedicated Beginner + Low calibration across all 3 modes
+  if (level === 'beginner' && intensity === 'low') {
+    return isLarge ? 2 : 1;
+  }
   if (isLarge) {
     if (intensity === 'low') return 3;
     if (intensity === 'medium') return 4;
@@ -517,9 +532,15 @@ function getDefaultRir(intensity: GuideIntensity): string {
 
 function getMixedHomeDbTargets(
   isLarge: boolean,
+  level: GuideLevel,
   intensity: GuideIntensity,
   totalCount: number
 ): { dbTarget: number; bwTarget: number } {
+  if (level === 'beginner' && intensity === 'low') {
+    return isLarge
+      ? { dbTarget: 1, bwTarget: Math.max(0, totalCount - 1) } // 1 DB + 1 BW = 2 ex
+      : { dbTarget: totalCount, bwTarget: 0 }; // 1 DB = 1 ex
+  }
   if (isLarge) {
     if (intensity === 'low') return { dbTarget: Math.min(2, totalCount), bwTarget: Math.max(0, totalCount - 2) };
     if (intensity === 'medium') return { dbTarget: Math.min(3, totalCount), bwTarget: Math.max(0, totalCount - 3) };
@@ -540,10 +561,12 @@ function pickModeExercises(
   isLarge: boolean,
   includeJugaad: boolean
 ): Array<{ ex: Exercise; subRegion: string; subRegionLabel: string }> {
+  const isBegLow = level === 'beginner' && intensity === 'low';
+
   // === HOME DUMBBELLS: BALANCED DB + PURE BODYWEIGHT MIX (NO JUGAAD) ===
   if (mode === 'home_dumbbells') {
     const pool = HOME_DB_MIX_POOLS[muscle];
-    const { dbTarget, bwTarget } = getMixedHomeDbTargets(isLarge, intensity, count);
+    const { dbTarget, bwTarget } = getMixedHomeDbTargets(isLarge, level, intensity, count);
     const usedIds = new Set<string>();
     const blockedIds = new Set<string>();
     const picked: Array<{ ex: Exercise; subRegion: string; subRegionLabel: string }> = [];
@@ -570,12 +593,19 @@ function pickModeExercises(
       dbCount++;
     }
 
-    // 2. Pick pure BW complementary exercises (skipping avoidPairs)
-    const bwCandidates = pool.bw[level];
+    // 2. Pick pure BW complementary exercises (skipping avoidPairs & hard moves on Beginner+Low)
+    const rawBw = pool.bw[level];
+    const bwCandidates =
+      isBegLow && muscle === 'Chest'
+        ? ['incline-push-ups', 'push-ups', ...rawBw]
+        : isBegLow && muscle === 'Shoulders'
+        ? ['prone-ytw-raises', ...rawBw]
+        : rawBw;
     let bwCount = 0;
     for (const id of bwCandidates) {
       if (bwCount >= bwTarget || picked.length >= count) break;
       if (usedIds.has(id) || blockedIds.has(id)) continue;
+      if (isBegLow && BEGINNER_LOW_AVOID_IDS.has(id)) continue;
       const ex = EXERCISE_BY_ID.get(id);
       if (!ex || ex.isJugaad || !ex.modes?.includes('home_bodyweight')) continue;
       usedIds.add(id);
@@ -589,6 +619,7 @@ function pickModeExercises(
       for (const id of [...dbCandidates, ...bwCandidates]) {
         if (picked.length >= count) break;
         if (usedIds.has(id) || blockedIds.has(id)) continue;
+        if (isBegLow && BEGINNER_LOW_AVOID_IDS.has(id)) continue;
         const ex = EXERCISE_BY_ID.get(id);
         if (!ex || ex.isJugaad) continue;
         if (!ex.modes?.includes('home_dumbbells') && !ex.modes?.includes('home_bodyweight')) continue;
@@ -612,6 +643,51 @@ function pickModeExercises(
   const usedIds = new Set<string>();
   const picked: Array<{ ex: Exercise; subRegion: string; subRegionLabel: string }> = [];
 
+  // On Home Bodyweight Beginner + Low Chest, strictly prefer Incline Push-Ups first then Standard Push-Ups
+  if (mode === 'home_bodyweight' && isBegLow && muscle === 'Chest') {
+    const chestOrder: Array<{ id: string; subRegion: string; label: string }> = [
+      { id: 'incline-push-ups', subRegion: 'upper', label: 'Upper / Easy Angle' },
+      { id: 'push-ups', subRegion: 'mid', label: 'Mid Chest · Knee/Wall OK' },
+    ];
+    for (const item of chestOrder) {
+      if (picked.length >= count) break;
+      const ex = EXERCISE_BY_ID.get(item.id);
+      if (ex && matchesMode(ex, mode, includeJugaad)) {
+        usedIds.add(ex.id);
+        picked.push({ ex, subRegion: item.subRegion, subRegionLabel: item.label });
+      }
+    }
+    return picked;
+  }
+
+  // On Home Bodyweight Beginner + Low Triceps, prefer Bent-Knee Chair Dips over Diamond Push-Ups
+  if (mode === 'home_bodyweight' && isBegLow && muscle === 'Triceps') {
+    const ex = EXERCISE_BY_ID.get('bench-dips');
+    if (ex && matchesMode(ex, mode, includeJugaad)) {
+      return [{ ex, subRegion: 'lateral-medial', subRegionLabel: 'Chair Dips (Bent Knees)' }];
+    }
+  }
+
+  // On Home Bodyweight Beginner + Low Shoulders, prefer Prone Y-T-W Raises over Pike Push-Ups
+  if (mode === 'home_bodyweight' && isBegLow && muscle === 'Shoulders') {
+    const shoulderOrder: Array<{ id: string; subRegion: string; label: string }> = [
+      { id: 'prone-ytw-raises', subRegion: 'rear-delt', label: 'Side & Rear Delt' },
+      ...(includeJugaad
+        ? [{ id: 'jugaad-bottle-lateral-raise', subRegion: 'side-delt', label: 'Side Delt' }]
+        : []),
+      { id: 'pike-push-ups', subRegion: 'front-delt', label: 'Front Delt (Shallow)' },
+    ];
+    for (const item of shoulderOrder) {
+      if (picked.length >= count) break;
+      const ex = EXERCISE_BY_ID.get(item.id);
+      if (ex && matchesMode(ex, mode, includeJugaad)) {
+        usedIds.add(ex.id);
+        picked.push({ ex, subRegion: item.subRegion, subRegionLabel: item.label });
+      }
+    }
+    return picked;
+  }
+
   for (const slot of slots) {
     if (picked.length >= count) break;
     const candidates =
@@ -621,6 +697,7 @@ function pickModeExercises(
 
     for (const id of candidates) {
       if (usedIds.has(id)) continue;
+      if (isBegLow && BEGINNER_LOW_AVOID_IDS.has(id)) continue;
       const ex = EXERCISE_BY_ID.get(id);
       if (!matchesMode(ex, mode, includeJugaad)) continue;
       usedIds.add(id);
@@ -637,6 +714,7 @@ function pickModeExercises(
     for (const ex of SEEDED_EXERCISES) {
       if (picked.length >= count) break;
       if (ex.muscleGroup !== muscle || usedIds.has(ex.id) || !matchesMode(ex, mode, includeJugaad)) continue;
+      if (isBegLow && BEGINNER_LOW_AVOID_IDS.has(ex.id)) continue;
       usedIds.add(ex.id);
       picked.push({
         ex,
@@ -732,13 +810,30 @@ export function getBodyweightPrescription(params: {
     };
   }
 
-  // 5. Push-up high-rep calisthenics family (guaranteed Intermediate >= 10, Advanced High 25–30!)
+  // 5. Push-up high-rep calisthenics family (Beginner calibrated down; Intermediate >= 10, Advanced High 25–30 untouched!)
   if (PUSHUP_HIGH_REP_IDS.has(id)) {
     let reps: string;
-    if (level === 'beginner') {
-      reps = focus === 'strength' ? '6–10 reps' : '8–12 reps';
+    let coachNote: string | undefined;
+
+    if (id === 'diamond-push-ups' && level === 'beginner' && intensity === 'low') {
+      reps = '3–5 reps';
+      coachNote = 'Or switch to incline / knee push-ups with full control.';
+    } else if (level === 'beginner') {
+      if (intensity === 'low') {
+        reps = '5–6 reps';
+        coachNote = 'Or do knee/wall push-ups with full control';
+      } else if (intensity === 'medium') {
+        reps = id === 'incline-push-ups' && focus !== 'strength' ? '8–10 reps' : '6–8 reps';
+        coachNote =
+          focus === 'strength' ? 'Pause gently for 1s at the bottom with clean form.' : undefined;
+      } else {
+        // Beginner + High
+        reps = id === 'decline-push-ups' ? '6–10 reps' : '10–12 reps';
+        coachNote = focus === 'strength' ? 'Control 2–3s on the way down.' : undefined;
+      }
     } else if (level === 'intermediate') {
       reps = focus === 'strength' ? '10–14 reps' : intensity === 'high' ? '15–20 reps' : '12–18 reps';
+      coachNote = focus === 'strength' ? 'Control 2–3s on the way down for real bodyweight strength.' : undefined;
     } else {
       // Advanced
       reps =
@@ -749,6 +844,12 @@ export function getBodyweightPrescription(params: {
           : intensity === 'medium'
           ? '18–22 reps'
           : '15–20 reps';
+      coachNote =
+        focus === 'strength'
+          ? 'Control 2–3s on the way down for real bodyweight strength.'
+          : intensity === 'high'
+          ? 'Aim for crisp full-depth reps; pause briefly if needed.'
+          : undefined;
     }
     return {
       sets,
@@ -756,36 +857,57 @@ export function getBodyweightPrescription(params: {
       restSeconds: intensity === 'high' ? 90 : 75,
       rir: getDefaultRir(intensity),
       setTags: Array(sets).fill('work'),
-      coachNote:
-        focus === 'strength'
-          ? 'Control 2–3s on the way down for real bodyweight strength.'
-          : level === 'advanced' && intensity === 'high'
-          ? 'Aim for crisp full-depth reps; pause briefly if needed.'
-          : undefined,
+      coachNote,
+    };
+  }
+
+  // Gentle inverted-row calibration on Beginner + Low
+  if (id === 'inverted-row' && level === 'beginner' && intensity === 'low') {
+    return {
+      sets,
+      reps: '5–6 reps',
+      restSeconds: 75,
+      rir: getDefaultRir(intensity),
+      setTags: Array(sets).fill('work'),
+      coachNote: 'Use an easy upright angle with full control.',
     };
   }
 
   // 6. Hard bodyweight / pull / dip / unilateral progressions
   if (HARD_BW_IDS.has(id)) {
-    const reps =
-      focus === 'strength'
-        ? level === 'beginner'
-          ? '5–8 reps'
-          : level === 'intermediate'
+    let reps: string;
+    let coachNote: string | undefined = index === 0 ? 'Control 2–3s on the way down.' : undefined;
+    if (level === 'beginner' && intensity === 'low') {
+      if (id === 'pull-ups' || id === 'chin-ups' || id === 'negative-chin-ups') {
+        reps = '3–5 slow reps';
+        coachNote = 'Slow lower or use an easy-angle inverted row instead.';
+      } else if (id === 'pike-push-ups' || id === 'elevated-pike-push-up') {
+        reps = '4–6 shallow reps';
+        coachNote = 'Keep range comfortable and elbows controlled.';
+      } else {
+        reps = focus === 'strength' ? '5–6 reps' : '5–8 reps';
+      }
+    } else {
+      reps =
+        focus === 'strength'
+          ? level === 'beginner'
+            ? '5–8 reps'
+            : level === 'intermediate'
+            ? '6–10 reps'
+            : '8–12 reps'
+          : level === 'beginner'
           ? '6–10 reps'
-          : '8–12 reps'
-        : level === 'beginner'
-        ? '6–10 reps'
-        : level === 'intermediate'
-        ? '8–12 reps'
-        : '10–15 reps';
+          : level === 'intermediate'
+          ? '8–12 reps'
+          : '10–15 reps';
+    }
     return {
       sets,
       reps,
       restSeconds: isLarge && index === 0 ? 120 : 90,
       rir: getDefaultRir(intensity),
       setTags: Array(sets).fill('work'),
-      coachNote: index === 0 ? 'Control 2–3s on the way down.' : undefined,
+      coachNote,
     };
   }
 
@@ -1043,6 +1165,7 @@ export function getGuideModeLabel(location: GuideLocation): string {
 export function getGuideFocusLabel(focus?: GuideFocus): string | null {
   if (focus === 'muscle') return 'Muscle Build';
   if (focus === 'strength') return 'Strength Build';
+  if (focus === 'fat_loss') return 'Fat Loss';
   return null;
 }
 
@@ -1053,8 +1176,332 @@ export function getGuideIntensityLabel(intensity?: GuideIntensity): string | nul
   return null;
 }
 
+export function getFatLossTargetMinutes(level: GuideLevel): 20 | 40 | 60 {
+  if (level === 'beginner') return 20;
+  if (level === 'intermediate') return 40;
+  return 60;
+}
+
 /**
- * Strictly deterministic 3-mode lookup engine (Gym / Home Bodyweight + Desi Jugaad / Home Dumbbells DB+BW mix).
+ * Returns true if an older saved snapshot should be deterministically refreshed to v4
+ * (all home_bodyweight / home_dumbbells / fat_loss / beginner+low entries).
+ */
+export function isGuideStale(guide: SavedWorkoutGuide): boolean {
+  if ((guide.engineVersion ?? 0) >= GUIDE_ENGINE_VERSION) return false;
+  if (guide.focus === 'fat_loss') return true;
+  if (guide.location === 'home_bodyweight' || guide.location === 'home_dumbbells') return true;
+  if (guide.level === 'beginner' && guide.intensity === 'low') return true;
+  return false;
+}
+
+interface FatLossTimingSpec {
+  warmupSec: number;
+  cooldownSec: number;
+  exCount: number;
+  rounds: number;
+  workSec: number;
+  restSec: number;
+  roundBreakSec: number;
+  targetMinutes: 20 | 40 | 60;
+}
+
+// Verified math:
+// Beg: 20.0 / 20.0 / 20.0 min
+// Int: 39.8 / 39.7 / 40.0 min
+// Adv: 60.0 / 59.9 / 59.7 min
+const FAT_LOSS_TIMING: Record<GuideLevel, Record<GuideIntensity, FatLossTimingSpec>> = {
+  beginner: {
+    low: { warmupSec: 120, cooldownSec: 120, exCount: 6, rounds: 2, workSec: 35, restSec: 45, roundBreakSec: 90, targetMinutes: 20 },
+    medium: { warmupSec: 120, cooldownSec: 120, exCount: 6, rounds: 2, workSec: 40, restSec: 40, roundBreakSec: 80, targetMinutes: 20 },
+    high: { warmupSec: 120, cooldownSec: 120, exCount: 6, rounds: 3, workSec: 30, restSec: 20, roundBreakSec: 60, targetMinutes: 20 },
+  },
+  intermediate: {
+    low: { warmupSec: 240, cooldownSec: 240, exCount: 6, rounds: 4, workSec: 35, restSec: 40, roundBreakSec: 90, targetMinutes: 40 },
+    medium: { warmupSec: 240, cooldownSec: 240, exCount: 7, rounds: 4, workSec: 40, restSec: 25, roundBreakSec: 60, targetMinutes: 40 },
+    high: { warmupSec: 240, cooldownSec: 240, exCount: 7, rounds: 4, workSec: 45, restSec: 20, roundBreakSec: 60, targetMinutes: 40 },
+  },
+  advanced: {
+    low: { warmupSec: 300, cooldownSec: 300, exCount: 7, rounds: 5, workSec: 40, restSec: 40, roundBreakSec: 100, targetMinutes: 60 },
+    medium: { warmupSec: 300, cooldownSec: 300, exCount: 8, rounds: 5, workSec: 45, restSec: 25, roundBreakSec: 80, targetMinutes: 60 },
+    high: { warmupSec: 300, cooldownSec: 300, exCount: 8, rounds: 5, workSec: 45, restSec: 20, roundBreakSec: 120, targetMinutes: 60 },
+  },
+};
+
+interface FatLossSlot {
+  id: string;
+  label: string;
+  repCue?: string;
+}
+
+function getFatLossPool(mode: WorkoutMode, level: GuideLevel, intensity: GuideIntensity): FatLossSlot[] {
+  // === 1. HOME BODYWEIGHT ===
+  if (mode === 'home_bodyweight') {
+    if (intensity === 'low') {
+      // Zero jumps, zero floor push-ups!
+      const base: FatLossSlot[] = [
+        { id: 'march-in-place', label: 'Warm Cardio' },
+        { id: 'step-jacks', label: 'Zero-Jump Jacks' },
+        { id: 'wall-push-ups', label: 'Wall Push', repCue: '2–5 easy reps or slow 35–40s' },
+        { id: 'side-step-touch', label: 'Lateral Rhythm' },
+        { id: 'bodyweight-squat', label: 'Chair-Friendly Squat', repCue: 'Shallow, steady control' },
+        { id: 'standing-knee-to-elbow', label: 'Standing Core' },
+      ];
+      if (level === 'advanced') {
+        base.push({ id: 'glute-bridge', label: 'Glute Recovery' });
+      }
+      return base;
+    }
+
+    if (intensity === 'medium') {
+      if (level === 'beginner') {
+        return [
+          { id: 'jumping-jacks', label: 'Full-Body Cardio', repCue: 'Step-jack ok anytime' },
+          { id: 'bodyweight-squat', label: 'Lower Body' },
+          { id: 'incline-push-ups', label: 'Easy Push', repCue: '3–5 reps · Knee/Wall ok' },
+          { id: 'standing-knee-to-elbow', label: 'Standing Core' },
+          { id: 'shadow-boxing', label: 'Upper Cardio' },
+          { id: 'glute-bridge', label: 'Posterior Burn' },
+        ];
+      }
+      if (level === 'intermediate') {
+        return [
+          { id: 'jumping-jacks', label: 'Full-Body Cardio' },
+          { id: 'bodyweight-squat', label: 'Lower Body' },
+          { id: 'incline-push-ups', label: 'Upper Push', repCue: '6–10 reps · Knee/Std ok' },
+          { id: 'mountain-climbers', label: 'Core Cardio' },
+          { id: 'shadow-boxing', label: 'Upper Cardio' },
+          { id: 'skater-steps', label: 'Lateral Agility' },
+          { id: 'reverse-lunges', label: 'Legs / Glutes' },
+        ];
+      }
+      return [
+        { id: 'jumping-jacks', label: 'Full-Body Cardio' },
+        { id: 'bodyweight-squat', label: 'Lower Body' },
+        { id: 'push-ups', label: 'Upper Push', repCue: '12–16 reps' },
+        { id: 'mountain-climbers', label: 'Core Cardio' },
+        { id: 'shadow-boxing', label: 'Upper Cardio' },
+        { id: 'skater-steps', label: 'Lateral Agility' },
+        { id: 'reverse-lunges', label: 'Legs / Glutes' },
+        { id: 'half-burpees', label: 'Conditioning', repCue: 'Step-back option ok' },
+      ];
+    }
+
+    // High intensity
+    if (level === 'beginner') {
+      return [
+        { id: 'jumping-jacks', label: 'Full-Body Cardio', repCue: 'Step-jack ok anytime' },
+        { id: 'bodyweight-squat', label: 'Lower Body' },
+        { id: 'push-ups', label: 'Upper Push', repCue: '1–3 reps · Knee/Wall ok' },
+        { id: 'half-burpees', label: 'Conditioning', repCue: 'Step-back zero-jump ok' },
+        { id: 'high-knees', label: 'Brisk Cardio', repCue: 'Steady march ok if winded' },
+        { id: 'mountain-climbers', label: 'Core Cardio' },
+      ];
+    }
+    if (level === 'intermediate') {
+      return [
+        { id: 'half-burpees', label: 'Conditioning' },
+        { id: 'jumping-jacks', label: 'Full-Body Cardio' },
+        { id: 'push-ups', label: 'Upper Push', repCue: '8–12 reps' },
+        { id: 'bodyweight-squat', label: 'Fast Tempo Squat' },
+        { id: 'high-knees', label: 'Brisk Cardio' },
+        { id: 'mountain-climbers', label: 'Core Cardio' },
+        { id: 'skater-steps', label: 'Lateral Agility' },
+      ];
+    }
+    return [
+      { id: 'full-burpees', label: 'Peak Burn' },
+      { id: 'jump-squats', label: 'Power Squat', repCue: 'Soft landing' },
+      { id: 'push-ups', label: 'Upper Push', repCue: '15–25 reps' },
+      { id: 'high-knees', label: 'Fast Knees' },
+      { id: 'mountain-climbers', label: 'Core Sprint' },
+      { id: 'skater-steps', label: 'Skater Hops' },
+      { id: 'shadow-boxing', label: 'Fast Flurry' },
+      { id: 'jumping-jacks', label: 'Finisher Jacks' },
+    ];
+  }
+
+  // === 2. HOME DUMBBELLS ===
+  if (mode === 'home_dumbbells') {
+    if (intensity === 'low') {
+      // Zero jumps, zero floor push-ups!
+      const base: FatLossSlot[] = [
+        { id: 'db-suitcase-carry', label: 'Light DB Carry', repCue: 'Slow tall walk' },
+        { id: 'goblet-squat', label: 'Light Goblet Squat', repCue: 'Shallow or BW squat ok' },
+        { id: 'march-in-place', label: 'Low-Impact Cardio' },
+        { id: 'step-jacks', label: 'Zero-Jump Jacks' },
+        { id: 'wall-push-ups', label: 'Wall Push', repCue: '2–5 easy reps or slow pace' },
+        { id: 'side-step-touch', label: 'Lateral Rhythm' },
+      ];
+      if (level === 'advanced') {
+        base.push({ id: 'standing-knee-to-elbow', label: 'Standing Core' });
+      }
+      return base;
+    }
+
+    if (intensity === 'medium') {
+      const pushSlot: FatLossSlot =
+        level === 'beginner'
+          ? { id: 'incline-push-ups', label: 'Easy Push', repCue: '3–5 reps · Knee/Wall ok' }
+          : level === 'intermediate'
+          ? { id: 'incline-push-ups', label: 'Upper Push', repCue: '6–10 reps · Knee/Std ok' }
+          : { id: 'push-ups', label: 'Upper Push', repCue: '12–16 reps' };
+      const base: FatLossSlot[] = [
+        { id: 'db-thrusters', label: 'DB Conditioning', repCue: 'Light-to-mod DBs' },
+        { id: 'db-swing', label: 'Hip-Hinge Cardio' },
+        { id: 'db-reverse-lunges', label: 'Legs & Glutes' },
+        { id: 'jumping-jacks', label: 'Full-Body Cardio', repCue: level === 'beginner' ? 'Step-jack ok' : undefined },
+        { id: 'shadow-boxing', label: 'Upper Cardio' },
+        pushSlot,
+        { id: 'mountain-climbers', label: 'Core Cardio' },
+        { id: 'db-suitcase-carry', label: 'Carry Finisher' },
+      ];
+      return base;
+    }
+
+    // High intensity
+    const burpeeSlot: FatLossSlot =
+      level === 'advanced'
+        ? { id: 'full-burpees', label: 'Peak Burn' }
+        : { id: 'half-burpees', label: 'Conditioning', repCue: level === 'beginner' ? 'Step-back ok' : undefined };
+    const pushRep = level === 'beginner' ? '1–3 reps · Knee/Wall ok' : level === 'intermediate' ? '8–12 reps' : '15–25 reps';
+    return [
+      { id: 'db-thrusters', label: 'DB Conditioning' },
+      { id: 'db-swing', label: 'Hip-Hinge Cardio' },
+      { id: 'goblet-squat', label: 'Strength Cardio' },
+      burpeeSlot,
+      { id: 'push-ups', label: 'Upper Push', repCue: pushRep },
+      { id: 'high-knees', label: 'Brisk Cardio', repCue: level === 'beginner' ? 'March ok if winded' : undefined },
+      { id: 'mountain-climbers', label: 'Core Sprint' },
+      { id: 'jumping-jacks', label: 'Finisher Jacks' },
+    ];
+  }
+
+  // === 3. GYM ===
+  if (intensity === 'low') {
+    // Zero jumps, zero floor push-ups!
+    const base: FatLossSlot[] = [
+      { id: 'incline-treadmill', label: 'Incline Walk', repCue: 'Brisk 3–5% incline walk' },
+      { id: 'farmers-walk', label: 'Light Carry' },
+      { id: 'march-in-place', label: 'Low-Impact Cardio' },
+      { id: 'step-jacks', label: 'Zero-Jump Jacks' },
+      { id: 'wall-push-ups', label: 'Wall Push', repCue: '2–5 easy reps or slow pace' },
+      { id: 'bodyweight-squat', label: 'Chair-Friendly Squat', repCue: 'Shallow, steady control' },
+    ];
+    if (level === 'advanced') {
+      base.push({ id: 'standing-knee-to-elbow', label: 'Standing Core' });
+    }
+    return base;
+  }
+
+  if (intensity === 'medium') {
+    const pushSlot: FatLossSlot =
+      level === 'beginner'
+        ? { id: 'incline-push-ups', label: 'Easy Push', repCue: '3–5 reps · Knee/Wall ok' }
+        : level === 'intermediate'
+        ? { id: 'incline-push-ups', label: 'Upper Push', repCue: '6–10 reps · Knee/Std ok' }
+        : { id: 'push-ups', label: 'Upper Push', repCue: '12–16 reps' };
+    return [
+      { id: 'incline-treadmill', label: 'Gym Cardio', repCue: 'Power walk / light jog' },
+      { id: 'db-thrusters', label: 'DB Conditioning' },
+      { id: 'db-swing', label: 'Hip-Hinge Cardio' },
+      { id: 'jumping-jacks', label: 'Full-Body Cardio', repCue: level === 'beginner' ? 'Step-jack ok' : undefined },
+      pushSlot,
+      { id: 'mountain-climbers', label: 'Core Cardio' },
+      { id: 'shadow-boxing', label: 'Upper Cardio' },
+      { id: 'reverse-lunges', label: 'Legs & Glutes' },
+    ];
+  }
+
+  // Gym High
+  const burpeeSlot: FatLossSlot =
+    level === 'advanced'
+      ? { id: 'full-burpees', label: 'Peak Burn' }
+      : { id: 'half-burpees', label: 'Conditioning', repCue: level === 'beginner' ? 'Step-back ok' : undefined };
+  const pushRep = level === 'beginner' ? '1–3 reps · Knee/Wall ok' : level === 'intermediate' ? '8–12 reps' : '15–25 reps';
+  return [
+    { id: 'incline-treadmill', label: 'Incline Intervals', repCue: 'Brisk incline intervals' },
+    { id: 'db-thrusters', label: 'DB Conditioning' },
+    { id: 'db-swing', label: 'Hip-Hinge Cardio' },
+    burpeeSlot,
+    { id: 'push-ups', label: 'Upper Push', repCue: pushRep },
+    { id: 'mountain-climbers', label: 'Core Sprint' },
+    { id: 'jump-squats', label: 'Power Squat', repCue: 'Soft landing' },
+    { id: 'high-knees', label: 'Brisk Cardio', repCue: level === 'beginner' ? 'March ok if winded' : undefined },
+  ];
+}
+
+/**
+ * Deterministic Fat Loss Circuit Engine across all 3 modes (20 / 40 / 60 min).
+ */
+export function buildFatLossPlan(
+  mode: WorkoutMode,
+  level: GuideLevel,
+  intensity: GuideIntensity
+): SavedWorkoutGuide {
+  const timing = FAT_LOSS_TIMING[level][intensity];
+  const pool = getFatLossPool(mode, level, intensity).slice(0, timing.exCount);
+  const nowIso = new Date().toISOString();
+  const key = `${mode}__${level}__${intensity}__fat_loss__fullbody`;
+
+  const entries: GuideExerciseEntry[] = pool.map((slot) => ({
+    exerciseId: slot.id,
+    muscleGroup: 'Full Body',
+    sets: timing.rounds,
+    reps: `${timing.workSec}s work`,
+    workSeconds: timing.workSec,
+    restSeconds: timing.restSec,
+    repCue: slot.repCue,
+    subRegion: 'fat-loss-circuit',
+    subRegionLabel: slot.label,
+    setTags: Array(timing.rounds).fill('work'),
+    coachNote: slot.repCue,
+  }));
+
+  const totalSets = entries.length * timing.rounds;
+  const totalSec =
+    timing.warmupSec +
+    entries.length * timing.rounds * timing.workSec +
+    Math.max(0, entries.length - 1) * timing.rounds * timing.restSec +
+    Math.max(0, timing.rounds - 1) * timing.roundBreakSec +
+    timing.cooldownSec;
+
+  const estimatedMinutes = Math.round(totalSec / 60);
+
+  return {
+    key,
+    location: mode,
+    level,
+    intensity,
+    focus: 'fat_loss',
+    engineVersion: GUIDE_ENGINE_VERSION,
+    circuitMeta: {
+      rounds: timing.rounds,
+      warmupSec: timing.warmupSec,
+      cooldownSec: timing.cooldownSec,
+      workSec: timing.workSec,
+      restSec: timing.restSec,
+      roundBreakSec: timing.roundBreakSec,
+      targetMinutes: timing.targetMinutes,
+    },
+    muscleGroups: [],
+    title: `Fat Loss · ${timing.targetMinutes} min`,
+    entries,
+    totalSets,
+    estimatedMinutes,
+    warmupNote:
+      intensity === 'low'
+        ? `Gentle ${Math.round(timing.warmupSec / 60)}-min warm-up · Zero jumping, zero floor push-ups.`
+        : intensity === 'medium'
+        ? `Easy ${Math.round(timing.warmupSec / 60)}-min warm-up · Steady pace, rest anytime.`
+        : `Dynamic ${Math.round(timing.warmupSec / 60)}-min warm-up · Push hard cleanly, keep water nearby.`,
+    rirLegend: 'Move safely at your own pace — pause anytime for water. Calorie burn varies with weight, pace, and heart rate.',
+    createdAt: nowIso,
+    lastViewedAt: nowIso,
+  };
+}
+
+/**
+ * Strictly deterministic 3-mode lookup engine (Gym / Home Bodyweight + Desi Jugaad / Home Dumbbells DB+BW mix / Fat Loss).
  */
 export function buildDeterministicGuide(
   level: GuideLevel,
@@ -1064,6 +1511,10 @@ export function buildDeterministicGuide(
   mode: WorkoutMode = 'gym',
   includeJugaad = true
 ): SavedWorkoutGuide {
+  if (focus === 'fat_loss') {
+    return buildFatLossPlan(mode, level, intensity);
+  }
+
   const orderedMuscles = GUIDE_MUSCLE_ORDER.filter((m) => selectedMuscles.includes(m));
   const muscleSet = new Set<GuideMuscle>(orderedMuscles);
   const key = buildGuideKey(level, intensity, focus, orderedMuscles, mode, includeJugaad);
@@ -1081,6 +1532,7 @@ export function buildDeterministicGuide(
   const entries: GuideExerciseEntry[] = [];
   let totalSets = 0;
   let totalSeconds = 180;
+  const isBegLow = level === 'beginner' && intensity === 'low';
 
   for (const muscle of orderedMuscles) {
     const isLarge = LARGE_MUSCLES.has(muscle);
@@ -1088,7 +1540,7 @@ export function buildDeterministicGuide(
     if (scaledDown.has(muscle)) {
       count = Math.max(2, count - 1);
     }
-    if (muscle === 'Calves') {
+    if (muscle === 'Calves' && !isBegLow) {
       count = Math.max(2, count);
     }
 
@@ -1097,7 +1549,7 @@ export function buildDeterministicGuide(
     const isSoloSmallMuscle = !isLarge && orderedMuscles.length === 1;
 
     picked.forEach((item, idx) => {
-      const sets = setPattern[idx] ?? (intensity === 'low' ? 1 : intensity === 'medium' ? 2 : 3);
+      const sets = setPattern[idx] ?? (isBegLow ? 2 : intensity === 'low' ? 1 : intensity === 'medium' ? 2 : 3);
       const rx = prescribeExercise({
         mode,
         ex: item.ex,
@@ -1147,7 +1599,7 @@ export function buildDeterministicGuide(
     level,
     intensity,
     focus,
-    engineVersion: mode === 'gym' ? undefined : GUIDE_ENGINE_VERSION,
+    engineVersion: mode === 'gym' && !isBegLow ? undefined : GUIDE_ENGINE_VERSION,
     includeJugaad: mode === 'home_bodyweight' ? includeJugaad : undefined,
     muscleGroups: orderedMuscles,
     title: formatGuideTitle(orderedMuscles),

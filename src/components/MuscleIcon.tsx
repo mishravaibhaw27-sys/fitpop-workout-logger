@@ -2,7 +2,7 @@ import { memo } from 'react';
 import type { GuideMuscle } from '../types/workout';
 
 interface MuscleIconProps {
-  muscle: GuideMuscle | 'Core';
+  muscle: GuideMuscle | 'Core' | 'Full Body';
   isDark?: boolean;
   active?: boolean;
   size?: number;
@@ -11,7 +11,7 @@ interface MuscleIconProps {
 
 /**
  * Lightweight minimalist inline SVG anatomy icon (100% offline, zero blur, zero filter).
- * Front silhouette: Chest, Shoulders, Biceps, Forearms, Abs, Legs
+ * Front silhouette: Chest, Shoulders, Biceps, Forearms, Abs, Legs, Full Body
  * Back silhouette: Back, Traps, Triceps, Glutes, Calves
  */
 export const MuscleIcon = memo(function MuscleIcon({
@@ -21,13 +21,14 @@ export const MuscleIcon = memo(function MuscleIcon({
   size = 28,
   className = '',
 }: MuscleIconProps) {
-  const m: GuideMuscle = muscle === 'Core' ? 'Abs' : muscle;
+  const isFullBody = muscle === 'Full Body';
+  const m: GuideMuscle = muscle === 'Core' || isFullBody ? 'Abs' : muscle;
   const base = active ? 'rgba(255, 255, 255, 0.34)' : isDark ? '#334155' : '#CBD5E1';
   const hi = active ? '#FFFFFF' : '#E5484D';
   const hiSub = active ? '#FFE4E6' : '#E5484D';
 
   const isBackView =
-    m === 'Back' || m === 'Traps' || m === 'Triceps' || m === 'Glutes' || m === 'Calves';
+    !isFullBody && (m === 'Back' || m === 'Traps' || m === 'Triceps' || m === 'Glutes' || m === 'Calves');
 
   return (
     <svg
@@ -86,7 +87,7 @@ export const MuscleIcon = memo(function MuscleIcon({
         </>
       )}
 
-      {!isBackView && m === 'Abs' && (
+      {!isBackView && !isFullBody && m === 'Abs' && (
         <>
           <rect x="13.8" y="12.6" width="1.9" height="1.8" rx="0.6" fill={hi} />
           <rect x="16.3" y="12.6" width="1.9" height="1.8" rx="0.6" fill={hi} />
@@ -96,7 +97,17 @@ export const MuscleIcon = memo(function MuscleIcon({
         </>
       )}
 
-      {!isBackView && m === 'Legs' && (
+      {!isBackView && isFullBody && (
+        <>
+          <rect x="11.6" y="9.4" width="8.8" height="8.6" rx="2.0" fill={hi} />
+          <path d="M10.4 9.2 L7.6 14.2 L6.3 18.8" stroke={hi} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M21.6 9.2 L24.4 14.2 L25.7 18.8" stroke={hi} strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M13.5 19.6 L13.2 28.4" stroke={hi} strokeWidth="2.9" strokeLinecap="round" />
+          <path d="M18.5 19.6 L18.8 28.4" stroke={hi} strokeWidth="2.9" strokeLinecap="round" />
+        </>
+      )}
+
+      {!isBackView && !isFullBody && m === 'Legs' && (
         <>
           <path d="M13.6 19.8 L13.3 25.0" stroke={hi} strokeWidth="3.2" strokeLinecap="round" />
           <path d="M18.4 19.8 L18.7 25.0" stroke={hi} strokeWidth="3.2" strokeLinecap="round" />

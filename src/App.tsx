@@ -781,14 +781,34 @@ export function App() {
             completed: false,
             completedAt: null,
             tag: entry.setTags?.[i],
+            label:
+              guide.focus === 'fat_loss' && entry.workSeconds
+                ? entry.repCue
+                  ? `Rd ${i + 1} · ${entry.workSeconds}s · ${entry.repCue}`
+                  : `Rd ${i + 1} · ${entry.workSeconds}s work`
+                : entry.repCue,
           })),
         });
       }
+      const modeLabel =
+        guide.location === 'home_bodyweight'
+          ? 'Bodyweight'
+          : guide.location === 'home_dumbbells'
+          ? 'Dumbbells'
+          : guide.location === 'home'
+          ? 'Home'
+          : 'Gym';
       const noteParts = [
-        guide.location === 'home' ? 'Home' : 'Gym',
+        modeLabel,
         guide.level,
         guide.intensity,
-        guide.focus === 'strength' ? 'Strength' : guide.focus === 'muscle' ? 'Muscle' : null,
+        guide.focus === 'strength'
+          ? 'Strength'
+          : guide.focus === 'muscle'
+          ? 'Muscle'
+          : guide.focus === 'fat_loss'
+          ? `Fat Loss${guide.circuitMeta ? ` · ${guide.circuitMeta.rounds} rds (${guide.circuitMeta.workSec}s/${guide.circuitMeta.restSec}s)` : ''}`
+          : null,
       ].filter(Boolean);
       const draft: ActiveWorkoutSession = {
         id: createId(),
@@ -804,7 +824,10 @@ export function App() {
       showToast(
         {
           title: `Loaded ${guide.title}`,
-          subtitle: `${preloaded.length} exercises ready in Live Session`,
+          subtitle:
+            guide.focus === 'fat_loss' && guide.circuitMeta
+              ? `${preloaded.length} ex · ${guide.circuitMeta.rounds} rounds ready in Live Session`
+              : `${preloaded.length} exercises ready in Live Session`,
           tone: 'info',
         },
         2800
@@ -839,7 +862,13 @@ export function App() {
       const summary = calculateWorkoutSummary(
         guideEntriesToSummaryInputs(g.entries, exerciseMap),
         bodyProfile,
-        { intensity: g.intensity, mode: g.location, exerciseMap }
+        {
+          intensity: g.intensity,
+          focus: g.focus,
+          circuitMeta: g.circuitMeta,
+          mode: g.location,
+          exerciseMap,
+        }
       );
       const eyebrowParts = [
         getGuideModeLabel(g.location),
@@ -849,7 +878,7 @@ export function App() {
       return {
         eyebrow: eyebrowParts.join(' · ') || 'Workout Guide',
         title: g.title,
-        actionLabel: 'Swipe up to view exercises',
+        actionLabel: g.focus === 'fat_loss' ? 'Swipe up to view circuit' : 'Swipe up to view exercises',
         summary,
       };
     }

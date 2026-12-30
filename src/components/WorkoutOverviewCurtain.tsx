@@ -351,7 +351,7 @@ export function WorkoutOverviewCurtain({
                 <TactileNumber value={summary.totalSets} />
               </p>
               <p className="text-[10.5px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                Total Sets
+                {summary.rounds ? `Sets (${summary.rounds} rds)` : 'Total Sets'}
               </p>
               <p className="text-[10px] font-medium tabular-nums" style={{ color: 'var(--text-secondary)' }}>
                 {summary.exerciseCount} exercises

@@ -143,7 +143,7 @@ export function PlanTab({
   const [pickerTarget, setPickerTarget] = useState<PickerTarget | null>(null);
   const [pickerQuery, setPickerQuery] = useState('');
   const [pickerMode, setPickerMode] = useState<'all' | WorkoutMode>('all');
-  const [pickerMuscle, setPickerMuscle] = useState<'All' | MuscleGroup>('All');
+  const [pickerMuscle, setPickerMuscle] = useState<'All' | 'Cardio' | MuscleGroup>('All');
 
   // 300ms enable guard on entering Step 2 so rapid double-taps cannot skip reading
   useEffect(() => {
@@ -179,8 +179,12 @@ export function PlanTab({
         }
       }
       if (pickerMuscle !== 'All') {
-        const cats = resolveExerciseCategories(ex);
-        if (!cats.includes(pickerMuscle as never) && ex.muscleGroup !== pickerMuscle) return false;
+        if (pickerMuscle === 'Cardio') {
+          if (!ex.isCardio && ex.muscleGroup !== 'Full Body') return false;
+        } else {
+          const cats = resolveExerciseCategories(ex);
+          if (!cats.includes(pickerMuscle as never) && ex.muscleGroup !== pickerMuscle) return false;
+        }
       }
       return true;
     });
@@ -1341,7 +1345,7 @@ export function PlanTab({
               </div>
 
               <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
-                {(['All', ...MUSCLE_ORDER] as const).map((m) => (
+                {(['All', 'Cardio', ...MUSCLE_ORDER] as const).map((m) => (
                   <button
                     key={m}
                     type="button"
@@ -1370,6 +1374,17 @@ export function PlanTab({
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5 min-w-0">
                       <p className="font-display text-[14px] font-semibold truncate">{ex.name}</p>
+                      {ex.isCardio && (
+                        <span
+                          className="shrink-0 text-[9.5px] font-bold px-1.5 py-0.5 rounded-full"
+                          style={{
+                            backgroundColor: isDark ? '#2B1F16' : '#FFEDD5',
+                            color: isDark ? '#FDBA74' : '#C2410C',
+                          }}
+                        >
+                          Cardio · Fat Loss
+                        </span>
+                      )}
                       {ex.isJugaad && (
                         <span
                           className="shrink-0 text-[9.5px] font-bold px-1.5 py-0.5 rounded-full"

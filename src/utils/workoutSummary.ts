@@ -1,7 +1,9 @@
 import type {
   BodyProfile,
   Exercise,
+  GuideCircuitMeta,
   GuideExerciseEntry,
+  GuideFocus,
   GuideIntensity,
   WeeklyRoutineExercise,
   WorkoutMode,
@@ -20,6 +22,8 @@ export interface SummaryExerciseInput {
 
 export interface WorkoutSummaryContext {
   intensity?: GuideIntensity;
+  focus?: GuideFocus;
+  circuitMeta?: GuideCircuitMeta;
   mode?: WorkoutMode | 'mixed' | 'home';
   exerciseMap?: Map<string, Exercise>;
 }
@@ -30,6 +34,7 @@ export interface WorkoutSummaryResult {
   maxCalories: number;
   totalSets: number;
   exerciseCount: number;
+  rounds?: number;
   totalActiveSec: number;
   totalRestSec: number;
   totalDurationSec: number;
@@ -341,6 +346,51 @@ export function calculateWorkoutSummary(
 
   const validItems = items.filter((it) => it && it.sets > 0);
   const exerciseCount = validItems.length;
+
+  // Dedicated exact Cardio Circuit MET estimator for Fat Loss mode (20 / 40 / 60 min)
+  if (context.focus === 'fat_loss' && context.circuitMeta) {
+    const cm = context.circuitMeta;
+    const totalWorkSec = exerciseCount * cm.rounds * cm.workSec;
+    const intraRestSec = Math.max(0, exerciseCount - 1) * cm.rounds * cm.restSec;
+    const betweenRoundsSec = Math.max(0, cm.rounds - 1) * cm.roundBreakSec;
+    const totalRestSec = intraRestSec + betweenRoundsSec;
+    const warmCoolSec = cm.warmupSec + cm.cooldownSec;
+    const totalActiveSec = totalWorkSec + warmCoolSec;
+    const totalDurationSec = totalWorkSec + totalRestSec + warmCoolSec;
+
+    const cardioMets =
+      context.intensity === 'low'
+        ? { activeMET: 4.0, restMET: 1.9, wcMET: 2.8 }
+        : context.intensity === 'high'
+        ? { activeMET: 8.6, restMET: 2.6, wcMET: 3.2 }
+        : { activeMET: 6.4, restMET: 2.2, wcMET: 3.0 };
+
+    const kcalFactor = (3.5 * weightUsedKg) / 200;
+    const rawCalories =
+      ((totalWorkSec / 60) * cardioMets.activeMET +
+        (totalRestSec / 60) * cardioMets.restMET +
+        (warmCoolSec / 60) * cardioMets.wcMET) *
+      kcalFactor *
+      bmrFactor;
+
+    return {
+      avgCalories: Math.max(0, Math.round(rawCalories)),
+      minCalories: Math.max(0, Math.round(rawCalories * 0.85)),
+      maxCalories: Math.max(0, Math.round(rawCalories * 1.15)),
+      totalSets: exerciseCount * cm.rounds,
+      exerciseCount,
+      rounds: cm.rounds,
+      totalActiveSec,
+      totalRestSec,
+      totalDurationSec,
+      totalActiveMin: Math.round(totalWorkSec / 60),
+      totalRestMin: Math.round(totalRestSec / 60),
+      totalDurationMin: Math.round(totalDurationSec / 60),
+      weightUsedKg,
+      isUsingDefaultWeight,
+      bmrFactor,
+    };
+  }
 
   let totalSets = 0;
   let totalActiveSec = 0;
