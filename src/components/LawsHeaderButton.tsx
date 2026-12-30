@@ -8,7 +8,7 @@ interface LawsHeaderButtonProps {
 
 /**
  * High-visibility circular Open-Book button placed cleanly in every tab header.
- * Zero blur, matte border, crisp coral "10" pill badge, min 40x40px touch target.
+ * Zero blur, matte border, crisp coral "15" pill badge, min 40x40px touch target.
  */
 export function LawsHeaderButton({ onClick, isDark, id }: LawsHeaderButtonProps) {
   return (
@@ -22,8 +22,8 @@ export function LawsHeaderButton({ onClick, isDark, id }: LawsHeaderButtonProps)
         border: `1px solid ${isDark ? '#2A3346' : '#DCE1EB'}`,
         color: isDark ? '#F8FAFC' : '#14171F',
       }}
-      title="10 Basic Laws of Exercise"
-      aria-label="10 Basic Laws of Exercise"
+      title="15 Basic Laws to Improve Your Body"
+      aria-label="15 Basic Laws to Improve Your Body"
     >
       <BookOpen className="w-[18px] h-[18px]" strokeWidth={2.2} aria-hidden="true" />
       <span
@@ -34,7 +34,7 @@ export function LawsHeaderButton({ onClick, isDark, id }: LawsHeaderButtonProps)
           border: `1.5px solid ${isDark ? '#0B0D12' : '#F5F6F8'}`,
         }}
       >
-        10
+        15
       </span>
     </button>
   );

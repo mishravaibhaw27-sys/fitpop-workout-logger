@@ -1083,7 +1083,7 @@ export function GuideTab({
               </span>
               <span className="flex-1 min-w-0">
                 <span className="block font-display text-[14.5px] font-bold leading-tight truncate" style={{ color: 'var(--text-primary)' }}>
-                  10 Basic Laws of Exercise
+                  15 Basic Laws to Improve Your Body
                 </span>
                 <span className="block text-[12px] font-medium leading-tight mt-0.5 truncate" style={{ color: 'var(--text-secondary)' }}>
                   English / Hinglish · Read before you train

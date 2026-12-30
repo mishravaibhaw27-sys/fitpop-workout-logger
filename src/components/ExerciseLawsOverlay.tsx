@@ -16,8 +16,8 @@ interface ExerciseLawsOverlayProps {
 function CoverBookArt() {
   return (
     <svg
-      width="92"
-      height="68"
+      width="84"
+      height="62"
       viewBox="0 0 92 68"
       fill="none"
       aria-hidden="true"
@@ -49,16 +49,17 @@ function CoverBookArt() {
 }
 
 /**
- * Always-dark solid matte full-screen swipeable reader for the 10 Basic Laws of Exercise.
- * Cover + 10 laws (11 horizontal scroll-snap pages), instant English | Hinglish toggle,
- * zero blur, zero drop-shadow, TalkBack-isolated via AccessibleOverlay.
+ * Always-dark solid matte full-screen swipeable reader for the 15 Basic Laws to Improve Your Body.
+ * Cover + Laws 01–15 (16 horizontal scroll-snap pages), instant English | Hinglish toggle,
+ * stark minimal REALITY CHECK finale on Law 15, zero blur, zero drop-shadow, TalkBack-isolated.
  */
 export function ExerciseLawsOverlay({ isOpen, onClose }: ExerciseLawsOverlayProps) {
   const [lang, setLang] = useState<ExerciseLawLang>(() => loadExerciseLawsLang());
   const [activeIndex, setActiveIndex] = useState(0);
   const scrollerRef = useRef<HTMLDivElement>(null);
   const rafRef = useRef<number | null>(null);
-  const totalPages = EXERCISE_LAW_PAGES.length; // 11 (Cover + 10 Laws)
+  const totalPages = EXERCISE_LAW_PAGES.length; // 16 (Cover + 15 Laws)
+  const totalLaws = totalPages - 1; // 15
 
   // Always start smoothly on Cover when reopened (keep saved language intact)
   useEffect(() => {
@@ -146,7 +147,7 @@ export function ExerciseLawsOverlay({ isOpen, onClose }: ExerciseLawsOverlayProp
       ? lang === 'en'
         ? 'Intro'
         : 'Shuru'
-      : `Law ${String(activeIndex).padStart(2, '0')} / 10`;
+      : `Law ${String(activeIndex).padStart(2, '0')} / ${totalLaws}`;
 
   const progressScale = totalPages > 1 ? (activeIndex + 1) / totalPages : 1;
   const isFirst = activeIndex === 0;
@@ -281,38 +282,40 @@ export function ExerciseLawsOverlay({ isOpen, onClose }: ExerciseLawsOverlayProp
                   }}
                 >
                   <article
-                    className="w-full max-w-[440px] max-h-full overflow-y-auto rounded-[24px] px-6 py-8 flex flex-col items-center text-center justify-center gap-5"
+                    className="w-full max-w-[440px] max-h-full overflow-y-auto rounded-[24px] px-6 py-7 flex flex-col items-center text-center justify-center gap-4"
                     style={{
                       backgroundColor: '#141923',
                       border: '1px solid #252D3D',
                     }}
                   >
-                    <p
-                      className="text-[12px] font-extrabold tracking-[0.16em] uppercase"
-                      style={{ color: '#E5484D' }}
-                    >
-                      {copy.numberLabel}
-                    </p>
+                    {copy.category && (
+                      <p
+                        className="text-[12px] font-extrabold tracking-[0.16em] uppercase"
+                        style={{ color: '#E5484D' }}
+                      >
+                        {copy.category}
+                      </p>
+                    )}
 
                     <CoverBookArt />
 
                     <div className="space-y-3">
                       <h2
                         id={isActive ? 'exercise-laws-title' : undefined}
-                        className="font-display text-[30px] font-bold leading-[1.15] tracking-tight"
+                        className="font-display text-[26px] sm:text-[28px] font-bold leading-[1.16] tracking-tight"
                         style={{ color: '#F8FAFC' }}
                       >
                         {copy.title}
                       </h2>
                       <p
-                        className="text-[16px] leading-[1.55] max-w-[330px] mx-auto"
+                        className="text-[15.5px] leading-[1.55] max-w-[340px] mx-auto whitespace-pre-line"
                         style={{ color: '#CBD5E1' }}
                       >
                         {copy.body}
                       </p>
                     </div>
 
-                    <div className="flex flex-col items-center gap-3 pt-1">
+                    {copy.pill && (
                       <span
                         className="inline-flex items-center px-3.5 py-1.5 rounded-full text-[13px] font-semibold tabular-nums"
                         style={{
@@ -321,15 +324,85 @@ export function ExerciseLawsOverlay({ isOpen, onClose }: ExerciseLawsOverlayProp
                           color: '#E2E8F0',
                         }}
                       >
-                        {copy.takeaway}
+                        {copy.pill}
                       </span>
-                      <span
-                        className="text-[13px] font-semibold"
-                        style={{ color: '#94A3B8' }}
+                    )}
+
+                    {copy.takeaway && (
+                      <div
+                        className="w-full rounded-[16px] px-4 py-3 text-left"
+                        style={{
+                          backgroundColor: '#0F141D',
+                          border: '1px solid #212A3A',
+                          borderLeft: '3px solid #E5484D',
+                        }}
                       >
-                        {lang === 'en' ? 'Swipe →' : 'Aage swipe karein →'}
-                      </span>
-                    </div>
+                        <p
+                          className="text-[14px] font-semibold leading-[1.45] text-center"
+                          style={{ color: '#F1F5F9' }}
+                        >
+                          {copy.takeaway}
+                        </p>
+                      </div>
+                    )}
+
+                    <span
+                      className="text-[13px] font-semibold pt-0.5"
+                      style={{ color: '#94A3B8' }}
+                    >
+                      {lang === 'en' ? 'Swipe →' : 'Aage swipe karein →'}
+                    </span>
+                  </article>
+                </section>
+              );
+            }
+
+            if (page.isFinale) {
+              return (
+                <section
+                  key={page.id}
+                  aria-label={`${page.numberLabel}: ${copy.title}`}
+                  className="shrink-0 w-full h-full px-5 py-4 flex items-center justify-center"
+                  style={{
+                    flex: '0 0 100%',
+                    scrollSnapAlign: 'center',
+                    scrollSnapStop: 'always',
+                  }}
+                >
+                  <article
+                    className="w-full max-w-[440px] max-h-full overflow-y-auto rounded-[24px] px-7 py-12 flex flex-col items-center justify-center text-center gap-6"
+                    style={{
+                      backgroundColor: '#181219',
+                      border: '1px solid rgba(229, 72, 77, 0.55)',
+                    }}
+                  >
+                    <p
+                      className="text-[12.5px] font-extrabold tracking-[0.18em] uppercase tabular-nums"
+                      style={{ color: '#FF7075' }}
+                    >
+                      {page.numberLabel}
+                    </p>
+
+                    <h2
+                      id={isActive ? 'exercise-laws-title' : undefined}
+                      className="font-display text-[32px] sm:text-[36px] font-black uppercase leading-[1.08] tracking-[0.04em]"
+                      style={{ color: '#FFFFFF' }}
+                    >
+                      {copy.title}
+                    </h2>
+
+                    <div
+                      aria-hidden="true"
+                      className="w-[48px] h-[3px] rounded-full shrink-0"
+                      style={{ backgroundColor: '#E5484D' }}
+                    />
+
+                    <p
+                      className="text-[17px] sm:text-[18px] font-medium leading-[1.65] whitespace-pre-line max-w-[360px]"
+                      style={{ color: '#F1F5F9' }}
+                    >
+                      {copy.body}
+                    </p>
                   </article>
                 </section>
               );
@@ -338,7 +411,7 @@ export function ExerciseLawsOverlay({ isOpen, onClose }: ExerciseLawsOverlayProp
             return (
               <section
                 key={page.id}
-                aria-label={`${copy.numberLabel}: ${copy.title}`}
+                aria-label={`${page.numberLabel}: ${copy.title}`}
                 className="shrink-0 w-full h-full px-5 py-4 flex items-center justify-center"
                 style={{
                   flex: '0 0 100%',
@@ -354,62 +427,78 @@ export function ExerciseLawsOverlay({ isOpen, onClose }: ExerciseLawsOverlayProp
                   }}
                 >
                   <div className="space-y-4">
-                    <span
-                      className="inline-flex items-center px-3 py-1 rounded-full text-[12px] font-extrabold tracking-[0.12em] uppercase tabular-nums"
-                      style={{
-                        backgroundColor: '#2A181C',
-                        border: '1px solid #4A232B',
-                        color: '#FF7075',
-                      }}
-                    >
-                      {copy.numberLabel}
-                    </span>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="inline-flex items-center px-3 py-1 rounded-full text-[12px] font-extrabold tracking-[0.12em] uppercase tabular-nums"
+                        style={{
+                          backgroundColor: '#2A181C',
+                          border: '1px solid #4A232B',
+                          color: '#FF7075',
+                        }}
+                      >
+                        {page.numberLabel}
+                      </span>
+                      {copy.category && (
+                        <span
+                          className="inline-flex items-center px-2.5 py-1 rounded-full text-[11.5px] font-semibold"
+                          style={{
+                            backgroundColor: '#0F141D',
+                            border: '1px solid #252D3D',
+                            color: '#94A3B8',
+                          }}
+                        >
+                          {copy.category}
+                        </span>
+                      )}
+                    </div>
 
                     <h2
                       id={isActive ? 'exercise-laws-title' : undefined}
-                      className="font-display text-[24px] font-bold leading-[1.22] tracking-tight"
+                      className="font-display text-[23px] sm:text-[24px] font-bold leading-[1.22] tracking-tight"
                       style={{ color: '#F8FAFC' }}
                     >
                       {copy.title}
                     </h2>
 
                     <p
-                      className="text-[16px] leading-[1.6]"
+                      className="text-[16px] leading-[1.6] whitespace-pre-line"
                       style={{ color: '#CBD5E1' }}
                     >
                       {copy.body}
                     </p>
                   </div>
 
-                  <div
-                    className="rounded-[16px] px-4 py-3.5"
-                    style={{
-                      backgroundColor: '#0F141D',
-                      border: '1px solid #212A3A',
-                      borderLeft: '3px solid #E5484D',
-                    }}
-                  >
-                    <p
-                      className="text-[14.5px] font-semibold leading-[1.48]"
-                      style={{ color: '#F1F5F9' }}
+                  {copy.takeaway && (
+                    <div
+                      className="rounded-[16px] px-4 py-3.5"
+                      style={{
+                        backgroundColor: '#0F141D',
+                        border: '1px solid #212A3A',
+                        borderLeft: '3px solid #E5484D',
+                      }}
                     >
-                      {copy.takeaway}
-                    </p>
-                  </div>
+                      <p
+                        className="text-[14.5px] font-semibold leading-[1.48]"
+                        style={{ color: '#F1F5F9' }}
+                      >
+                        {copy.takeaway}
+                      </p>
+                    </div>
+                  )}
                 </article>
               </section>
             );
           })}
         </div>
 
-        {/* Bottom Navigation Footer: 11 Dots + Prev / Next (or Done) */}
+        {/* Bottom Navigation Footer: 16 Compact Dots + Prev / Next (or Done) */}
         <footer
           className="px-5 pt-2 shrink-0 max-w-[480px] w-full mx-auto space-y-3"
           style={{ paddingBottom: 'calc(env(safe-area-inset-bottom) + 18px)' }}
         >
-          {/* 11 Tappable Indicator Dots */}
+          {/* 16 Tappable Indicator Dots (fits cleanly on 360px) */}
           <div
-            className="flex items-center justify-center gap-1.5"
+            className="flex items-center justify-center gap-[5px]"
             role="tablist"
             aria-label="Pages"
           >
@@ -423,9 +512,9 @@ export function ExerciseLawsOverlay({ isOpen, onClose }: ExerciseLawsOverlayProp
                   aria-selected={active}
                   aria-label={idx === 0 ? 'Intro page' : `Law ${idx}`}
                   onClick={() => goToPage(idx)}
-                  className="h-2 rounded-full shrink-0"
+                  className="h-[5px] rounded-full shrink-0"
                   style={{
-                    width: active ? '22px' : '7px',
+                    width: active ? '16px' : '5px',
                     backgroundColor: active ? '#E5484D' : '#334155',
                     transition: 'background-color 160ms cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
