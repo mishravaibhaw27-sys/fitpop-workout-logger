@@ -355,7 +355,7 @@ export function HomeTab({
           onClick={() => {
             onJumpToProgress();
           }}
-          className="w-full text-left px-0.5 py-1 text-[13px] font-medium tabular-nums truncate tap-bounce"
+          className="scroll-drum-micro w-full text-left px-0.5 py-1 text-[13px] font-medium tabular-nums truncate tap-bounce"
           style={{ color: 'var(--text-secondary)' }}
         >
           {glance.todaySets} {glance.todaySets === 1 ? 'set' : 'sets'} today
@@ -366,13 +366,13 @@ export function HomeTab({
         </button>
 
         {deferredQuery.trim() && (
-          <p className="text-[12.5px] font-medium px-0.5" style={{ color: 'var(--text-secondary)' }}>
+          <p className="scroll-drum-micro text-[12.5px] font-medium px-0.5" style={{ color: 'var(--text-secondary)' }}>
             {filteredExercises.length} result{filteredExercises.length === 1 ? '' : 's'} for “{deferredQuery.trim()}”
           </p>
         )}
 
         {filteredExercises.length === 0 ? (
-          <div className="surface-card rounded-2xl p-8 text-center mt-2">
+          <div className="scroll-drum-item surface-card rounded-2xl p-8 text-center mt-2">
             <p className="font-display text-lg font-semibold mb-1">No matching exercise</p>
             <p className="text-sm mb-4" style={{ color: 'var(--text-secondary)' }}>
               Try English, Hinglish, or Hindi — or add a custom exercise.
@@ -388,16 +388,32 @@ export function HomeTab({
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-[14px]">
-            {filteredExercises.map((ex) => (
-              <ExerciseCard
-                key={ex.id}
-                exercise={ex}
-                lastLog={lastLogByExercise.get(ex.id)}
-                isDark={isDark}
-                onQuickLog={onQuickLog}
-              />
-            ))}
+          <div className="space-y-[14px]">
+            {Array.from({ length: Math.ceil(filteredExercises.length / 2) }, (_, rowIdx) => {
+              const left = filteredExercises[rowIdx * 2];
+              const right = filteredExercises[rowIdx * 2 + 1];
+              return (
+                <div
+                  key={`${left.id}-${right?.id ?? 'solo'}`}
+                  className="scroll-drum-row grid grid-cols-2 gap-[14px]"
+                >
+                  <ExerciseCard
+                    exercise={left}
+                    lastLog={lastLogByExercise.get(left.id)}
+                    isDark={isDark}
+                    onQuickLog={onQuickLog}
+                  />
+                  {right && (
+                    <ExerciseCard
+                      exercise={right}
+                      lastLog={lastLogByExercise.get(right.id)}
+                      isDark={isDark}
+                      onQuickLog={onQuickLog}
+                    />
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </main>

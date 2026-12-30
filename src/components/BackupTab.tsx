@@ -39,6 +39,7 @@ import { daysSince, formatFriendlyDate, getTodayStr } from '../utils/date';
 import type { PersistedState } from '../utils/storage';
 import { AccessibleOverlay } from './AccessibleOverlay';
 import { BodyProfilePanel } from './BodyProfilePanel';
+import { SlidingSegmented } from './motion';
 
 interface BackupTabProps {
   state: PersistedState;
@@ -281,42 +282,15 @@ export function BackupTab({
             </button>
           </div>
 
-          <div className="grid grid-cols-2 gap-1 surface-soft p-1 rounded-full" role="tablist" aria-label="Settings sections">
-            <button
-              id="settings-subtab-profile"
-              type="button"
-              role="tab"
-              aria-selected={subTab === 'profile'}
-              onClick={() => setSubTab('profile')}
-              className={`h-[34px] rounded-full text-[13px] font-semibold tap-bounce ${
-                subTab === 'profile' ? 'shadow-sm' : ''
-              }`}
-              style={
-                subTab === 'profile'
-                  ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }
-                  : { color: 'var(--text-secondary)' }
-              }
-            >
-              Body Profile
-            </button>
-            <button
-              id="settings-subtab-backup"
-              type="button"
-              role="tab"
-              aria-selected={subTab === 'backup'}
-              onClick={() => setSubTab('backup')}
-              className={`h-[34px] rounded-full text-[13px] font-semibold tap-bounce ${
-                subTab === 'backup' ? 'shadow-sm' : ''
-              }`}
-              style={
-                subTab === 'backup'
-                  ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }
-                  : { color: 'var(--text-secondary)' }
-              }
-            >
-              Backup
-            </button>
-          </div>
+          <SlidingSegmented
+            value={subTab}
+            ariaLabel="Settings sections"
+            options={[
+              { id: 'profile', label: 'Body Profile', domId: 'settings-subtab-profile' },
+              { id: 'backup', label: 'Backup', domId: 'settings-subtab-backup' },
+            ]}
+            onChange={setSubTab}
+          />
         </div>
       </header>
 

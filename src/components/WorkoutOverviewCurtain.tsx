@@ -8,6 +8,7 @@ import {
   type WorkoutSummaryResult,
 } from '../utils/workoutSummary';
 import { AccessibleOverlay } from './AccessibleOverlay';
+import { TactileNumber } from './motion';
 
 interface WorkoutOverviewCurtainProps {
   isOpen: boolean;
@@ -294,7 +295,7 @@ export function WorkoutOverviewCurtain({
               className="font-display font-extrabold tabular-nums leading-none"
               style={{ fontSize: 'clamp(2.4rem, 10vw, 3.2rem)', color: isDark ? '#FFFFFF' : '#14171F' }}
             >
-              ~{summary.avgCalories}{' '}
+              ~<TactileNumber value={summary.avgCalories} />{' '}
               <span className="text-[18px] font-bold" style={{ color: isDark ? '#FDA4AF' : '#B4232C' }}>
                 kcal
               </span>
@@ -331,7 +332,7 @@ export function WorkoutOverviewCurtain({
             >
               <Clock className="w-4 h-4 mx-auto mb-1" style={{ color: '#2563EB' }} aria-hidden="true" />
               <p className="font-display text-[17px] font-bold tabular-nums leading-tight">
-                {formatDurationCompact(summary.totalDurationMin)}
+                <TactileNumber value={formatDurationCompact(summary.totalDurationMin)} />
               </p>
               <p className="text-[10.5px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
                 Total Time
@@ -347,7 +348,7 @@ export function WorkoutOverviewCurtain({
             >
               <Layers className="w-4 h-4 mx-auto mb-1" style={{ color: '#059669' }} aria-hidden="true" />
               <p className="font-display text-[17px] font-bold tabular-nums leading-tight">
-                {summary.totalSets}
+                <TactileNumber value={summary.totalSets} />
               </p>
               <p className="text-[10.5px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
                 Total Sets
@@ -363,7 +364,7 @@ export function WorkoutOverviewCurtain({
             >
               <Timer className="w-4 h-4 mx-auto mb-1" style={{ color: '#D97706' }} aria-hidden="true" />
               <p className="font-display text-[17px] font-bold tabular-nums leading-tight">
-                ~{Math.max(0, summary.totalRestMin)} min
+                ~<TactileNumber value={Math.max(0, summary.totalRestMin)} /> min
               </p>
               <p className="text-[10.5px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
                 Total Rest

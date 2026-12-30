@@ -27,6 +27,7 @@ import {
 import { logMatchesParsedQuery, parseProgressQuery } from '../utils/progressFilter';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { SparklineChart } from './SparklineChart';
+import { SlidingSegmented } from './motion';
 
 type ProgressView = 'recent' | 'exercise' | 'prs';
 type Timeframe = '7d' | '30d' | 'all';
@@ -266,40 +267,17 @@ export function ProgressTab({
           </div>
 
           {/* Row 2: Segmented Switch (Recent | By Exercise | PRs Only) */}
-          <div className="grid grid-cols-3 gap-1 surface-soft p-1 rounded-full">
-            {(
-              [
-                { id: 'recent', label: 'Recent' },
-                { id: 'exercise', label: 'By Exercise' },
-                { id: 'prs', label: 'PRs Only' },
-              ] as Array<{ id: ProgressView; label: string }>
-            ).map((pill) => {
-              const active = view === pill.id;
-              return (
-                <button
-                  key={pill.id}
-                  id={`progress-view-${pill.id}`}
-                  type="button"
-                  onClick={() => {
-                    setView(pill.id);
-                  }}
-                  className={`h-[34px] rounded-full text-[12.5px] font-semibold tap-bounce ${
-                    active ? 'shadow-sm' : ''
-                  }`}
-                  style={
-                    active
-                      ? {
-                          backgroundColor: 'var(--bg-surface)',
-                          color: 'var(--text-primary)',
-                        }
-                      : { color: 'var(--text-secondary)' }
-                  }
-                >
-                  {pill.label}
-                </button>
-              );
-            })}
-          </div>
+          <SlidingSegmented
+            value={view}
+            ariaLabel="Progress view"
+            textClassName="text-[12.5px]"
+            options={[
+              { id: 'recent', label: 'Recent', domId: 'progress-view-recent' },
+              { id: 'exercise', label: 'By Exercise', domId: 'progress-view-exercise' },
+              { id: 'prs', label: 'PRs Only', domId: 'progress-view-prs' },
+            ]}
+            onChange={setView}
+          />
 
           {/* Row 3: Dedicated Floating Search Pill (Month, Exercise, or Day) */}
           <div className="floating-search-pill rounded-full flex items-center gap-2 pl-3.5 pr-2 h-[46px]">
@@ -425,7 +403,7 @@ export function ProgressTab({
                   style={groupIndex > 0 ? { borderColor: 'var(--border)' } : undefined}
                 >
                   {/* Day & Date Header */}
-                  <div className="flex items-center justify-between gap-2 px-0.5 mb-2">
+                  <div className="scroll-drum-micro flex items-center justify-between gap-2 px-0.5 mb-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <h2 className="font-display text-[15.5px] font-bold truncate">
                         {headerDate}
@@ -451,7 +429,7 @@ export function ProgressTab({
                   </div>
 
                   {/* Flat Island Card containing that day's sets */}
-                  <div className="surface-card rounded-[26px] overflow-hidden">
+                  <div className="scroll-drum-item surface-card rounded-[26px] overflow-hidden">
                     {dayLogs.map((log, rowIndex) => {
                       const ex = exerciseMap.get(log.exerciseId);
                       const displayGroup = ex ? getDisplayMuscleGroup(ex) : 'Chest';
@@ -561,7 +539,7 @@ export function ProgressTab({
                   onClick={() => {
                     onOpenExerciseHistory(ex);
                   }}
-                  className="surface-card rounded-[26px] p-3 w-full text-left flex items-center gap-3 tap-bounce"
+                  className="scroll-drum-item surface-card rounded-[26px] p-3 w-full text-left flex items-center gap-3 tap-bounce"
                 >
                   <ExerciseStageBackdrop
                     animationKey={ex.animationKey}

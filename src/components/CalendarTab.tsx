@@ -338,15 +338,14 @@ export function CalendarTab({
               </p>
             </div>
           ) : (
-            groupedByExercise.map(([exerciseId, exLogs], idx) => {
+            groupedByExercise.map(([exerciseId, exLogs]) => {
               const ex = exerciseMap.get(exerciseId);
               const mTheme = getMuscleTheme(ex?.muscleGroup ?? 'Chest');
 
               return (
                 <div
                   key={exerciseId}
-                  className="surface-card rounded-[26px] p-3.5 space-y-2.5 animate-card-enter"
-                  style={{ ['--stagger' as string]: idx }}
+                  className="scroll-drum-item surface-card rounded-[26px] p-3.5 space-y-2.5"
                 >
                   <div className="flex items-center gap-3">
                     <ExerciseStageBackdrop
