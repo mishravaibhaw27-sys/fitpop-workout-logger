@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { drawNextLaunchQuote } from '../data/launchQuotes';
+import type { BodyProfile, HeightUnit, WeightUnit } from '../types/workout';
+import {
+  hasCoreBodyProfile,
+  isOnboardingDoneV2,
+  markOnboardingDoneV2,
+  normalizeBodyProfile,
+} from '../utils/storage';
 import { AccessibleOverlay } from './AccessibleOverlay';
 
 interface LaunchIntroProps {
   savedName: string | null;
+  savedProfile: BodyProfile;
   appTheme: 'light' | 'dark';
-  onSaveName: (name: string) => void;
+  onSaveOnboarding: (name: string | null, profile: BodyProfile) => void;
   onStartAppReveal: () => void;
   onComplete: () => void;
 }
@@ -16,20 +25,61 @@ const FLICK_MIN_PX = 28;
 const CAPTURE_START_PX = 10;
 const MAX_PULL_DOWN_PX = 22;
 
+const KG_TO_LB = 2.20462;
+const LB_TO_KG = 1 / KG_TO_LB;
+const CM_TO_IN = 1 / 2.54;
+
+function kgToDisplay(kg: number | null, unit: WeightUnit): string {
+  if (kg === null) return '';
+  if (unit === 'lbs') return String(Math.round(kg * KG_TO_LB * 10) / 10);
+  return String(Number.isInteger(kg) ? kg : Math.round(kg * 10) / 10);
+}
+
+function cmToFtIn(cm: number | null): { ft: string; inches: string } {
+  if (cm === null) return { ft: '', inches: '' };
+  const totalIn = Math.round(cm * CM_TO_IN);
+  return { ft: String(Math.floor(totalIn / 12)), inches: String(totalIn % 12) };
+}
+
 export function LaunchIntro({
   savedName,
+  savedProfile,
   appTheme,
-  onSaveName,
+  onSaveOnboarding,
   onStartAppReveal,
   onComplete,
 }: LaunchIntroProps) {
+  const shouldShowOnboarding =
+    !savedName || (!hasCoreBodyProfile(savedProfile) && !isOnboardingDoneV2());
+
   const [phase, setPhase] = useState<'ask' | 'curtain' | 'unlocking'>(
-    savedName ? 'curtain' : 'ask'
+    shouldShowOnboarding ? 'ask' : 'curtain'
   );
-  const [displayName, setDisplayName] = useState<string>(savedName ?? '');
+  const [displayName, setDisplayName] = useState<string>(savedName ?? 'Athlete');
   const [quote, setQuote] = useState<string>(() => drawNextLaunchQuote());
-  const [inputValue, setInputValue] = useState('');
-  const [shake, setShake] = useState(false);
+
+  // Pre-fill existing saved name & body profile fields safely
+  const [nameInput, setNameInput] = useState<string>(savedName ?? '');
+  const [ageInput, setAgeInput] = useState<string>(
+    savedProfile.age != null ? String(savedProfile.age) : ''
+  );
+  const [sex, setSex] = useState<'male' | 'female' | null>(savedProfile.sex ?? null);
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>(savedProfile.weightUnit);
+  const [weightInput, setWeightInput] = useState<string>(() =>
+    kgToDisplay(savedProfile.weightKg, savedProfile.weightUnit)
+  );
+  const [heightUnit, setHeightUnit] = useState<HeightUnit>(savedProfile.heightUnit);
+  const [cmInput, setCmInput] = useState<string>(() =>
+    savedProfile.heightCm !== null ? String(Math.round(savedProfile.heightCm)) : ''
+  );
+  const initFtIn = cmToFtIn(savedProfile.heightCm);
+  const [ftInput, setFtInput] = useState<string>(initFtIn.ft);
+  const [inInput, setInInput] = useState<string>(initFtIn.inches);
+  const [showBodyFat, setShowBodyFat] = useState<boolean>(savedProfile.bodyFatPct != null);
+  const [bodyFatInput, setBodyFatInput] = useState<string>(
+    savedProfile.bodyFatPct != null ? String(savedProfile.bodyFatPct) : ''
+  );
+  const [formError, setFormError] = useState<string | null>(null);
 
   // GPU-only drag transform state & gentle tap-nudge cue
   const [dragY, setDragY] = useState(0);
@@ -41,7 +91,6 @@ export function LaunchIntro({
   const revealStartedRef = useRef(false);
   const appThemeRef = useRef(appTheme);
   appThemeRef.current = appTheme;
-  const inputRef = useRef<HTMLInputElement>(null);
 
   // Active pointer tracking for swipe-up gesture
   const pointerIdRef = useRef<number | null>(null);
@@ -81,18 +130,9 @@ export function LaunchIntro({
     onComplete();
   };
 
-  // Match Android status bar to solid dark curtain while mounted, clean up on unmount
   useEffect(() => {
     const meta = document.getElementById('meta-theme-color');
-    if (meta) {
-      meta.setAttribute('content', '#0B0D12');
-    }
-    if (!savedName) {
-      const tFocus = window.setTimeout(() => {
-        inputRef.current?.focus();
-      }, 120);
-      timersRef.current.push(tFocus);
-    }
+    if (meta) meta.setAttribute('content', '#0B0D12');
     return () => {
       clearAllTimers();
       restoreThemeColor();
@@ -117,20 +157,137 @@ export function LaunchIntro({
     timersRef.current.push(tDone);
   };
 
-  const handleSubmitName = (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleaned = inputValue.trim();
-    if (!cleaned) {
-      setShake(false);
-      window.requestAnimationFrame(() => setShake(true));
-      return;
+  const switchWeightUnit = (nextUnit: WeightUnit) => {
+    if (nextUnit === weightUnit) return;
+    const trimmed = weightInput.trim();
+    if (trimmed) {
+      const n = Number(trimmed);
+      if (Number.isFinite(n) && n > 0) {
+        const kg = weightUnit === 'lbs' ? n * LB_TO_KG : n;
+        setWeightInput(kgToDisplay(kg, nextUnit));
+      }
     }
-    onSaveName(cleaned);
-    setDisplayName(cleaned);
-    if (!quote) {
-      setQuote(drawNextLaunchQuote());
+    setWeightUnit(nextUnit);
+    setFormError(null);
+  };
+
+  const switchHeightUnit = (nextUnit: HeightUnit) => {
+    if (nextUnit === heightUnit) return;
+    let cm: number | null = null;
+    if (heightUnit === 'cm' && cmInput.trim()) {
+      const n = Number(cmInput.trim());
+      if (Number.isFinite(n) && n > 0) cm = n;
+    } else if (heightUnit === 'ft_in' && (ftInput.trim() || inInput.trim())) {
+      const ft = ftInput.trim() ? Number(ftInput.trim()) : 0;
+      const inc = inInput.trim() ? Number(inInput.trim()) : 0;
+      if (Number.isFinite(ft) && Number.isFinite(inc) && inc >= 0 && inc < 12) {
+        cm = (ft * 12 + inc) * 2.54;
+      }
     }
+    if (cm !== null) {
+      if (nextUnit === 'cm') {
+        setCmInput(String(Math.round(cm)));
+      } else {
+        const fi = cmToFtIn(cm);
+        setFtInput(fi.ft);
+        setInInput(fi.inches);
+      }
+    }
+    setHeightUnit(nextUnit);
+    setFormError(null);
+  };
+
+  const moveToCurtain = (resolvedName: string | null) => {
+    markOnboardingDoneV2();
+    setDisplayName(resolvedName?.trim() || savedName || 'Athlete');
+    if (!quote) setQuote(drawNextLaunchQuote());
     setPhase('curtain');
+  };
+
+  const handleSaveAndContinue = (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError(null);
+
+    const cleanedName = nameInput.trim() || savedName || null;
+
+    // Validate filled optional fields
+    let ageVal: number | null = null;
+    if (ageInput.trim()) {
+      const a = Number(ageInput.trim());
+      if (!Number.isFinite(a) || a < 10 || a > 95) {
+        setFormError('Please enter a valid age between 10 and 95.');
+        return;
+      }
+      ageVal = Math.round(a);
+    }
+
+    let weightKg: number | null = null;
+    if (weightInput.trim()) {
+      const w = Number(weightInput.trim());
+      const kg = weightUnit === 'lbs' ? w * LB_TO_KG : w;
+      if (!Number.isFinite(kg) || kg < 25 || kg > 250) {
+        setFormError(
+          weightUnit === 'lbs'
+            ? 'Please enter a valid weight between 55 and 551 lb.'
+            : 'Please enter a valid weight between 25 and 250 kg.'
+        );
+        return;
+      }
+      weightKg = Math.round(kg * 10) / 10;
+    }
+
+    let heightCm: number | null = null;
+    if (heightUnit === 'cm') {
+      if (cmInput.trim()) {
+        const c = Number(cmInput.trim());
+        if (!Number.isFinite(c) || c < 100 || c > 240) {
+          setFormError('Please enter a valid height between 100 and 240 cm.');
+          return;
+        }
+        heightCm = Math.round(c * 10) / 10;
+      }
+    } else if (ftInput.trim() || inInput.trim()) {
+      const ft = ftInput.trim() ? Number(ftInput.trim()) : 0;
+      const inc = inInput.trim() ? Number(inInput.trim()) : 0;
+      const c = (ft * 12 + inc) * 2.54;
+      if (!Number.isFinite(ft) || !Number.isFinite(inc) || inc < 0 || inc >= 12 || c < 100 || c > 240) {
+        setFormError("Please enter a valid height between 3'3\" and 7'10\" (in 0–11).");
+        return;
+      }
+      heightCm = Math.round(c * 10) / 10;
+    }
+
+    let bfVal: number | null = null;
+    if (bodyFatInput.trim()) {
+      const bf = Number(bodyFatInput.trim());
+      if (!Number.isFinite(bf) || bf < 5 || bf > 55) {
+        setFormError('Body fat % should be between 5 and 55%.');
+        return;
+      }
+      bfVal = Math.round(bf * 10) / 10;
+    }
+
+    const nextProfile = normalizeBodyProfile({
+      weightKg,
+      weightUnit,
+      heightCm,
+      heightUnit,
+      age: ageVal,
+      sex,
+      bodyFatPct: bfVal,
+    });
+
+    onSaveOnboarding(cleanedName, nextProfile);
+    moveToCurtain(cleanedName);
+  };
+
+  const handleSkip = () => {
+    // Preserve any already-saved userName / body profile fields untouched
+    const cleanedName = nameInput.trim() || savedName || null;
+    if (cleanedName && cleanedName !== savedName) {
+      onSaveOnboarding(cleanedName, savedProfile);
+    }
+    moveToCurtain(cleanedName);
   };
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -154,8 +311,6 @@ export function LaunchIntro({
       lastTimeRef.current = e.timeStamp;
     }
 
-    // Only begin active drag & pointer capture after deliberate vertical movement
-    // so simple taps on Name, Quote, or bottom button pass through cleanly.
     if (!capturedRef.current && Math.abs(rawDelta) > CAPTURE_START_PX) {
       capturedRef.current = true;
       didDragRef.current = true;
@@ -207,7 +362,6 @@ export function LaunchIntro({
 
   const handleSurfaceClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (phase !== 'curtain' || didDragRef.current) return;
-    // Let the bottom unlock button handle its own click without double-triggering
     if ((e.target as HTMLElement | null)?.closest('button')) return;
     setNudgeCount((c) => c + 1);
   };
@@ -221,6 +375,13 @@ export function LaunchIntro({
   };
 
   if (phase === 'ask') {
+    const fieldStyle: React.CSSProperties = {
+      backgroundColor: '#141923',
+      color: '#FFFFFF',
+      border: '1px solid #252D3D',
+      fontSize: '16px',
+    };
+
     return (
       <AccessibleOverlay
         isOpen
@@ -236,49 +397,350 @@ export function LaunchIntro({
           role="dialog"
           aria-modal="true"
           aria-labelledby="name-setup-heading"
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center px-6"
-          style={{ backgroundColor: '#0B0D12', color: '#FFFFFF' }}
+          className="fixed inset-0 z-[100] overflow-y-auto overscroll-contain"
+          style={{
+            backgroundColor: '#0B0D12',
+            color: '#FFFFFF',
+            paddingTop: 'calc(env(safe-area-inset-top) + 20px)',
+            paddingBottom: 'calc(env(safe-area-inset-bottom) + 24px)',
+            paddingLeft: '20px',
+            paddingRight: '20px',
+          }}
         >
           <form
-            onSubmit={handleSubmitName}
-            className={`w-full max-w-xs flex flex-col items-center gap-5 ${shake ? 'animate-shake-x' : ''}`}
-            onAnimationEnd={() => setShake(false)}
+            onSubmit={handleSaveAndContinue}
+            className="w-full max-w-sm mx-auto flex flex-col gap-4 py-2"
           >
-            <h1
-              id="name-setup-heading"
-              className="font-display font-bold text-center tracking-tight"
-              style={{ fontSize: 'clamp(1.7rem, 7vw, 2.2rem)', color: '#FFFFFF' }}
-            >
-              What&apos;s your name?
-            </h1>
+            {/* Header */}
+            <div className="space-y-1">
+              <p className="text-[11.5px] font-bold uppercase tracking-[0.14em]" style={{ color: '#E5484D' }}>
+                Grow Day By Day
+              </p>
+              <h1
+                id="name-setup-heading"
+                className="font-display font-bold leading-tight tracking-tight"
+                style={{ fontSize: 'clamp(1.55rem, 6.2vw, 2rem)', color: '#FFFFFF' }}
+              >
+                {savedName ? `Welcome back, ${savedName}` : 'Welcome — tell us about you'}
+              </h1>
+              <p className="text-[13px] leading-snug" style={{ color: '#94A3B8' }}>
+                {savedName
+                  ? 'Add your age, weight & height once for more accurate workout calories.'
+                  : 'Used only on your phone for more accurate workout calories.'}
+              </p>
+            </div>
 
-            <input
-              ref={inputRef}
-              id="name-setup-input"
-              type="text"
-              aria-label="Your name"
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              placeholder="Your name"
-              maxLength={40}
-              autoComplete="given-name"
-              className="w-full h-[52px] rounded-2xl px-4 text-center font-semibold outline-none"
-              style={{
-                backgroundColor: '#1E2430',
-                color: '#FFFFFF',
-                fontSize: '16px',
-                border: 'none',
-              }}
-            />
+            {/* Name */}
+            <div className="space-y-1.5">
+              <label htmlFor="name-setup-input" className="text-[12px] font-semibold" style={{ color: '#CBD5E1' }}>
+                Your Name
+              </label>
+              <input
+                id="name-setup-input"
+                type="text"
+                aria-label="Your name"
+                value={nameInput}
+                onChange={(e) => setNameInput(e.target.value)}
+                placeholder="Enter your name"
+                maxLength={40}
+                autoComplete="given-name"
+                className="w-full h-[46px] rounded-[16px] px-3.5 font-semibold outline-none"
+                style={fieldStyle}
+              />
+            </div>
 
-            <button
-              id="name-setup-continue-btn"
-              type="submit"
-              className="px-9 h-[48px] rounded-full font-display font-semibold text-[16px] text-white tap-bounce"
-              style={{ backgroundColor: '#E5484D' }}
-            >
-              Continue
-            </button>
+            {/* 2-Column Row: Age & Sex */}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1.5">
+                <label htmlFor="onb-age-input" className="text-[12px] font-semibold" style={{ color: '#CBD5E1' }}>
+                  Age
+                </label>
+                <input
+                  id="onb-age-input"
+                  type="number"
+                  inputMode="numeric"
+                  aria-label="Age in years"
+                  value={ageInput}
+                  onChange={(e) => {
+                    setAgeInput(e.target.value);
+                    if (formError) setFormError(null);
+                  }}
+                  placeholder="e.g. 22"
+                  className="w-full h-[46px] rounded-[16px] px-3.5 font-semibold tabular-nums outline-none"
+                  style={fieldStyle}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <span className="text-[12px] font-semibold block" style={{ color: '#CBD5E1' }}>
+                  Sex
+                </span>
+                <div
+                  className="h-[46px] rounded-[16px] p-1 grid grid-cols-3 gap-0.5"
+                  style={{ backgroundColor: '#141923', border: '1px solid #252D3D' }}
+                  role="group"
+                  aria-label="Sex"
+                >
+                  {(
+                    [
+                      { id: 'male', label: 'M' },
+                      { id: 'female', label: 'F' },
+                      { id: null, label: 'Skip' },
+                    ] as Array<{ id: 'male' | 'female' | null; label: string }>
+                  ).map((opt) => {
+                    const active = sex === opt.id;
+                    return (
+                      <button
+                        key={String(opt.id)}
+                        type="button"
+                        onClick={() => setSex(opt.id)}
+                        aria-label={opt.id === 'male' ? 'Male' : opt.id === 'female' ? 'Female' : 'Skip sex'}
+                        className="rounded-[12px] text-[11.5px] font-bold"
+                        style={
+                          active
+                            ? { backgroundColor: '#FFFFFF', color: '#0B0D12' }
+                            : { color: '#94A3B8' }
+                        }
+                      >
+                        {opt.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Body Weight */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label htmlFor="onb-weight-input" className="text-[12px] font-semibold" style={{ color: '#CBD5E1' }}>
+                  Body Weight
+                </label>
+                <div
+                  className="inline-flex p-0.5 rounded-full"
+                  style={{ backgroundColor: '#141923', border: '1px solid #252D3D' }}
+                  role="group"
+                  aria-label="Weight unit"
+                >
+                  {(['kg', 'lbs'] as WeightUnit[]).map((u) => (
+                    <button
+                      key={u}
+                      type="button"
+                      onClick={() => switchWeightUnit(u)}
+                      className="h-6 px-2.5 rounded-full text-[11px] font-bold"
+                      style={
+                        weightUnit === u
+                          ? { backgroundColor: '#FFFFFF', color: '#0B0D12' }
+                          : { color: '#94A3B8' }
+                      }
+                    >
+                      {u === 'lbs' ? 'lb' : 'kg'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="relative">
+                <input
+                  id="onb-weight-input"
+                  type="number"
+                  inputMode="decimal"
+                  step="any"
+                  aria-label={`Body weight in ${weightUnit === 'lbs' ? 'pounds' : 'kilograms'}`}
+                  value={weightInput}
+                  onChange={(e) => {
+                    setWeightInput(e.target.value);
+                    if (formError) setFormError(null);
+                  }}
+                  placeholder={weightUnit === 'lbs' ? 'e.g. 154' : 'e.g. 70'}
+                  className="w-full h-[46px] rounded-[16px] px-3.5 pr-11 font-semibold tabular-nums outline-none"
+                  style={fieldStyle}
+                />
+                <span
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[12px] font-semibold pointer-events-none"
+                  style={{ color: '#64748B' }}
+                >
+                  {weightUnit === 'lbs' ? 'lb' : 'kg'}
+                </span>
+              </div>
+            </div>
+
+            {/* Height */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor={heightUnit === 'cm' ? 'onb-height-cm' : 'onb-height-ft'}
+                  className="text-[12px] font-semibold"
+                  style={{ color: '#CBD5E1' }}
+                >
+                  Height
+                </label>
+                <div
+                  className="inline-flex p-0.5 rounded-full"
+                  style={{ backgroundColor: '#141923', border: '1px solid #252D3D' }}
+                  role="group"
+                  aria-label="Height unit"
+                >
+                  {(
+                    [
+                      { id: 'cm', label: 'cm' },
+                      { id: 'ft_in', label: 'ft & in' },
+                    ] as Array<{ id: HeightUnit; label: string }>
+                  ).map((u) => (
+                    <button
+                      key={u.id}
+                      type="button"
+                      onClick={() => switchHeightUnit(u.id)}
+                      className="h-6 px-2.5 rounded-full text-[11px] font-bold"
+                      style={
+                        heightUnit === u.id
+                          ? { backgroundColor: '#FFFFFF', color: '#0B0D12' }
+                          : { color: '#94A3B8' }
+                      }
+                    >
+                      {u.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {heightUnit === 'cm' ? (
+                <div className="relative">
+                  <input
+                    id="onb-height-cm"
+                    type="number"
+                    inputMode="numeric"
+                    aria-label="Height in centimeters"
+                    value={cmInput}
+                    onChange={(e) => {
+                      setCmInput(e.target.value);
+                      if (formError) setFormError(null);
+                    }}
+                    placeholder="e.g. 172"
+                    className="w-full h-[46px] rounded-[16px] px-3.5 pr-11 font-semibold tabular-nums outline-none"
+                    style={fieldStyle}
+                  />
+                  <span
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[12px] font-semibold pointer-events-none"
+                    style={{ color: '#64748B' }}
+                  >
+                    cm
+                  </span>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="relative">
+                    <input
+                      id="onb-height-ft"
+                      type="number"
+                      inputMode="numeric"
+                      aria-label="Height feet"
+                      value={ftInput}
+                      onChange={(e) => {
+                        setFtInput(e.target.value);
+                        if (formError) setFormError(null);
+                      }}
+                      placeholder="5"
+                      className="w-full h-[46px] rounded-[16px] px-3.5 pr-9 font-semibold tabular-nums outline-none"
+                      style={fieldStyle}
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-semibold pointer-events-none" style={{ color: '#64748B' }}>
+                      ft
+                    </span>
+                  </div>
+                  <div className="relative">
+                    <input
+                      id="onb-height-in"
+                      type="number"
+                      inputMode="numeric"
+                      aria-label="Height inches"
+                      value={inInput}
+                      onChange={(e) => {
+                        setInInput(e.target.value);
+                        if (formError) setFormError(null);
+                      }}
+                      placeholder="8"
+                      className="w-full h-[46px] rounded-[16px] px-3.5 pr-9 font-semibold tabular-nums outline-none"
+                      style={fieldStyle}
+                    />
+                    <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[12px] font-semibold pointer-events-none" style={{ color: '#64748B' }}>
+                      in
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Collapsible Optional Body Fat % */}
+            <div className="space-y-2">
+              <button
+                type="button"
+                aria-expanded={showBodyFat}
+                onClick={() => setShowBodyFat((v) => !v)}
+                className="w-full flex items-center justify-between text-[12.5px] font-semibold py-1"
+                style={{ color: '#94A3B8' }}
+              >
+                <span>More accuracy · Body Fat %</span>
+                {showBodyFat ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+              </button>
+              {showBodyFat && (
+                <div className="space-y-1">
+                  <div className="relative">
+                    <input
+                      id="onb-bf-input"
+                      type="number"
+                      inputMode="decimal"
+                      step="any"
+                      aria-label="Body fat percentage"
+                      value={bodyFatInput}
+                      onChange={(e) => {
+                        setBodyFatInput(e.target.value);
+                        if (formError) setFormError(null);
+                      }}
+                      placeholder="e.g. 16"
+                      className="w-full h-[44px] rounded-[16px] px-3.5 pr-10 font-semibold tabular-nums outline-none"
+                      style={fieldStyle}
+                    />
+                    <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[12px] font-semibold pointer-events-none" style={{ color: '#64748B' }}>
+                      %
+                    </span>
+                  </div>
+                  <p className="text-[11px]" style={{ color: '#64748B' }}>
+                    Switches to Katch-McArdle athletic formula
+                  </p>
+                </div>
+              )}
+            </div>
+
+            {formError && (
+              <p
+                role="alert"
+                className="text-[12.5px] font-semibold px-3.5 py-2.5 rounded-[14px]"
+                style={{ backgroundColor: '#2E161B', color: '#FCA5A5' }}
+              >
+                {formError}
+              </p>
+            )}
+
+            {/* Primary Save + Secondary Skip */}
+            <div className="space-y-2 pt-2">
+              <button
+                id="name-setup-continue-btn"
+                type="submit"
+                className="w-full h-[50px] rounded-full font-display font-semibold text-[16px] text-white tap-bounce"
+                style={{ backgroundColor: '#E5484D' }}
+              >
+                Save &amp; Continue
+              </button>
+              <button
+                id="name-setup-skip-btn"
+                type="button"
+                onClick={handleSkip}
+                className="w-full h-[42px] rounded-full text-[13.5px] font-semibold tap-bounce"
+                style={{ color: '#94A3B8' }}
+              >
+                Skip for now
+              </button>
+            </div>
           </form>
         </div>
       </AccessibleOverlay>

@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronUp, Clock, Flame, Layers, Timer, Pencil } from 'lucide-react';
+import { ChevronUp, Clock, Flame, Layers, Timer, Pencil } from 'lucide-react';
 import { drawNextPreWorkoutNote } from '../data/preWorkoutNotes';
 import type { BodyProfile, ThemeMode } from '../types/workout';
 import {
   formatDurationCompact,
+  formatHeightForProfile,
   formatWeightForProfile,
+  type WorkoutPace,
   type WorkoutSummaryResult,
 } from '../utils/workoutSummary';
 import { AccessibleOverlay } from './AccessibleOverlay';
+import { BackButton } from './BackButton';
 import { TactileNumber } from './motion';
 
 interface WorkoutOverviewCurtainProps {
@@ -18,6 +21,8 @@ interface WorkoutOverviewCurtainProps {
   actionLabel: string; // e.g. "Swipe up to view exercises" or "Swipe up to start workout"
   summary: WorkoutSummaryResult;
   bodyProfile: BodyProfile;
+  pace?: WorkoutPace;
+  onChangePace?: (pace: WorkoutPace) => void;
   onEditBodyProfile: () => void;
   onReveal: () => void;
   onClose: () => void;
@@ -37,6 +42,8 @@ export function WorkoutOverviewCurtain({
   actionLabel,
   summary,
   bodyProfile,
+  pace = 'normal',
+  onChangePace,
   onEditBodyProfile,
   onReveal,
   onClose,
@@ -206,6 +213,11 @@ export function WorkoutOverviewCurtain({
   const weightLabel = summary.isUsingDefaultWeight
     ? '70 kg avg'
     : formatWeightForProfile(bodyProfile) ?? `${summary.weightUsedKg} kg`;
+  const heightLabel = formatHeightForProfile(bodyProfile);
+  const basisLabel =
+    summary.isUsingDefaultWeight
+      ? `Based on ${weightLabel} · Add your details`
+      : `Based on ${weightLabel}${heightLabel ? `, ${heightLabel}` : ''} · Edit`;
 
   const bgColor = isDark ? '#0B0D12' : '#F7F8FA';
   const cardBg = isDark ? '#141821' : '#FFFFFF';
@@ -231,7 +243,7 @@ export function WorkoutOverviewCurtain({
           backgroundColor: bgColor,
           color: 'var(--text-primary)',
           touchAction: 'none',
-          paddingTop: 'calc(env(safe-area-inset-top) + 14px)',
+          paddingTop: 'calc(env(safe-area-inset-top) + 10px)',
           paddingBottom: 'calc(env(safe-area-inset-bottom) + 22px)',
         }}
         onPointerDown={handlePointerDown}
@@ -239,19 +251,13 @@ export function WorkoutOverviewCurtain({
         onPointerUp={handlePointerEnd}
         onPointerCancel={handlePointerEnd}
       >
-        {/* Top bar: Dismiss + Eyebrow */}
+        {/* Top bar: Consistent Apple-style Top-Left BackButton + Eyebrow */}
         <div className="px-4 flex items-center justify-between gap-3 shrink-0">
-          <button
+          <BackButton
             id="overview-curtain-back-btn"
-            type="button"
             onClick={onClose}
-            className="h-10 px-3.5 rounded-full flex items-center gap-1.5 text-[13px] font-semibold tap-bounce shrink-0"
-            style={{ backgroundColor: softBg, color: 'var(--text-primary)' }}
-            aria-label="Go back"
-          >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            Back
-          </button>
+            ariaLabel="Go back"
+          />
 
           <span
             className="px-3 py-1 rounded-full text-[11.5px] font-semibold truncate"
@@ -265,7 +271,7 @@ export function WorkoutOverviewCurtain({
         </div>
 
         {/* Center Summary Content */}
-        <div className="flex-1 flex flex-col justify-center px-5 max-w-md w-full mx-auto space-y-4">
+        <div className="flex-1 flex flex-col justify-center px-5 max-w-md w-full mx-auto space-y-3.5">
           <div className="text-center space-y-1">
             <p className="text-[11.5px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-secondary)' }}>
               Workout Overview
@@ -273,55 +279,118 @@ export function WorkoutOverviewCurtain({
             <h1
               id="overview-curtain-title"
               className="font-display font-bold leading-tight tracking-tight"
-              style={{ fontSize: 'clamp(1.65rem, 6.8vw, 2.25rem)', color: 'var(--text-primary)' }}
+              style={{ fontSize: 'clamp(1.6rem, 6.5vw, 2.2rem)', color: 'var(--text-primary)' }}
             >
               {title}
             </h1>
           </div>
 
-          {/* Hero Calorie Burn Card */}
+          {/* Hero Calorie Burn Card (Multi-Factor Total / Active / EPOC) */}
           <div
-            className="rounded-[28px] p-5 text-center space-y-2"
+            className="rounded-[28px] p-4.5 text-center space-y-2"
             style={{
               backgroundColor: isDark ? '#2A171B' : '#FCEAEA',
               border: `1px solid ${isDark ? '#4F242B' : '#F8D4D5'}`,
             }}
           >
-            <div className="inline-flex items-center gap-1.5 text-[12px] font-bold uppercase tracking-wide" style={{ color: '#E5484D' }}>
+            <div className="inline-flex items-center gap-1.5 text-[11.5px] font-bold uppercase tracking-wide" style={{ color: '#E5484D' }}>
               <Flame className="w-4 h-4" aria-hidden="true" />
-              Est. Avg. Calories
+              Est. Total Burn
             </div>
             <p
               className="font-display font-extrabold tabular-nums leading-none"
-              style={{ fontSize: 'clamp(2.4rem, 10vw, 3.2rem)', color: isDark ? '#FFFFFF' : '#14171F' }}
+              style={{ fontSize: 'clamp(2.35rem, 9.6vw, 3.1rem)', color: isDark ? '#FFFFFF' : '#14171F' }}
             >
-              ~<TactileNumber value={summary.avgCalories} />{' '}
-              <span className="text-[18px] font-bold" style={{ color: isDark ? '#FDA4AF' : '#B4232C' }}>
+              ~<TactileNumber value={summary.totalCalories} />{' '}
+              <span className="text-[17px] font-bold" style={{ color: isDark ? '#FDA4AF' : '#B4232C' }}>
                 kcal
               </span>
             </p>
-            <p className="text-[12.5px] font-semibold tabular-nums" style={{ color: isDark ? '#CBD5E1' : '#525866' }}>
-              Range: {summary.minCalories}–{summary.maxCalories} kcal
+
+            {/* Active Net & EPOC Sub-Pills */}
+            <div className="flex flex-wrap items-center justify-center gap-1.5">
+              <span
+                className="px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold tabular-nums"
+                style={{
+                  backgroundColor: isDark ? '#141821' : '#FFFFFF',
+                  color: 'var(--text-primary)',
+                }}
+              >
+                Active: ~{summary.activeNetCalories} kcal
+              </span>
+              <span
+                className="px-2.5 py-0.5 rounded-full text-[11.5px] font-semibold tabular-nums"
+                style={{
+                  backgroundColor: isDark ? '#1E2430' : '#FFF1F2',
+                  color: isDark ? '#FCA5A5' : '#C9373D',
+                }}
+              >
+                EPOC: +~{summary.epocCalories} kcal
+              </span>
+            </div>
+
+            <p className="text-[11.5px] font-semibold tabular-nums" style={{ color: isDark ? '#CBD5E1' : '#525866' }}>
+              Range: {summary.minTotalCalories}–{summary.maxTotalCalories} kcal · {summary.confidenceLabel}
             </p>
 
-            <button
-              id="overview-edit-profile-btn"
-              type="button"
-              onClick={onEditBodyProfile}
-              className="mt-1 inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-[12px] font-semibold tap-bounce"
-              style={{
-                backgroundColor: isDark ? '#141821' : '#FFFFFF',
-                color: 'var(--text-primary)',
-                border: `1px solid ${borderCol}`,
-              }}
-            >
-              <span>
-                {summary.isUsingDefaultWeight
-                  ? `Based on ${weightLabel} · Add your weight`
-                  : `Based on ${weightLabel} · Edit`}
-              </span>
-              <Pencil className="w-3 h-3" style={{ color: '#E5484D' }} aria-hidden="true" />
-            </button>
+            {/* Pace Nudge Toggle (Easy | Normal | Hard) */}
+            {onChangePace && (
+              <div
+                className="inline-grid grid-cols-3 gap-0.5 p-1 rounded-full mx-auto"
+                style={{ backgroundColor: softBg }}
+                role="group"
+                aria-label="Workout pace"
+              >
+                {(
+                  [
+                    { id: 'easy', label: 'Easy' },
+                    { id: 'normal', label: 'Normal' },
+                    { id: 'hard', label: 'Hard' },
+                  ] as Array<{ id: WorkoutPace; label: string }>
+                ).map((p) => {
+                  const active = pace === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      id={`overview-pace-${p.id}`}
+                      type="button"
+                      onClick={() => onChangePace(p.id)}
+                      className="h-7 px-3.5 rounded-full text-[11.5px] font-semibold tap-bounce"
+                      style={
+                        active
+                          ? { backgroundColor: '#E5484D', color: '#FFFFFF' }
+                          : { color: 'var(--text-secondary)' }
+                      }
+                    >
+                      {p.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            <div className="flex flex-col items-center gap-1 pt-0.5">
+              <button
+                id="overview-edit-profile-btn"
+                type="button"
+                onClick={onEditBodyProfile}
+                className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-full text-[12px] font-semibold tap-bounce"
+                style={{
+                  backgroundColor: isDark ? '#141821' : '#FFFFFF',
+                  color: 'var(--text-primary)',
+                  border: `1px solid ${borderCol}`,
+                }}
+              >
+                <span>{basisLabel}</span>
+                <Pencil className="w-3 h-3" style={{ color: '#E5484D' }} aria-hidden="true" />
+              </button>
+
+              {summary.usedLoggedWeightsCount > 0 && (
+                <p className="text-[10.5px] font-semibold" style={{ color: isDark ? '#6EE7B7' : '#047857' }}>
+                  Personalized from your logged weights
+                </p>
+              )}
+            </div>
           </div>
 
           {/* 3 Clean Stat Tiles: Total Time, Total Sets, Total Rest */}

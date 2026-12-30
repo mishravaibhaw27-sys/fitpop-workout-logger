@@ -122,6 +122,7 @@ interface HomeTabProps {
   onJumpToProgress: () => void;
   onOpenBackup: () => void;
   showBackupReminder?: boolean;
+  needsBodyProfileBadge?: boolean;
 }
 
 export function HomeTab({
@@ -135,6 +136,7 @@ export function HomeTab({
   onJumpToProgress,
   onOpenBackup,
   showBackupReminder = false,
+  needsBodyProfileBadge = false,
 }: HomeTabProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const deferredQuery = useDeferredValue(searchQuery);
@@ -245,16 +247,31 @@ export function HomeTab({
                 className="relative w-10 h-10 rounded-full surface-soft flex items-center justify-center tap-bounce"
                 style={{ color: 'var(--text-primary)' }}
                 title="Backup & Settings"
-                aria-label="Open backup and settings"
+                aria-label={
+                  needsBodyProfileBadge
+                    ? 'Settings and Backup — Add your age, weight, and height for better calorie estimates'
+                    : 'Open backup and settings'
+                }
               >
                 <ShieldCheck className="w-[19px] h-[19px]" strokeWidth={2.1} />
-                {showBackupReminder && (
+                {needsBodyProfileBadge ? (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-0.5 right-0.5 rounded-full"
+                    style={{
+                      width: '9px',
+                      height: '9px',
+                      backgroundColor: '#FF3B30',
+                      border: `2px solid ${isDark ? '#0B0D12' : '#F7F8FA'}`,
+                    }}
+                  />
+                ) : showBackupReminder ? (
                   <span
                     className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full"
                     style={{ backgroundColor: '#F59E0B' }}
-                    aria-label="Backup recommended"
+                    aria-hidden="true"
                   />
-                )}
+                ) : null}
               </button>
               <button
                 type="button"

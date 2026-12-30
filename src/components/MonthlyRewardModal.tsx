@@ -1,8 +1,9 @@
-import { ArrowUpRight, ArrowDownRight, Sparkles, Trophy, X, Flame } from 'lucide-react';
+import { ArrowUpRight, ArrowDownRight, Sparkles, Trophy, Flame } from 'lucide-react';
 import { getMuscleTheme } from '../data/muscleThemes';
 import type { ThemeMode } from '../types/workout';
 import type { MonthlyRecapData } from '../utils/monthlyRecap';
 import { AccessibleOverlay } from './AccessibleOverlay';
+import { BackButton } from './BackButton';
 
 interface MonthlyRewardModalProps {
   isOpen: boolean;
@@ -74,14 +75,14 @@ export function MonthlyRewardModal({
             />
           ))}
 
-          <button
-            type="button"
-            onClick={onClose}
-            className="absolute top-3.5 right-3.5 w-10 h-10 rounded-full bg-white/25 hover:bg-white/35 flex items-center justify-center tap-bounce"
-            aria-label="Close reward recap"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          <div className="absolute top-2.5 left-2.5">
+            <BackButton
+              onClick={onClose}
+              label="Back"
+              ariaLabel="Close reward recap"
+              color="#FFFFFF"
+            />
+          </div>
 
           <div className="w-18 h-18 mx-auto rounded-3xl bg-white/25 flex items-center justify-center shadow-lg animate-badge-bounce mb-2.5">
             <span className="text-[38px] leading-none" aria-hidden="true">

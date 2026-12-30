@@ -47,8 +47,11 @@ import {
   guideEntriesToSummaryInputs,
 } from '../utils/workoutSummary';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
+import { BackButton } from './BackButton';
 import { MuscleIcon } from './MuscleIcon';
 import { SlidingSegmented, TactileNumber } from './motion';
+import { useBackHandler } from '../hooks/useBackHandler';
+import { hasCoreBodyProfile } from '../utils/storage';
 
 interface GuideTabProps {
   exercises: Exercise[];
@@ -139,9 +142,22 @@ export function GuideTab({
   const [focus, setFocus] = useState<GuideFocus | null>(null);
 
   const [activeGuide, setActiveGuide] = useState<SavedWorkoutGuide | null>(null);
+  const [openedFromSaved, setOpenedFromSaved] = useState(false);
+  const needsBodyProfileDot = !hasCoreBodyProfile(bodyProfile);
+
+  const handleCloseActiveGuide = () => {
+    setActiveGuide(null);
+    if (openedFromSaved) {
+      setOpenedFromSaved(false);
+      setSubTab('saved');
+    }
+  };
+
+  useBackHandler(Boolean(activeGuide), handleCloseActiveGuide, 'guide-detail-subview');
 
   useEffect(() => {
     if (!revealedGuideSignal) return;
+    setOpenedFromSaved(false);
     setActiveGuide(revealedGuideSignal.guide);
     setSubTab('find');
   }, [revealedGuideSignal]);
@@ -231,6 +247,7 @@ export function GuideTab({
     }
 
     onSaveGuide(nextGuide);
+    setOpenedFromSaved(true);
     setActiveGuide(nextGuide);
     setSubTab('find');
   };
@@ -243,6 +260,7 @@ export function GuideTab({
       {
         intensity: activeGuide.intensity,
         focus: activeGuide.focus,
+        level: activeGuide.level,
         circuitMeta: activeGuide.circuitMeta,
         mode: activeGuide.location,
         exerciseMap,
@@ -436,6 +454,24 @@ export function GuideTab({
         ) : activeGuide ? (
           <div className="space-y-4">
             <div className="surface-card rounded-[26px] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2 -mt-1 -mb-1">
+                <BackButton
+                  id="guide-result-back-btn"
+                  onClick={handleCloseActiveGuide}
+                  label={openedFromSaved ? 'Saved' : 'Back'}
+                  ariaLabel={openedFromSaved ? 'Back to saved guides' : 'Back to guide finder'}
+                />
+                <span
+                  className="inline-flex items-center gap-1 px-3 h-7 rounded-full text-[11px] font-semibold shrink-0"
+                  style={{
+                    backgroundColor: isDark ? '#142B22' : '#ECFDF5',
+                    color: isDark ? '#6EE7B7' : '#047857',
+                  }}
+                >
+                  <Check className="w-3 h-3" strokeWidth={2.8} />
+                  Saved
+                </span>
+              </div>
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -968,6 +1004,13 @@ export function GuideTab({
                     ? `${formattedWeight} · Edit Body Profile`
                     : 'Add weight & height for calories'}
                 </span>
+                {needsBodyProfileDot && (
+                  <span
+                    aria-hidden="true"
+                    className="w-[7px] h-[7px] rounded-full shrink-0"
+                    style={{ backgroundColor: '#FF3B30' }}
+                  />
+                )}
               </button>
             </div>
 

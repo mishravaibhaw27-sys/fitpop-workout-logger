@@ -5,9 +5,15 @@ import type {
   GuideExerciseEntry,
   GuideFocus,
   GuideIntensity,
+  GuideLevel,
   WeeklyRoutineExercise,
+  WorkoutLog,
   WorkoutMode,
+  WorkoutSession,
 } from '../types/workout';
+
+export type WorkoutPace = 'easy' | 'normal' | 'hard';
+export type CalorieFormulaUsed = 'katch-mcardle' | 'mifflin-st-jeor' | 'weight-basic' | 'default-70kg';
 
 export interface SummaryExerciseInput {
   exerciseId: string;
@@ -16,25 +22,52 @@ export interface SummaryExerciseInput {
   repsText?: string;
   setBreakdown?: string;
   restSeconds?: number;
+  workSeconds?: number;
   isFinisher?: boolean;
   movementRole?: Exercise['movementRole'];
+  /** Optional exact logged per-set weight/reps (used in completed Session summaries) */
+  loggedSets?: Array<{ weightKg: number | null; reps: number | null }>;
+  setTags?: Array<'top' | 'backoff' | 'work'>;
+  rir?: string;
 }
 
 export interface WorkoutSummaryContext {
   intensity?: GuideIntensity;
   focus?: GuideFocus;
+  level?: GuideLevel;
+  pace?: WorkoutPace;
   circuitMeta?: GuideCircuitMeta;
   mode?: WorkoutMode | 'mixed' | 'home';
   exerciseMap?: Map<string, Exercise>;
+  /** Optional historical logs for 90-day median working weight lookups in Guide/Plan */
+  logs?: WorkoutLog[];
+  /** Optional actual logged workout duration override in seconds (for completed Sessions) */
+  actualDurationSec?: number;
 }
 
 export interface WorkoutSummaryResult {
+  // Primary multi-factor physiological outputs
+  totalCalories: number;
+  activeNetCalories: number;
+  restingBaselineCalories: number;
+  epocCalories: number;
+  minTotalCalories: number;
+  maxTotalCalories: number;
+  avgMET: number;
+  confidenceLabel: string;
+  formulaUsed: CalorieFormulaUsed;
+  usedLoggedWeightsCount: number;
+
+  // Backward-compatible aliases
   avgCalories: number;
   minCalories: number;
   maxCalories: number;
+
   totalSets: number;
   exerciseCount: number;
   rounds?: number;
+  warmupSec: number;
+  cooldownSec: number;
   totalActiveSec: number;
   totalRestSec: number;
   totalDurationSec: number;
@@ -47,104 +80,136 @@ export interface WorkoutSummaryResult {
 }
 
 export const DEFAULT_REFERENCE_WEIGHT_KG = 70;
+export const DEFAULT_REFERENCE_HEIGHT_CM = 170;
+export const DEFAULT_REFERENCE_AGE = 25;
 
-const HEAVY_COMPOUND_IDS = new Set<string>([
-  'bench-press',
-  'incline-bench-press',
-  'decline-bench-press',
-  'deadlift',
-  'romanian-deadlift',
-  'barbell-squat',
-  'front-squat',
-  'hack-squat',
-  'leg-press',
-  'overhead-press',
-  'bent-over-row',
-  't-bar-row',
-  'pull-ups',
-  'chin-ups',
-  'chest-dips',
-  'close-grip-bench',
-  'hip-thrust',
+// ============================================================
+// Layer B — Biomechanical MET Categories (11 Exact Classes)
+// ============================================================
+type BiomechClass =
+  | 'cardio_high'
+  | 'full_body_explosive'
+  | 'standing_heavy_compound'
+  | 'cardio_mod'
+  | 'high_rep_calisthenics'
+  | 'loaded_carry'
+  | 'supported_compound'
+  | 'standing_isolation'
+  | 'cardio_low'
+  | 'seated_isolation'
+  | 'isometric_hold';
+
+const BIOMECH_MET: Record<BiomechClass, number> = {
+  cardio_high: 9.8,
+  full_body_explosive: 8.8,
+  standing_heavy_compound: 8.5,
+  cardio_mod: 7.4,
+  high_rep_calisthenics: 7.2,
+  loaded_carry: 6.8,
+  supported_compound: 6.6,
+  standing_isolation: 5.4,
+  cardio_low: 4.1,
+  seated_isolation: 4.4,
+  isometric_hold: 4.0,
+};
+
+const CARDIO_HIGH_IDS = new Set(['full-burpees', 'jump-squats', 'high-knees']);
+const FULL_BODY_EXPLOSIVE_IDS = new Set(['db-thrusters', 'db-swing', 'mountain-climbers', 'half-burpees']);
+const STANDING_HEAVY_IDS = new Set([
+  'barbell-squat', 'front-squat', 'deadlift', 'romanian-deadlift', 'db-rdl', 'glute-bias-rdl',
+  'goblet-squat', 'bulgarian-split-squat', 'bulgarian-split-squat-bw', 'bent-over-row',
+  'bent-over-db-row', 't-bar-row', 'overhead-press', 'pull-ups', 'chin-ups', 'assisted-pull-ups',
+  'negative-chin-ups', 'hip-thrust', 'smith-hip-thrust', 'db-hip-thrust',
+]);
+const CARDIO_MOD_IDS = new Set(['jumping-jacks', 'shadow-boxing', 'skater-steps']);
+const CALISTHENICS_IDS = new Set([
+  'push-ups', 'wide-push-ups', 'incline-push-ups', 'decline-push-ups', 'archer-push-ups',
+  'diamond-push-ups', 'reverse-lunges', 'db-reverse-lunges', 'lunges', 'chest-dips', 'tricep-dips',
+  'bench-dips', 'inverted-row', 'pike-push-ups', 'elevated-pike-push-up', 'bodyweight-squat',
+  'bodyweight-tricep-ext', 'jugaad-backpack-squat', 'jugaad-backpack-row', 'jugaad-backpack-pushups',
+  'jugaad-bucket-row', 'jugaad-stair-step-up',
+]);
+const LOADED_CARRY_IDS = new Set(['farmers-walk', 'db-suitcase-carry', 'jugaad-bucket-hold-wrist']);
+const SUPPORTED_COMPOUND_IDS = new Set([
+  'bench-press', 'incline-bench-press', 'decline-bench-press', 'flat-db-press', 'incline-db-press',
+  'db-squeeze-press', 'machine-chest-press', 'close-grip-bench', 'leg-press', 'hack-squat',
+  'lat-pulldown', 'close-grip-pulldown', 'straight-arm-pulldown', 'seated-cable-row',
+  'chest-supported-row', 'machine-row', 'single-arm-row', 'db-pullover', 'seated-db-shoulder-press',
+  'arnold-press', 'machine-shoulder-press', 'skull-crushers', 'db-skull-crusher',
+]);
+const CARDIO_LOW_IDS = new Set([
+  'march-in-place', 'step-jacks', 'wall-push-ups', 'side-step-touch', 'standing-knee-to-elbow',
+]);
+const SEATED_ISO_IDS = new Set([
+  'concentration-curl', 'preacher-curl', 'db-wrist-curl', 'barbell-wrist-curl', 'cable-wrist-curl',
+  'reverse-wrist-curl', 'seated-calf-raise', 'seated-db-calf-raise', 'pec-deck', 'leg-extension',
+  'leg-curl', 'reverse-pec-deck', 'hip-abduction-machine', 'cable-glute-kickback',
+  'dumbbell-fly', 'incline-db-fly', 'jugaad-leg-towel-curl', 'jugaad-towel-hamstring-curl',
+  'jugaad-towel-floor-pull', 'crunches', 'cable-crunch', 'weighted-db-crunch', 'reverse-crunches',
+  'glute-bridge', 'single-leg-glute-bridge',
+]);
+const ISOMETRIC_HOLD_IDS = new Set([
+  'plank', 'side-plank', 'hollow-body-hold', 'wall-sit', 'dead-hang', 'superman-hold',
+  'prone-w-hold', 'towel-isometric-curl', 'towel-squeeze-hold', 'jugaad-towel-wring',
 ]);
 
-const MODERATE_COMPOUND_IDS = new Set<string>([
-  'incline-db-press',
-  'flat-db-press',
-  'db-squeeze-press',
-  'machine-chest-press',
-  'seated-db-shoulder-press',
-  'arnold-press',
-  'machine-shoulder-press',
-  'lat-pulldown',
-  'close-grip-pulldown',
-  'assisted-pull-ups',
-  'seated-cable-row',
-  'chest-supported-row',
-  'machine-row',
-  'single-arm-row',
-  'bent-over-db-row',
-  'goblet-squat',
-  'bulgarian-split-squat',
-  'bulgarian-split-squat-bw',
-  'lunges',
-  'db-reverse-lunges',
-  'reverse-lunges',
-  'db-rdl',
-  'glute-bias-rdl',
-  'smith-hip-thrust',
-  'db-hip-thrust',
-  'push-ups',
-  'wide-push-ups',
-  'incline-push-ups',
-  'decline-push-ups',
-  'archer-push-ups',
-  'pike-push-ups',
-  'elevated-pike-push-up',
-  'inverted-row',
-  'tricep-dips',
+const UNILATERAL_IDS = new Set([
+  'single-arm-row', 'single-arm-oh-ext', 'concentration-curl', 'db-kickback', 'reverse-lunges',
+  'db-reverse-lunges', 'lunges', 'bulgarian-split-squat', 'bulgarian-split-squat-bw',
+  'single-leg-glute-bridge', 'single-leg-calf-raise', 'single-leg-db-calf-raise',
+  'jugaad-bucket-row', 'jugaad-stair-step-up', 'jugaad-backpack-calf-raise', 'cable-glute-kickback',
+  'side-plank', 'jugaad-leg-towel-curl',
 ]);
 
-const JUGAAD_HEAVY_IDS = new Set<string>([
-  'jugaad-backpack-squat',
-  'jugaad-backpack-row',
-  'jugaad-bucket-row',
-  'jugaad-backpack-pushups',
-  'jugaad-stair-step-up',
-]);
+function classifyBiomech(
+  id: string,
+  ex: Exercise | undefined,
+  intensity: GuideIntensity | undefined
+): BiomechClass {
+  if (id === 'incline-treadmill') {
+    return intensity === 'low' ? 'cardio_low' : 'cardio_mod';
+  }
+  if (CARDIO_HIGH_IDS.has(id)) {
+    if (id === 'high-knees' && intensity === 'low') return 'cardio_low';
+    if (id === 'high-knees' && intensity === 'medium') return 'cardio_mod';
+    return 'cardio_high';
+  }
+  if (FULL_BODY_EXPLOSIVE_IDS.has(id)) return 'full_body_explosive';
+  if (CARDIO_MOD_IDS.has(id)) return 'cardio_mod';
+  if (CARDIO_LOW_IDS.has(id)) return 'cardio_low';
+  if (ISOMETRIC_HOLD_IDS.has(id)) return 'isometric_hold';
+  if (LOADED_CARRY_IDS.has(id)) return 'loaded_carry';
+  if (STANDING_HEAVY_IDS.has(id)) return 'standing_heavy_compound';
+  if (CALISTHENICS_IDS.has(id)) return 'high_rep_calisthenics';
+  if (SUPPORTED_COMPOUND_IDS.has(id)) return 'supported_compound';
+  if (SEATED_ISO_IDS.has(id)) return 'seated_isolation';
 
-const JUGAAD_MOD_ISOLATION_IDS = new Set<string>([
-  'jugaad-backpack-curl',
-  'jugaad-bucket-curl',
-  'jugaad-leg-towel-curl',
-  'jugaad-towel-floor-pull',
-  'jugaad-bottle-lateral-raise',
-  'jugaad-bottle-rear-delt-fly',
-  'jugaad-bucket-shrugs',
-  'jugaad-backpack-oh-tricep',
-  'jugaad-towel-hamstring-curl',
-  'jugaad-backpack-calf-raise',
-]);
+  // Fallback heuristics for custom exercises
+  const name = ex?.name ?? id;
+  if (/burpee|jump squat|sprint/i.test(name)) return 'cardio_high';
+  if (/thruster|swing|mountain climb/i.test(name)) return 'full_body_explosive';
+  if (/jack|box|skater|treadmill/i.test(name)) return 'cardio_mod';
+  if (/squat|deadlift|pull-?up|chin-?up|barbell row/i.test(name)) return 'standing_heavy_compound';
+  if (/bench|press|pulldown|cable row|leg press/i.test(name)) return 'supported_compound';
+  if (/plank|hold|wall sit|hang/i.test(name)) return 'isometric_hold';
+  if (/push-?up|dip|lunge/i.test(name)) return 'high_rep_calisthenics';
+  if (/curl|raise|fly|pushdown|shrug|calf/i.test(name)) return 'standing_isolation';
+  return 'standing_isolation';
+}
 
-const JUGAAD_GRIP_IDS = new Set<string>([
-  'jugaad-towel-wring',
-  'jugaad-bucket-hold-wrist',
-]);
-
-const HEAVY_COMPOUND_REGEX =
-  /\b(squat|deadlift|bench press|overhead press|barbell row|bent-over row|t-bar|leg press|pull-?up|chin-?up|hip thrust)\b/i;
-
-const MODERATE_COMPOUND_REGEX =
-  /\b(db press|dumbbell press|shoulder press|arnold press|pulldown|cable row|single-arm row|machine row|push-?up|lunge|dip|split squat|inverted row)\b/i;
-
-const HOLD_REGEX = /\bhold\b|\bsit\b|\bplank\b|\bhang\b|\bs\s*(?:hold)?$/i;
+function getRomFactor(id: string, name: string): number {
+  if (/overhead|shoulder press|ohp|arnold|thruster|pike/i.test(id + ' ' + name)) return 0.34;
+  if (/squat|leg-press|leg press|rdl|deadlift|lunge|hip-thrust|hip thrust/i.test(id + ' ' + name)) return 0.30;
+  if (/row|pulldown|pull-up|pullup|chin-up|chinup|shrug|swing/i.test(id + ' ' + name)) return 0.26;
+  if (/bench|press|curl|pushdown|tricep|skull|dip|extension/i.test(id + ' ' + name)) return 0.23;
+  return 0.16;
+}
 
 function clamp(val: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, val));
 }
 
 function parseRangeMidpoint(text: string): number | null {
-  // Handle "8–12", "8-12", "30-45s"
   const rangeMatch = text.match(/(\d+(?:\.\d+)?)\s*[–-]\s*(\d+(?:\.\d+)?)/);
   if (rangeMatch) {
     const a = Number(rangeMatch[1]);
@@ -159,25 +224,15 @@ function parseRangeMidpoint(text: string): number | null {
   return null;
 }
 
-/**
- * Estimates whether a text prescription is a timed isometric hold in seconds.
- */
-function parseHoldSeconds(text: string | undefined, name: string | undefined): number | null {
-  const combined = text ?? '';
-  if (/\d+\s*[–-]?\s*\d*\s*s\b/i.test(combined) || /hold/i.test(combined)) {
-    const mid = parseRangeMidpoint(combined);
+function parseHoldSeconds(text: string | undefined, bClass: BiomechClass): number | null {
+  if (text && (/\d+\s*[–-]?\s*\d*\s*(?:s|sec)\b/i.test(text) || /hold/i.test(text))) {
+    const mid = parseRangeMidpoint(text);
     if (mid !== null) return clamp(Math.round(mid), 15, 120);
   }
-  if (name && HOLD_REGEX.test(name) && !/crunch|raise|curl|extension/i.test(name)) {
-    return 40;
-  }
+  if (bClass === 'isometric_hold') return 40;
   return null;
 }
 
-/**
- * Parses average reps per set from rep strings like "8–12 reps", "25–30 reps", or
- * multi-part set breakdowns like "1 Top × 3–5 · 2 Back-off × 6–8".
- */
 function parseAverageReps(repsText?: string, setBreakdown?: string): number | null {
   if (setBreakdown && setBreakdown.includes('×')) {
     const segmentRegex = /(\d+)\s*[^×]*×\s*(\d+(?:[–-]\d+)?)/g;
@@ -194,111 +249,155 @@ function parseAverageReps(repsText?: string, setBreakdown?: string): number | nu
     }
     if (totalCount > 0) return totalWeighted / totalCount;
   }
-
   if (repsText && repsText.trim()) {
     if (repsText.includes('/')) {
       const parts = repsText
         .split('/')
         .map((p) => parseRangeMidpoint(p))
         .filter((n): n is number => n !== null);
-      if (parts.length > 0) {
-        return parts.reduce((a, b) => a + b, 0) / parts.length;
-      }
+      if (parts.length > 0) return parts.reduce((a, b) => a + b, 0) / parts.length;
     }
     return parseRangeMidpoint(repsText);
   }
   return null;
 }
 
-function classifyMovement(
-  item: SummaryExerciseInput,
-  ex?: Exercise
-): 'heavy' | 'moderate' | 'isolation' {
-  const id = item.exerciseId;
-  const label = item.name ?? ex?.name ?? id;
-
-  if (HEAVY_COMPOUND_IDS.has(id)) return 'heavy';
-  if (MODERATE_COMPOUND_IDS.has(id)) return 'moderate';
-  if (ex?.movementRole === 'primary' && !/curl|raise|fly|pushdown|calf|shrug|kickback/i.test(label)) {
-    return 'heavy';
-  }
-  if (HEAVY_COMPOUND_REGEX.test(label) && !/db|dumbbell|cable|machine|goblet|bulgarian|split/i.test(label)) {
-    return 'heavy';
-  }
-  if (MODERATE_COMPOUND_REGEX.test(label)) return 'moderate';
-  if (ex?.movementRole === 'secondary') return 'moderate';
-  return 'isolation';
-}
-
-function getDefaultRestSec(
-  id: string,
-  kind: 'heavy' | 'moderate' | 'isolation',
-  isFinisher?: boolean
-): number {
+function getDefaultRestSec(bClass: BiomechClass, isFinisher?: boolean): number {
   if (isFinisher) return 60;
-  if (JUGAAD_HEAVY_IDS.has(id)) return 75;
-  if (JUGAAD_MOD_ISOLATION_IDS.has(id)) return 60;
-  if (JUGAAD_GRIP_IDS.has(id)) return 45;
-  if (kind === 'heavy') return 120;
-  if (kind === 'moderate') return 90;
+  if (bClass === 'standing_heavy_compound') return 120;
+  if (bClass === 'supported_compound' || bClass === 'high_rep_calisthenics') return 85;
+  if (bClass === 'loaded_carry') return 60;
   return 60;
-}
-
-function getExerciseActiveMet(id: string, fallbackActiveMET: number): number {
-  if (JUGAAD_HEAVY_IDS.has(id)) return 8.4;
-  if (JUGAAD_MOD_ISOLATION_IDS.has(id)) return 7.0;
-  if (JUGAAD_GRIP_IDS.has(id)) return 6.2;
-  return fallbackActiveMET;
 }
 
 function getActiveSecPerSet(
   item: SummaryExerciseInput,
-  kind: 'heavy' | 'moderate' | 'isolation',
-  name?: string
+  bClass: BiomechClass
 ): number {
-  if (item.isFinisher) return 48;
+  if (typeof item.workSeconds === 'number' && item.workSeconds > 0) {
+    return item.workSeconds;
+  }
+  if (item.isFinisher) return 45;
 
-  const holdSec = parseHoldSeconds(item.repsText, name);
+  const holdSec = parseHoldSeconds(item.repsText, bClass);
   if (holdSec !== null) return holdSec;
 
   const avgReps = parseAverageReps(item.repsText, item.setBreakdown);
   if (avgReps !== null) {
     if (avgReps <= 5) return 22;
-    if (avgReps >= 18) return clamp(Math.round(avgReps * 2.2), 40, 85);
-    return clamp(Math.round(avgReps * 3.0), 30, 55);
+    if (avgReps >= 18) return clamp(Math.round(avgReps * 2.1), 40, 80);
+    return clamp(Math.round(avgReps * 2.9), 28, 52);
   }
 
-  // Realistic defaults when repsText isn't specified (e.g. Plan routines)
-  if (kind === 'heavy' || kind === 'moderate') return 38;
-  return 35;
+  if (bClass === 'standing_heavy_compound' || bClass === 'supported_compound') return 36;
+  return 32;
+}
+
+function getRecentMedianWeightKg(exerciseId: string, logs: WorkoutLog[] | undefined): number | null {
+  if (!logs || logs.length === 0) return null;
+  const cutoffMs = Date.now() - 90 * 24 * 60 * 60 * 1000;
+  const weights: number[] = [];
+  for (const log of logs) {
+    if (log.exerciseId !== exerciseId || log.isBodyweight || !log.weight || log.weight <= 0) continue;
+    const t = Date.parse(log.timestamp || log.date);
+    if (Number.isFinite(t) && t < cutoffMs) continue;
+    const kg = log.unit === 'lbs' ? log.weight / 2.20462 : log.weight;
+    if (Number.isFinite(kg) && kg > 0) weights.push(kg);
+  }
+  if (weights.length === 0) return null;
+  weights.sort((a, b) => a - b);
+  const mid = Math.floor(weights.length / 2);
+  return weights.length % 2 === 0 ? (weights[mid - 1] + weights[mid]) / 2 : weights[mid];
+}
+
+function getFallbackWorkingWeightKg(
+  ex: Exercise | undefined,
+  bClass: BiomechClass,
+  weightKg: number,
+  level: GuideLevel | undefined
+): number {
+  if (!ex || ex.isBodyweight || ex.equipment === 'bodyweight' || ex.equipment === 'pullup-bar' || ex.equipment === 'chair-bench') {
+    return 0;
+  }
+  const lvlMult = level === 'advanced' ? 1.35 : level === 'intermediate' ? 1.0 : 0.65;
+  if (bClass === 'standing_heavy_compound') return weightKg * 0.55 * lvlMult;
+  if (bClass === 'supported_compound') return weightKg * 0.45 * lvlMult;
+  if (bClass === 'loaded_carry') return weightKg * 0.30 * lvlMult;
+  if (bClass === 'standing_isolation' || bClass === 'seated_isolation') return weightKg * 0.14 * lvlMult;
+  return 0;
+}
+
+// ============================================================
+// Layer A — Personalized RMR (Katch-McArdle / Mifflin-St Jeor)
+// ============================================================
+export function computeRmrDetails(profile: BodyProfile): {
+  rmrDay: number;
+  formulaUsed: CalorieFormulaUsed;
+  confidenceLabel: string;
+  spreadPct: number;
+} {
+  const W = profile.weightKg ?? DEFAULT_REFERENCE_WEIGHT_KG;
+  const H = profile.heightCm ?? DEFAULT_REFERENCE_HEIGHT_CM;
+  const A = profile.age ?? DEFAULT_REFERENCE_AGE;
+  const bf = profile.bodyFatPct;
+
+  if (profile.weightKg != null && bf != null && bf >= 5 && bf <= 55) {
+    const leanMassKg = W * (1 - bf / 100);
+    return {
+      rmrDay: Math.round(370 + 21.6 * leanMassKg),
+      formulaUsed: 'katch-mcardle',
+      confidenceLabel: 'High · Katch-McArdle (±12%)',
+      spreadPct: 0.12,
+    };
+  }
+
+  if (profile.weightKg != null && profile.heightCm != null && profile.age != null) {
+    const sexOffset = profile.sex === 'male' ? 5 : profile.sex === 'female' ? -161 : -78;
+    return {
+      rmrDay: Math.round(10 * W + 6.25 * H - 5 * A + sexOffset),
+      formulaUsed: 'mifflin-st-jeor',
+      confidenceLabel: 'Personalized · Mifflin-St Jeor (±15%)',
+      spreadPct: 0.15,
+    };
+  }
+
+  if (profile.weightKg != null) {
+    return {
+      rmrDay: Math.round(24 * W),
+      formulaUsed: 'weight-basic',
+      confidenceLabel: 'Basic · Weight only (±20%)',
+      spreadPct: 0.20,
+    };
+  }
+
+  return {
+    rmrDay: Math.round(24 * DEFAULT_REFERENCE_WEIGHT_KG),
+    formulaUsed: 'default-70kg',
+    confidenceLabel: 'Estimate · 70 kg avg (±22%)',
+    spreadPct: 0.22,
+  };
 }
 
 /**
- * Optional Mifflin-St Jeor daily resting BMR (kcal/day) when age & sex are entered.
+ * Resting daily BMR/RMR (kcal/day) using best available formula.
  */
 export function computeBmr(profile: BodyProfile): number | null {
-  if (
-    profile.weightKg === null ||
-    profile.heightCm === null ||
-    profile.age == null ||
-    !profile.sex
-  ) {
-    return null;
+  if (profile.weightKg === null) return null;
+  if (profile.bodyFatPct != null && profile.bodyFatPct >= 5 && profile.bodyFatPct <= 55) {
+    return computeRmrDetails(profile).rmrDay;
   }
-  const base = 10 * profile.weightKg + 6.25 * profile.heightCm - 5 * profile.age;
-  return Math.round(profile.sex === 'male' ? base + 5 : base - 161);
+  if (profile.heightCm !== null && profile.age != null) {
+    return computeRmrDetails(profile).rmrDay;
+  }
+  return null;
 }
 
-/**
- * Computes BMI value and neutral label when weight & height are provided.
- */
 export function computeBmi(profile: BodyProfile): { value: number; label: string } | null {
   if (profile.weightKg === null || profile.heightCm === null || profile.heightCm <= 0) {
     return null;
   }
   const hM = profile.heightCm / 100;
-  const raw = profile.weightKg / (hM * hM);
-  const value = Math.round(raw * 10) / 10;
+  const value = Math.round((profile.weightKg / (hM * hM)) * 10) / 10;
   let label = 'Healthy range';
   if (value < 18.5) label = 'Underweight range';
   else if (value < 25) label = 'Healthy range';
@@ -307,24 +406,50 @@ export function computeBmi(profile: BodyProfile): { value: number; label: string
   return { value, label };
 }
 
-function getBmrScaleFactor(profile: BodyProfile): number {
-  const bmr = computeBmr(profile);
-  if (bmr === null || profile.weightKg === null) return 1.0;
-  // Standard reference BMR for a 70 kg adult (~1650 kcal) scaled by weight ratio
-  const expectedRef = 1650 * (profile.weightKg / DEFAULT_REFERENCE_WEIGHT_KG);
-  if (expectedRef <= 0) return 1.0;
-  return clamp(bmr / expectedRef, 0.85, 1.15);
+function getPaceMultiplier(pace: WorkoutPace | undefined): number {
+  if (pace === 'easy') return 0.90;
+  if (pace === 'hard') return 1.12;
+  return 1.00;
 }
 
-function getMetPair(intensity: GuideIntensity | undefined): { activeMET: number; restMET: number } {
-  if (intensity === 'high') return { activeMET: 9.2, restMET: 2.3 };
-  if (intensity === 'low') return { activeMET: 6.2, restMET: 1.9 };
-  return { activeMET: 7.8, restMET: 2.1 };
+function getEffortMultiplier(
+  item: SummaryExerciseInput,
+  intensity: GuideIntensity | undefined,
+  focus: GuideFocus | undefined,
+  level: GuideLevel | undefined
+): number {
+  if (item.isFinisher || item.setTags?.includes('top')) return 1.10;
+  if (item.rir && /0\s*[–-]\s*1/.test(item.rir)) return 1.10;
+  if (focus === 'strength' && intensity === 'high') return 1.10;
+  if (intensity === 'low' || (level === 'beginner' && intensity !== 'high')) return 0.88;
+  return 1.00;
 }
 
 /**
- * Pure deterministic workout calorie burn, duration, set, and rest estimator.
- * Never double-counts trailing rest after the final set (N total sets => N - 1 rest intervals).
+ * Layer C — Exponential Post-Set VO2 Recovery Decay (tau = 48s).
+ */
+function calcRecoveryNetKcal(activeMET: number, restSec: number, stdRestKcalPerMin: number): number {
+  if (restSec <= 0) return 0;
+  const peakRecoveryNet = Math.max(0, activeMET - 1.0) * 0.28;
+  const tau = 48;
+  const baselineRestNet = 0.25;
+  const avgRecoveryNetMET =
+    baselineRestNet + peakRecoveryNet * ((tau * (1 - Math.exp(-restSec / tau))) / restSec);
+  return avgRecoveryNetMET * stdRestKcalPerMin * (restSec / 60);
+}
+
+/**
+ * Layer D — Mechanical Lifted-Load Work (weighted resistance sets only; BW = 0).
+ */
+function calcMechanicalKcal(loadKg: number, heightCm: number, romFactor: number, reps: number): number {
+  if (loadKg <= 0 || reps <= 0) return 0;
+  const d = romFactor * (heightCm / 100);
+  const mechanicalJ = loadKg * 9.81 * d * reps * 1.35;
+  return clamp(mechanicalJ / 0.23 / 4184, 0, 16);
+}
+
+/**
+ * Pure deterministic 5-layer physiological workout calorie burn estimator.
  */
 export function calculateWorkoutSummary(
   items: SummaryExerciseInput[],
@@ -338,49 +463,94 @@ export function calculateWorkoutSummary(
     heightUnit: 'cm',
     age: null,
     sex: null,
+    bodyFatPct: null,
   };
   const isUsingDefaultWeight = safeProfile.weightKg === null;
   const weightUsedKg = safeProfile.weightKg ?? DEFAULT_REFERENCE_WEIGHT_KG;
-  const bmrFactor = getBmrScaleFactor(safeProfile);
-  const { activeMET, restMET } = getMetPair(context.intensity);
+  const heightUsedCm = safeProfile.heightCm ?? DEFAULT_REFERENCE_HEIGHT_CM;
+  const rmr = computeRmrDetails(safeProfile);
+  const rmrKcalPerMin = rmr.rmrDay / 1440;
+  const stdRestKcalPerMin = (3.5 * weightUsedKg) / 200;
+  const paceMult = getPaceMultiplier(context.pace);
 
   const validItems = items.filter((it) => it && it.sets > 0);
   const exerciseCount = validItems.length;
 
-  // Dedicated exact Cardio Circuit MET estimator for Fat Loss mode (20 / 40 / 60 min)
+  // === FAT LOSS TIMED CIRCUIT PATH ===
   if (context.focus === 'fat_loss' && context.circuitMeta) {
     const cm = context.circuitMeta;
-    const totalWorkSec = exerciseCount * cm.rounds * cm.workSec;
-    const intraRestSec = Math.max(0, exerciseCount - 1) * cm.rounds * cm.restSec;
-    const betweenRoundsSec = Math.max(0, cm.rounds - 1) * cm.roundBreakSec;
+    const rounds = cm.rounds;
+    const totalWorkSec = exerciseCount * rounds * cm.workSec;
+    const intraRestSec = Math.max(0, exerciseCount - 1) * rounds * cm.restSec;
+    const betweenRoundsSec = Math.max(0, rounds - 1) * cm.roundBreakSec;
     const totalRestSec = intraRestSec + betweenRoundsSec;
-    const warmCoolSec = cm.warmupSec + cm.cooldownSec;
-    const totalActiveSec = totalWorkSec + warmCoolSec;
+    const warmupSec = cm.warmupSec;
+    const cooldownSec = cm.cooldownSec;
+    const warmCoolSec = warmupSec + cooldownSec;
     const totalDurationSec = totalWorkSec + totalRestSec + warmCoolSec;
 
-    const cardioMets =
-      context.intensity === 'low'
-        ? { activeMET: 4.0, restMET: 1.9, wcMET: 2.8 }
-        : context.intensity === 'high'
-        ? { activeMET: 8.6, restMET: 2.6, wcMET: 3.2 }
-        : { activeMET: 6.4, restMET: 2.2, wcMET: 3.0 };
+    let activeNetKcal = 0;
+    let weightedMetSec = 0;
 
-    const kcalFactor = (3.5 * weightUsedKg) / 200;
-    const rawCalories =
-      ((totalWorkSec / 60) * cardioMets.activeMET +
-        (totalRestSec / 60) * cardioMets.restMET +
-        (warmCoolSec / 60) * cardioMets.wcMET) *
-      kcalFactor *
-      bmrFactor;
+    validItems.forEach((item) => {
+      const ex = context.exerciseMap?.get(item.exerciseId);
+      const bClass = classifyBiomech(item.exerciseId, ex, context.intensity);
+      const baseMET = BIOMECH_MET[bClass];
+      const intensityScale =
+        context.intensity === 'low' ? 0.90 : context.intensity === 'high' ? 1.08 : 1.0;
+      const effMET = baseMET * intensityScale * paceMult;
+      const workSec = item.workSeconds ?? cm.workSec;
+      const itemSec = rounds * workSec;
+      activeNetKcal += Math.max(0, effMET - 1.0) * stdRestKcalPerMin * (itemSec / 60);
+      weightedMetSec += effMET * itemSec;
+    });
+
+    const meanActiveMET = totalWorkSec > 0 ? weightedMetSec / totalWorkSec : 5.5;
+    // Post-set VO2 decay during intra-round rest + round water breaks
+    const avgIntraRest = Math.max(0, exerciseCount - 1) * rounds;
+    for (let i = 0; i < avgIntraRest; i++) {
+      activeNetKcal += calcRecoveryNetKcal(meanActiveMET, cm.restSec, stdRestKcalPerMin);
+    }
+    for (let r = 0; r < Math.max(0, rounds - 1); r++) {
+      activeNetKcal += calcRecoveryNetKcal(meanActiveMET, cm.roundBreakSec, stdRestKcalPerMin);
+    }
+
+    // Warm-up / Cool-down net activity (2.8 - 3.2 MET)
+    const wcMET = context.intensity === 'high' ? 3.2 : context.intensity === 'low' ? 2.6 : 2.9;
+    activeNetKcal += Math.max(0, wcMET - 1.0) * stdRestKcalPerMin * (warmCoolSec / 60);
+
+    const restingBaselineCalories = Math.round(rmrKcalPerMin * (totalDurationSec / 60));
+    const activeNetCalories = Math.max(0, Math.round(activeNetKcal));
+    const totalCalories = activeNetCalories + restingBaselineCalories;
+
+    const baseEpoc = context.intensity === 'low' ? 0.03 : context.intensity === 'high' ? 0.10 : 0.06;
+    const durScale = clamp((totalDurationSec / 60) / 45, 0.75, 1.2);
+    const epocFactor = clamp(baseEpoc * durScale, 0.02, 0.12);
+    const epocCalories = Math.round(activeNetCalories * epocFactor);
+
+    const minTotalCalories = Math.max(0, Math.round(totalCalories * (1 - rmr.spreadPct)));
+    const maxTotalCalories = Math.max(0, Math.round(totalCalories * (1 + rmr.spreadPct)));
 
     return {
-      avgCalories: Math.max(0, Math.round(rawCalories)),
-      minCalories: Math.max(0, Math.round(rawCalories * 0.85)),
-      maxCalories: Math.max(0, Math.round(rawCalories * 1.15)),
-      totalSets: exerciseCount * cm.rounds,
+      totalCalories,
+      activeNetCalories,
+      restingBaselineCalories,
+      epocCalories,
+      minTotalCalories,
+      maxTotalCalories,
+      avgMET: Math.round(meanActiveMET * 10) / 10,
+      confidenceLabel: rmr.confidenceLabel,
+      formulaUsed: rmr.formulaUsed,
+      usedLoggedWeightsCount: 0,
+      avgCalories: totalCalories,
+      minCalories: minTotalCalories,
+      maxCalories: maxTotalCalories,
+      totalSets: exerciseCount * rounds,
       exerciseCount,
-      rounds: cm.rounds,
-      totalActiveSec,
+      rounds,
+      warmupSec,
+      cooldownSec,
+      totalActiveSec: totalWorkSec + warmCoolSec,
       totalRestSec,
       totalDurationSec,
       totalActiveMin: Math.round(totalWorkSec / 60),
@@ -388,68 +558,143 @@ export function calculateWorkoutSummary(
       totalDurationMin: Math.round(totalDurationSec / 60),
       weightUsedKg,
       isUsingDefaultWeight,
-      bmrFactor,
+      bmrFactor: 1,
     };
   }
 
+  // === RESISTANCE / GUIDE / PLAN / COMPLETED SESSION PATH ===
   let totalSets = 0;
   let totalActiveSec = 0;
   let totalRestSec = 0;
-  let weightedActiveMetMin = 0;
+  let activeNetKcal = 0;
+  let weightedMetSec = 0;
+  let usedLoggedWeightsCount = 0;
+  let hasHeavyCompound = false;
 
   validItems.forEach((item, idx) => {
     const sets = Math.max(1, Math.round(item.sets));
     const ex = context.exerciseMap?.get(item.exerciseId);
-    const kind = classifyMovement(item, ex);
+    const label = item.name ?? ex?.name ?? item.exerciseId;
+    const bClass = classifyBiomech(item.exerciseId, ex, context.intensity);
+    if (bClass === 'standing_heavy_compound') hasHeavyCompound = true;
+
+    const effortMult = getEffortMultiplier(item, context.intensity, context.focus, context.level);
+    const effectiveMET = BIOMECH_MET[bClass] * effortMult * paceMult;
+
     const restSec =
       typeof item.restSeconds === 'number' && Number.isFinite(item.restSeconds) && item.restSeconds > 0
         ? Math.round(item.restSeconds)
-        : getDefaultRestSec(item.exerciseId, kind, item.isFinisher);
-    const activePerSet = getActiveSecPerSet(item, kind, item.name ?? ex?.name);
+        : getDefaultRestSec(bClass, item.isFinisher);
+
+    const isUnilateral = UNILATERAL_IDS.has(item.exerciseId);
+    const baseSecPerSet = getActiveSecPerSet(item, bClass);
+    const activePerSet = isUnilateral ? Math.round(baseSecPerSet * 1.45) : baseSecPerSet;
     const itemActiveSec = sets * activePerSet;
 
     totalSets += sets;
     totalActiveSec += itemActiveSec;
-    weightedActiveMetMin += (itemActiveSec / 60) * getExerciseActiveMet(item.exerciseId, activeMET);
+    weightedMetSec += effectiveMET * itemActiveSec;
 
-    // Intra-exercise rest between sets of this exercise
+    // Net metabolic expenditure for active time
+    activeNetKcal += Math.max(0, effectiveMET - 1.0) * stdRestKcalPerMin * (itemActiveSec / 60);
+
+    // Layer D — Actual Mechanical Lifted-Load Work (weighted sets only; BW = 0)
+    const isBw = Boolean(
+      ex?.isBodyweight ||
+        ex?.equipment === 'bodyweight' ||
+        ex?.equipment === 'pullup-bar' ||
+        ex?.equipment === 'chair-bench'
+    );
+    if (!isBw) {
+      const rom = getRomFactor(item.exerciseId, label);
+      if (item.loggedSets && item.loggedSets.length > 0) {
+        let countedAny = false;
+        for (const s of item.loggedSets) {
+          if (s.weightKg && s.weightKg > 0 && s.reps && s.reps > 0) {
+            activeNetKcal += calcMechanicalKcal(s.weightKg, heightUsedCm, rom, s.reps);
+            countedAny = true;
+          }
+        }
+        if (countedAny) usedLoggedWeightsCount += 1;
+      } else {
+        const medianKg = getRecentMedianWeightKg(item.exerciseId, context.logs);
+        const avgReps = parseAverageReps(item.repsText, item.setBreakdown) ?? 10;
+        const loadKg =
+          medianKg !== null
+            ? medianKg
+            : getFallbackWorkingWeightKg(ex, bClass, weightUsedKg, context.level);
+        if (medianKg !== null) usedLoggedWeightsCount += 1;
+        if (loadKg > 0) {
+          activeNetKcal += calcMechanicalKcal(loadKg, heightUsedCm, rom, avgReps) * sets * 0.55;
+        }
+      }
+    }
+
+    // Layer C — Post-set VO2 decay during intra-exercise rests + transition rest
     if (sets > 1) {
       totalRestSec += (sets - 1) * restSec;
+      activeNetKcal += calcRecoveryNetKcal(effectiveMET, restSec, stdRestKcalPerMin) * (sets - 1);
     }
-    // Single transition rest to the next exercise (NEVER after the very last exercise)
     if (idx < validItems.length - 1) {
       totalRestSec += restSec;
+      activeNetKcal += calcRecoveryNetKcal(effectiveMET, restSec, stdRestKcalPerMin);
     }
   });
 
-  const totalDurationSec = totalActiveSec + totalRestSec;
-  const totalActiveMin = totalActiveSec / 60;
-  const totalRestMin = totalRestSec / 60;
-  const totalDurationMin = totalDurationSec / 60;
+  // If completed session reports actual elapsed wall duration, use it for resting baseline
+  const computedDurationSec = totalActiveSec + totalRestSec;
+  const totalDurationSec =
+    typeof context.actualDurationSec === 'number' && context.actualDurationSec > totalActiveSec
+      ? Math.round(context.actualDurationSec)
+      : computedDurationSec;
+  const effectiveRestSec = Math.max(totalRestSec, totalDurationSec - totalActiveSec);
 
-  // ACSM MET formula: kcal = MET * 3.5 * weightKg / 200 * minutes
-  const kcalFactor = (3.5 * weightUsedKg) / 200;
-  const rawCalories = (weightedActiveMetMin + restMET * totalRestMin) * kcalFactor * bmrFactor;
+  const avgMET = totalActiveSec > 0 ? weightedMetSec / totalActiveSec : 5.5;
+  const restingBaselineCalories = Math.round(rmrKcalPerMin * (totalDurationSec / 60));
+  const activeNetCalories = Math.max(0, Math.round(activeNetKcal));
+  const totalCalories = activeNetCalories + restingBaselineCalories;
 
-  const avgCalories = Math.max(0, Math.round(rawCalories));
-  const minCalories = Math.max(0, Math.round(rawCalories * 0.85));
-  const maxCalories = Math.max(0, Math.round(rawCalories * 1.15));
+  // Layer E — Separate EPOC afterburn
+  const baseEpoc =
+    context.intensity === 'high' || (hasHeavyCompound && context.focus === 'strength')
+      ? 0.10
+      : context.intensity === 'low'
+      ? 0.03
+      : 0.06;
+  const durScale = clamp((totalDurationSec / 60) / 45, 0.75, 1.2);
+  const epocFactor = clamp(baseEpoc * durScale, 0.02, 0.12);
+  const epocCalories = Math.round(activeNetCalories * epocFactor);
+
+  const minTotalCalories = Math.max(0, Math.round(totalCalories * (1 - rmr.spreadPct)));
+  const maxTotalCalories = Math.max(0, Math.round(totalCalories * (1 + rmr.spreadPct)));
 
   return {
-    avgCalories,
-    minCalories,
-    maxCalories,
+    totalCalories,
+    activeNetCalories,
+    restingBaselineCalories,
+    epocCalories,
+    minTotalCalories,
+    maxTotalCalories,
+    avgMET: Math.round(avgMET * 10) / 10,
+    confidenceLabel: rmr.confidenceLabel,
+    formulaUsed: rmr.formulaUsed,
+    usedLoggedWeightsCount,
+    avgCalories: totalCalories,
+    minCalories: minTotalCalories,
+    maxCalories: maxTotalCalories,
     totalSets,
     exerciseCount,
+    warmupSec: 0,
+    cooldownSec: 0,
     totalActiveSec,
-    totalRestSec,
+    totalRestSec: effectiveRestSec,
     totalDurationSec,
-    totalActiveMin: Math.round(totalActiveMin),
-    totalRestMin: Math.round(totalRestMin),
-    totalDurationMin: Math.round(totalDurationMin),
+    totalActiveMin: Math.round(totalActiveSec / 60),
+    totalRestMin: Math.round(effectiveRestSec / 60),
+    totalDurationMin: Math.round(totalDurationSec / 60),
     weightUsedKg,
     isUsingDefaultWeight,
-    bmrFactor,
+    bmrFactor: 1,
   };
 }
 
@@ -466,6 +711,9 @@ export function guideEntriesToSummaryInputs(
       repsText: e.reps,
       setBreakdown: e.setBreakdown,
       restSeconds: e.restSeconds,
+      workSeconds: e.workSeconds,
+      setTags: e.setTags,
+      rir: e.rir,
       movementRole: ex?.movementRole,
     };
   });
@@ -488,6 +736,37 @@ export function planExercisesToSummaryInputs(
   });
 }
 
+export function sessionToSummaryInputs(
+  session: WorkoutSession,
+  exerciseMap?: Map<string, Exercise>
+): SummaryExerciseInput[] {
+  return session.exercises
+    .map((row) => {
+      const doneSets = row.sets.filter((s) => s.completed);
+      if (doneSets.length === 0) return null;
+      const ex = exerciseMap?.get(row.exerciseId);
+      const avgReps =
+        doneSets.reduce((acc, s) => acc + (s.reps ?? 10), 0) / Math.max(1, doneSets.length);
+      return {
+        exerciseId: row.exerciseId,
+        name: row.name,
+        sets: doneSets.length,
+        repsText: `${Math.round(avgReps)} reps`,
+        movementRole: ex?.movementRole,
+        loggedSets: doneSets.map((s) => ({
+          weightKg:
+            s.weight && s.weight > 0
+              ? s.weightUnit === 'lbs'
+                ? s.weight / 2.20462
+                : s.weight
+              : null,
+          reps: s.reps ?? null,
+        })),
+      } as SummaryExerciseInput;
+    })
+    .filter((x): x is SummaryExerciseInput => x !== null);
+}
+
 export function formatDurationCompact(totalMinutes: number): string {
   const mins = Math.max(1, Math.round(totalMinutes));
   if (mins < 60) return `~${mins} min`;
@@ -503,4 +782,15 @@ export function formatWeightForProfile(profile: BodyProfile): string | null {
     return `${lb} lb`;
   }
   return `${Number.isInteger(profile.weightKg) ? profile.weightKg : profile.weightKg.toFixed(1)} kg`;
+}
+
+export function formatHeightForProfile(profile: BodyProfile): string | null {
+  if (profile.heightCm === null) return null;
+  if (profile.heightUnit === 'ft_in') {
+    const totalIn = Math.round(profile.heightCm / 2.54);
+    const ft = Math.floor(totalIn / 12);
+    const inches = totalIn % 12;
+    return `${ft}'${inches}"`;
+  }
+  return `${Math.round(profile.heightCm)} cm`;
 }

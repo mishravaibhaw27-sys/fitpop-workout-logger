@@ -1,6 +1,6 @@
-import { X } from 'lucide-react';
 import type { BodyProfile, ThemeMode } from '../types/workout';
 import { AccessibleOverlay } from './AccessibleOverlay';
+import { BackButton } from './BackButton';
 import { BodyProfilePanel } from './BodyProfilePanel';
 
 interface BodyProfileSheetProps {
@@ -42,22 +42,16 @@ export function BodyProfileSheet({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <h2 id="body-profile-sheet-title" className="font-display text-[20px] font-bold leading-tight">
+          <BackButton onClick={onClose} ariaLabel="Back from body profile" />
+          <div className="text-center flex-1 min-w-0">
+            <h2 id="body-profile-sheet-title" className="font-display text-[19px] font-bold leading-tight truncate">
               Body Profile
             </h2>
-            <p className="text-[12px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+            <p className="text-[11px] font-medium truncate" style={{ color: 'var(--text-secondary)' }}>
               Updates your calorie estimate live
             </p>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-9 h-9 rounded-full surface-soft flex items-center justify-center tap-bounce shrink-0"
-            aria-label="Close body profile"
-          >
-            <X className="w-4 h-4" />
-          </button>
+          <div className="min-w-[44px]" aria-hidden="true" />
         </div>
 
         <BodyProfilePanel

@@ -138,6 +138,121 @@ export function AccessibleOverlay({
 
   const isTopmost = isOpen && (topId === null || topId === overlayId);
 
+  // Lightweight iOS-style left-edge swipe-back (activates strictly inside left 24px edge)
+  const edgePointerIdRef = useRef<number | null>(null);
+  const edgeCapturedRef = useRef(false);
+  const edgeStartXRef = useRef(0);
+  const edgeStartYRef = useRef(0);
+  const edgeLastXRef = useRef(0);
+  const edgeLastTimeRef = useRef(0);
+  const edgeVelXRef = useRef(0);
+
+  const getSwipeTarget = (): HTMLElement | null => {
+    const root = wrapperRef.current;
+    if (!root) return null;
+    if (bare) {
+      return root.firstElementChild instanceof HTMLElement ? root.firstElementChild : root;
+    }
+    return root.firstElementChild instanceof HTMLElement ? root.firstElementChild : root;
+  };
+
+  const resetEdgeTarget = (el: HTMLElement | null) => {
+    if (!el) return;
+    el.style.transition = 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1)';
+    el.style.transform = 'translate3d(0, 0, 0)';
+    window.setTimeout(() => {
+      if (el.style.transform === 'translate3d(0px, 0px, 0px)' || el.style.transform === 'translate3d(0, 0, 0)') {
+        el.style.transform = '';
+        el.style.transition = '';
+      }
+    }, 220);
+  };
+
+  const handleEdgePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isTopmost || !dismissible || !closeOnBack || bare) return;
+    if (e.clientX > 24 || edgePointerIdRef.current !== null) return;
+    const t = e.target as HTMLElement | null;
+    if (t && t.closest('input[type="range"], input, textarea, select')) return;
+    edgePointerIdRef.current = e.pointerId;
+    edgeCapturedRef.current = false;
+    edgeStartXRef.current = e.clientX;
+    edgeStartYRef.current = e.clientY;
+    edgeLastXRef.current = e.clientX;
+    edgeLastTimeRef.current = e.timeStamp;
+    edgeVelXRef.current = 0;
+  };
+
+  const handleEdgePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (edgePointerIdRef.current !== e.pointerId) return;
+    const dx = e.clientX - edgeStartXRef.current;
+    const dy = e.clientY - edgeStartYRef.current;
+    const dt = e.timeStamp - edgeLastTimeRef.current;
+    if (dt > 0) {
+      edgeVelXRef.current = (e.clientX - edgeLastXRef.current) / dt;
+      edgeLastXRef.current = e.clientX;
+      edgeLastTimeRef.current = e.timeStamp;
+    }
+
+    if (!edgeCapturedRef.current) {
+      if (dx > 12 && dx > Math.abs(dy) * 1.4) {
+        edgeCapturedRef.current = true;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Safe fallback
+        }
+        const el = getSwipeTarget();
+        if (el) el.style.transition = 'none';
+      } else if (Math.abs(dy) > 14 && Math.abs(dy) >= dx) {
+        edgePointerIdRef.current = null;
+        return;
+      } else {
+        return;
+      }
+    }
+
+    const clamped = Math.max(0, dx);
+    const el = getSwipeTarget();
+    if (el) {
+      el.style.transform = `translate3d(${clamped}px, 0, 0)`;
+    }
+  };
+
+  const handleEdgePointerEnd = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (edgePointerIdRef.current !== e.pointerId) return;
+    edgePointerIdRef.current = null;
+    const wasCaptured = edgeCapturedRef.current;
+    edgeCapturedRef.current = false;
+
+    if (wasCaptured) {
+      try {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      } catch {
+        // Safe fallback
+      }
+    } else {
+      return;
+    }
+
+    const dx = e.clientX - edgeStartXRef.current;
+    const shouldBack = dx >= 65 || (dx >= 32 && edgeVelXRef.current > 0.45);
+    const el = getSwipeTarget();
+
+    if (shouldBack) {
+      if (el) {
+        el.style.transform = '';
+        el.style.transition = '';
+      }
+      if (onBackRef.current && onBackRef.current()) {
+        return;
+      }
+      onCloseRef.current();
+      return;
+    }
+
+    resetEdgeTarget(el);
+  };
+
   // Apply inert + aria-hidden to lower stacked overlays so TalkBack reads ONLY the topmost
   useEffect(() => {
     const el = wrapperRef.current;
@@ -208,6 +323,10 @@ export function AccessibleOverlay({
       aria-describedby={ariaDescribedBy}
       tabIndex={-1}
       style={backdropStyle}
+      onPointerDown={handleEdgePointerDown}
+      onPointerMove={handleEdgePointerMove}
+      onPointerUp={handleEdgePointerEnd}
+      onPointerCancel={handleEdgePointerEnd}
       onClick={(e) => {
         if (dismissible && e.target === e.currentTarget) {
           onCloseRef.current();

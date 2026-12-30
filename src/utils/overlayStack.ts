@@ -278,3 +278,39 @@ export function unregisterOverlay(id: string): void {
 
   emit();
 }
+
+/**
+ * Registers a non-overlay in-tab sub-view (e.g. Guide result / Saved detail) on the SAME
+ * History API `backStack` so hardware Back & OS edge-swipe step back cleanly without closing the app.
+ */
+export function registerBackHandler(id: string, onBack: () => void): void {
+  initOverlayStack();
+  const existing = backStack.find((b) => b.id === id);
+  if (existing) {
+    existing.onClose = onBack;
+    return;
+  }
+
+  const entryId = `bk_${++seq}`;
+  backStack.push({
+    id,
+    entryId,
+    onClose: onBack,
+    dismissible: true,
+    closedViaPop: false,
+  });
+  const nextDepth = backStack.length;
+  if (nextDepth > trackedDepth) {
+    trackedDepth = nextDepth;
+    pushHistoryForEntry(entryId, nextDepth);
+  }
+}
+
+export function unregisterBackHandler(id: string): void {
+  const bIdx = backStack.findIndex((b) => b.id === id);
+  if (bIdx < 0) return;
+  const [removed] = backStack.splice(bIdx, 1);
+  if (!removed.closedViaPop) {
+    scheduleHistoryReconcile();
+  }
+}

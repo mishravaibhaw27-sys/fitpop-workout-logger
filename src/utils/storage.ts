@@ -291,6 +291,7 @@ export function saveActiveRoutineIdSync(id: string): void {
    Body Profile Storage (weight, height, optional age/sex)
    ========================================================= */
 export const BODY_PROFILE_KEY = 'userBodyProfile_v1';
+export const ONBOARDING_PROFILE_DONE_KEY = 'onboardingProfileDone_v2';
 
 export const DEFAULT_BODY_PROFILE: BodyProfile = {
   weightKg: null,
@@ -299,7 +300,37 @@ export const DEFAULT_BODY_PROFILE: BodyProfile = {
   heightUnit: 'cm',
   age: null,
   sex: null,
+  bodyFatPct: null,
 };
+
+export function hasCoreBodyProfile(profile: BodyProfile | null | undefined): boolean {
+  if (!profile) return false;
+  return profile.weightKg != null && profile.heightCm != null && profile.age != null;
+}
+
+export function getMissingCoreProfileFields(profile: BodyProfile | null | undefined): string[] {
+  const missing: string[] = [];
+  if (!profile || profile.age == null) missing.push('Age');
+  if (!profile || profile.weightKg == null) missing.push('Weight');
+  if (!profile || profile.heightCm == null) missing.push('Height');
+  return missing;
+}
+
+export function isOnboardingDoneV2(): boolean {
+  try {
+    return localStorage.getItem(ONBOARDING_PROFILE_DONE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markOnboardingDoneV2(): void {
+  try {
+    localStorage.setItem(ONBOARDING_PROFILE_DONE_KEY, '1');
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function normalizeBodyProfile(raw: unknown): BodyProfile {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_BODY_PROFILE };
@@ -324,7 +355,12 @@ export function normalizeBodyProfile(raw: unknown): BodyProfile {
 
   const sex = obj.sex === 'male' || obj.sex === 'female' ? obj.sex : null;
 
-  return { weightKg, weightUnit, heightCm, heightUnit, age, sex };
+  const rawBf =
+    typeof obj.bodyFatPct === 'number' && Number.isFinite(obj.bodyFatPct) ? obj.bodyFatPct : null;
+  const bodyFatPct =
+    rawBf !== null && rawBf >= 5 && rawBf <= 55 ? Math.round(rawBf * 10) / 10 : null;
+
+  return { weightKg, weightUnit, heightCm, heightUnit, age, sex, bodyFatPct };
 }
 
 export function loadBodyProfileSync(): BodyProfile {
@@ -344,7 +380,8 @@ export function saveBodyProfileSync(profile: BodyProfile): void {
       normalized.weightKg === null &&
       normalized.heightCm === null &&
       normalized.age === null &&
-      normalized.sex === null
+      normalized.sex === null &&
+      normalized.bodyFatPct === null
     ) {
       localStorage.removeItem(BODY_PROFILE_KEY);
     } else {

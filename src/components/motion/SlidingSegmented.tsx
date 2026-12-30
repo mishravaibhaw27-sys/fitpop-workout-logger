@@ -2,6 +2,7 @@ export interface SlidingOption<T extends string> {
   id: T;
   label: string;
   domId?: string;
+  showDot?: boolean;
 }
 
 interface SlidingSegmentedProps<T extends string> {
@@ -62,13 +63,24 @@ export function SlidingSegmented<T extends string>({
               role="tab"
               aria-selected={active}
               onClick={() => onChange(opt.id)}
-              className={`relative z-10 ${heightClassName} rounded-full ${textClassName} font-semibold truncate px-2`}
+              className={`relative z-10 ${heightClassName} rounded-full ${textClassName} font-semibold truncate px-2 inline-flex items-center justify-center gap-1.5`}
               style={{
                 color: active ? 'var(--text-primary)' : 'var(--text-secondary)',
                 transition: 'color 140ms ease-out',
               }}
             >
-              {opt.label}
+              <span>{opt.label}</span>
+              {opt.showDot && (
+                <span
+                  aria-hidden="true"
+                  className="shrink-0 rounded-full"
+                  style={{
+                    width: '7px',
+                    height: '7px',
+                    backgroundColor: '#FF3B30',
+                  }}
+                />
+              )}
             </button>
           );
         })}

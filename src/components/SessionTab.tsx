@@ -16,6 +16,7 @@ import {
 import { getMuscleTheme } from '../data/muscleThemes';
 import type {
   ActiveWorkoutSession,
+  BodyProfile,
   Exercise,
   SessionExercise,
   SessionSet,
@@ -32,13 +33,16 @@ import {
 } from '../utils/haptics';
 import { scoreExerciseMatch, smartSortScore } from '../utils/search';
 import { playSoftConfirm, playSoftTick } from '../utils/sound';
+import { calculateWorkoutSummary, sessionToSummaryInputs } from '../utils/workoutSummary';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { AccessibleOverlay } from './AccessibleOverlay';
+import { BackButton } from './BackButton';
 
 interface SessionTabProps {
   exercises: Exercise[];
   sessions: WorkoutSession[];
   activeDraft: ActiveWorkoutSession | null;
+  bodyProfile: BodyProfile;
   theme: ThemeMode;
   defaultUnit: WeightUnit;
   onUpdateDraft: (draft: ActiveWorkoutSession | null, flushNow?: boolean) => void;
@@ -190,6 +194,7 @@ export function SessionTab({
   exercises,
   sessions,
   activeDraft,
+  bodyProfile,
   theme,
   defaultUnit,
   onUpdateDraft,
@@ -199,6 +204,7 @@ export function SessionTab({
   onOpenCustomExercise,
 }: SessionTabProps) {
   const isDark = theme === 'dark';
+  const exerciseMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
   const [subTab, setSubTab] = useState<'live' | 'history'>('live');
   const [titleInput, setTitleInput] = useState('');
 
@@ -979,6 +985,28 @@ export function SessionTab({
                     <span className="px-2.5 py-1 rounded-full surface-soft text-[11.5px] font-bold tabular-nums" style={{ color: 'var(--text-secondary)' }}>
                       {session.summary.totalReps} Reps
                     </span>
+                    {(() => {
+                      const est = calculateWorkoutSummary(
+                        sessionToSummaryInputs(session, exerciseMap),
+                        bodyProfile,
+                        {
+                          exerciseMap,
+                          actualDurationSec: session.durationSeconds,
+                        }
+                      );
+                      if (est.totalCalories <= 0) return null;
+                      return (
+                        <span
+                          className="px-2.5 py-1 rounded-full text-[11.5px] font-bold tabular-nums"
+                          style={{
+                            backgroundColor: isDark ? '#2B1F23' : '#FCEAEA',
+                            color: '#E5484D',
+                          }}
+                        >
+                          ~{est.totalCalories} kcal · ~{est.activeNetCalories} active
+                        </span>
+                      );
+                    })()}
                   </div>
                 </motion.button>
               ))
@@ -1003,16 +1031,10 @@ export function SessionTab({
           style={{ backgroundColor: 'var(--bg-surface-solid)' }}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="flex items-center justify-between mb-3">
-            <h2 id="session-picker-title" className="font-display text-xl font-bold">Add Exercise</h2>
-            <button
-              type="button"
-              onClick={() => setPickerOpen(false)}
-              className="w-9 h-9 rounded-full surface-soft flex items-center justify-center"
-              aria-label="Close exercise picker"
-            >
-              <X className="w-5 h-5" />
-            </button>
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <BackButton onClick={() => setPickerOpen(false)} ariaLabel="Close exercise picker" />
+            <h2 id="session-picker-title" className="font-display text-[18px] font-bold flex-1 text-center">Add Exercise</h2>
+            <div className="min-w-[44px]" aria-hidden="true" />
           </div>
 
           <div className="flex items-center gap-2 surface-soft rounded-2xl px-3 h-[46px] mb-3">
@@ -1174,7 +1196,18 @@ export function SessionTab({
             className="w-full max-w-lg rounded-[30px] max-h-[90dvh] overflow-y-auto overscroll-contain surface-solid p-5 pb-safe space-y-4 m-2"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="text-center space-y-2 pt-1">
+            <div className="-mt-1 -mb-2 flex items-center justify-start">
+              <BackButton
+                onClick={() => {
+                  setCompletedSummary(null);
+                  setSubTab('history');
+                }}
+                label="History"
+                ariaLabel="Close session summary"
+              />
+            </div>
+
+            <div className="text-center space-y-2">
               <motion.div
                 initial={{ scale: 0.5 }}
                 animate={{ scale: 1 }}
@@ -1192,6 +1225,33 @@ export function SessionTab({
                 {formatReadableDate(completedSummary.date)} · {completedSummary.startTimeDisplay} – {completedSummary.endTimeDisplay} ({formatDurationShort(completedSummary.durationSeconds)})
               </p>
             </div>
+
+            {(() => {
+              const est = calculateWorkoutSummary(
+                sessionToSummaryInputs(completedSummary, exerciseMap),
+                bodyProfile,
+                {
+                  exerciseMap,
+                  actualDurationSec: completedSummary.durationSeconds,
+                }
+              );
+              return (
+                <div
+                  className="rounded-2xl p-3 text-center space-y-1"
+                  style={{
+                    backgroundColor: isDark ? '#2B1F23' : '#FCEAEA',
+                    border: `1px solid ${isDark ? '#4F242B' : '#F8D4D5'}`,
+                  }}
+                >
+                  <p className="font-display text-[18px] font-bold tabular-nums" style={{ color: isDark ? '#FFFFFF' : '#14171F' }}>
+                    ~{est.totalCalories} kcal total · ~{est.activeNetCalories} active
+                  </p>
+                  <p className="text-[11px] font-semibold tabular-nums" style={{ color: isDark ? '#FDA4AF' : '#B4232C' }}>
+                    EPOC: +~{est.epocCalories} kcal · {est.confidenceLabel}
+                  </p>
+                </div>
+              );
+            })()}
 
             <div className="grid grid-cols-3 gap-2">
               <div className="surface-soft rounded-2xl p-2.5 text-center">
@@ -1266,6 +1326,14 @@ export function SessionTab({
             className="w-full max-w-lg rounded-[30px] max-h-[90dvh] overflow-y-auto overscroll-contain surface-solid p-5 pb-safe space-y-4 m-2"
             onClick={(e) => e.stopPropagation()}
           >
+            <div className="-mt-1 -mb-1 flex items-center justify-start">
+              <BackButton
+                onClick={() => setSelectedSessionId(null)}
+                label="History"
+                ariaLabel="Close session details"
+              />
+            </div>
+
             <div className="flex items-start justify-between gap-2">
               <div className="flex-1 space-y-1.5">
                 <input
@@ -1295,14 +1363,6 @@ export function SessionTab({
                   </span>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setSelectedSessionId(null)}
-                className="w-9 h-9 rounded-full surface-soft flex items-center justify-center shrink-0"
-                aria-label="Close session details"
-              >
-                <X className="w-5 h-5" />
-              </button>
             </div>
 
             <textarea

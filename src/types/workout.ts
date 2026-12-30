@@ -95,6 +95,7 @@ export interface BodyProfile {
   heightUnit: HeightUnit;
   age?: number | null;
   sex?: 'male' | 'female' | null;
+  bodyFatPct?: number | null;
 }
 
 export interface Exercise {

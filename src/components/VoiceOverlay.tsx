@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Mic, MicOff, Send, Sparkles, X } from 'lucide-react';
+import { Mic, MicOff, Send, Sparkles } from 'lucide-react';
 import type { ThemeMode, VoiceLang } from '../types/workout';
 import { AccessibleOverlay } from './AccessibleOverlay';
+import { BackButton } from './BackButton';
 
 interface SpeechRecognitionInstance {
   lang: string;
@@ -200,28 +201,24 @@ export function VoiceOverlay({
               <div className="w-11 h-1.5 rounded-full bg-slate-300/80 dark:bg-slate-600/80" />
             </div>
 
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="font-display text-xl font-bold flex items-center gap-2">
-                  <Sparkles className="w-5 h-5 text-orange-500" />
-                  Voice Logger
-                </h2>
-                <p className="text-xs font-medium" style={{ color: 'var(--text-muted)' }}>
-                  Hindi, Hinglish & English — offline smart parsing
-                </p>
-              </div>
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.9 }}
+            <div className="flex items-center justify-between gap-2">
+              <BackButton
                 onClick={() => {
                   stopListening();
                   onClose();
                 }}
-                className="w-10 h-10 rounded-full surface-soft flex items-center justify-center"
-                aria-label="Close voice logger"
-              >
-                <X className="w-5 h-5" />
-              </motion.button>
+                ariaLabel="Close voice logger"
+              />
+              <div className="text-center flex-1 min-w-0">
+                <h2 className="font-display text-[18px] font-bold inline-flex items-center gap-1.5 justify-center">
+                  <Sparkles className="w-4.5 h-4.5 text-orange-500" />
+                  Voice Logger
+                </h2>
+                <p className="text-[11px] font-medium truncate" style={{ color: 'var(--text-muted)' }}>
+                  Hindi, Hinglish &amp; English · offline
+                </p>
+              </div>
+              <div className="min-w-[44px]" aria-hidden="true" />
             </div>
 
             {/* Language Toggle */}

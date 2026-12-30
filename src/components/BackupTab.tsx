@@ -286,7 +286,15 @@ export function BackupTab({
             value={subTab}
             ariaLabel="Settings sections"
             options={[
-              { id: 'profile', label: 'Body Profile', domId: 'settings-subtab-profile' },
+              {
+                id: 'profile',
+                label: 'Body Profile',
+                domId: 'settings-subtab-profile',
+                showDot:
+                  bodyProfile.weightKg == null ||
+                  bodyProfile.heightCm == null ||
+                  bodyProfile.age == null,
+              },
               { id: 'backup', label: 'Backup', domId: 'settings-subtab-backup' },
             ]}
             onChange={setSubTab}

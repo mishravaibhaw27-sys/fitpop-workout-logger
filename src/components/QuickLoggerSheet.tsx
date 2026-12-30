@@ -11,7 +11,6 @@ import {
   Plus,
   Search,
   Trophy,
-  X,
 } from 'lucide-react';
 import { getMuscleTheme } from '../data/muscleThemes';
 import type { Exercise, ThemeMode, WeightUnit, WorkoutLog } from '../types/workout';
@@ -20,6 +19,7 @@ import { scoreExerciseMatch, smartSortScore } from '../utils/search';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { SparklineChart } from './SparklineChart';
 import { AccessibleOverlay } from './AccessibleOverlay';
+import { BackButton } from './BackButton';
 
 interface QuickLoggerSheetProps {
   isOpen: boolean;
@@ -383,6 +383,7 @@ export function QuickLoggerSheet({
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="flex items-center gap-1.5 flex-wrap">
+                    <BackButton onClick={onClose} label="Back" ariaLabel="Close logger" />
                     <span
                       className="px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold text-white"
                       style={{ background: mTheme.gradient }}
@@ -428,15 +429,6 @@ export function QuickLoggerSheet({
                       <Pencil className="w-4 h-4" />
                     </button>
                   )}
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.9 }}
-                    onClick={onClose}
-                    className="w-9 h-9 rounded-full surface-soft flex items-center justify-center"
-                    aria-label="Close logger"
-                  >
-                    <X className="w-5 h-5" />
-                  </motion.button>
                 </div>
               </div>
 

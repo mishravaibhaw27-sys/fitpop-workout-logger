@@ -1,8 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Ruler, Scale, Check, Trash2 } from 'lucide-react';
 import type { BodyProfile, HeightUnit, ThemeMode, WeightUnit } from '../types/workout';
-import { DEFAULT_BODY_PROFILE, normalizeBodyProfile } from '../utils/storage';
-import { computeBmi, computeBmr } from '../utils/workoutSummary';
+import {
+  DEFAULT_BODY_PROFILE,
+  getMissingCoreProfileFields,
+  normalizeBodyProfile,
+} from '../utils/storage';
+import { computeBmi, computeRmrDetails } from '../utils/workoutSummary';
 
 interface BodyProfilePanelProps {
   profile: BodyProfile;
@@ -52,17 +56,18 @@ export function BodyProfilePanel({
   const [ftInput, setFtInput] = useState<string>(initialFtIn.ft);
   const [inInput, setInInput] = useState<string>(initialFtIn.inches);
 
-  const [showOptional, setShowOptional] = useState<boolean>(
-    Boolean(profile.age != null || profile.sex)
-  );
   const [ageInput, setAgeInput] = useState<string>(
     profile.age != null ? String(profile.age) : ''
   );
   const [sex, setSex] = useState<'male' | 'female' | null>(profile.sex ?? null);
+  const [showBodyFat, setShowBodyFat] = useState<boolean>(profile.bodyFatPct != null);
+  const [bodyFatInput, setBodyFatInput] = useState<string>(
+    profile.bodyFatPct != null ? String(profile.bodyFatPct) : ''
+  );
   const [error, setError] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState(false);
 
-  // Sync draft when profile changes externally (e.g. backup restore)
+  // Sync draft when profile changes externally (e.g. backup restore or onboarding)
   useEffect(() => {
     setWeightUnit(profile.weightUnit);
     setWeightInput(kgToDisplay(profile.weightKg, profile.weightUnit));
@@ -73,7 +78,11 @@ export function BodyProfilePanel({
     setInInput(fi.inches);
     setAgeInput(profile.age != null ? String(profile.age) : '');
     setSex(profile.sex ?? null);
+    setBodyFatInput(profile.bodyFatPct != null ? String(profile.bodyFatPct) : '');
+    if (profile.bodyFatPct != null) setShowBodyFat(true);
   }, [profile]);
+
+  const missingFields = useMemo(() => getMissingCoreProfileFields(profile), [profile]);
 
   const parsedWeightKg = useMemo((): number | null => {
     const trimmed = weightInput.trim();
@@ -108,6 +117,14 @@ export function BodyProfilePanel({
     return Math.round(n);
   }, [ageInput]);
 
+  const parsedBodyFat = useMemo((): number | null => {
+    const trimmed = bodyFatInput.trim();
+    if (!trimmed) return null;
+    const n = Number(trimmed);
+    if (!Number.isFinite(n) || n <= 0) return NaN;
+    return Math.round(n * 10) / 10;
+  }, [bodyFatInput]);
+
   const previewProfile = useMemo<BodyProfile>(() => {
     const validW =
       parsedWeightKg !== null && !Number.isNaN(parsedWeightKg) && parsedWeightKg >= 25 && parsedWeightKg <= 250
@@ -121,6 +138,10 @@ export function BodyProfilePanel({
       parsedAge !== null && !Number.isNaN(parsedAge) && parsedAge >= 10 && parsedAge <= 110
         ? parsedAge
         : null;
+    const validBf =
+      parsedBodyFat !== null && !Number.isNaN(parsedBodyFat) && parsedBodyFat >= 5 && parsedBodyFat <= 55
+        ? parsedBodyFat
+        : null;
     return {
       weightKg: validW,
       weightUnit,
@@ -128,11 +149,12 @@ export function BodyProfilePanel({
       heightUnit,
       age: validA,
       sex,
+      bodyFatPct: validBf,
     };
-  }, [parsedWeightKg, parsedHeightCm, parsedAge, weightUnit, heightUnit, sex]);
+  }, [parsedWeightKg, parsedHeightCm, parsedAge, parsedBodyFat, weightUnit, heightUnit, sex]);
 
   const bmi = useMemo(() => computeBmi(previewProfile), [previewProfile]);
-  const bmr = useMemo(() => computeBmr(previewProfile), [previewProfile]);
+  const rmr = useMemo(() => computeRmrDetails(previewProfile), [previewProfile]);
 
   const switchWeightUnit = (nextUnit: WeightUnit) => {
     if (nextUnit === weightUnit) return;
@@ -185,6 +207,11 @@ export function BodyProfilePanel({
       return;
     }
 
+    if (parsedBodyFat !== null && (Number.isNaN(parsedBodyFat) || parsedBodyFat < 5 || parsedBodyFat > 55)) {
+      setError('Please enter a valid body fat % between 5 and 55.');
+      return;
+    }
+
     const normalized = normalizeBodyProfile({
       weightKg: parsedWeightKg,
       weightUnit,
@@ -192,6 +219,7 @@ export function BodyProfilePanel({
       heightUnit,
       age: parsedAge,
       sex,
+      bodyFatPct: parsedBodyFat,
     });
     onSave(normalized);
     setJustSaved(true);
@@ -207,6 +235,7 @@ export function BodyProfilePanel({
     setInInput('');
     setAgeInput('');
     setSex(null);
+    setBodyFatInput('');
     onSave({ ...DEFAULT_BODY_PROFILE, weightUnit, heightUnit });
   };
 
@@ -214,10 +243,29 @@ export function BodyProfilePanel({
     profile.weightKg !== null ||
     profile.heightCm !== null ||
     profile.age != null ||
-    profile.sex != null;
+    profile.sex != null ||
+    profile.bodyFatPct != null;
 
   return (
     <form onSubmit={handleSave} className={compact ? 'space-y-3.5' : 'space-y-4'}>
+      {missingFields.length > 0 && (
+        <div
+          className="rounded-[18px] px-3.5 py-2.5 flex items-center gap-2 text-[12px] font-semibold"
+          style={{
+            backgroundColor: isDark ? '#2B161A' : '#FFF1F2',
+            color: isDark ? '#FDA4AF' : '#BE123C',
+            border: `1px solid ${isDark ? '#4F222A' : '#FECDD3'}`,
+          }}
+        >
+          <span
+            aria-hidden="true"
+            className="w-2 h-2 rounded-full shrink-0"
+            style={{ backgroundColor: '#FF3B30' }}
+          />
+          <span>Missing: {missingFields.join(', ')} — add for personalized calories</span>
+        </div>
+      )}
+
       <section className="surface-card rounded-[26px] p-4 space-y-4">
         {/* Body Weight */}
         <div className="space-y-2">
@@ -276,11 +324,6 @@ export function BodyProfilePanel({
               {weightUnit === 'lbs' ? 'lb' : 'kg'}
             </span>
           </div>
-          {profile.weightKg === null && (
-            <p className="text-[11.5px]" style={{ color: 'var(--text-secondary)' }}>
-              Until saved, estimates use a labeled 70 kg average reference.
-            </p>
-          )}
         </div>
 
         <div className="h-px" style={{ backgroundColor: 'var(--border)' }} />
@@ -336,7 +379,7 @@ export function BodyProfilePanel({
                   setCmInput(e.target.value);
                   if (error) setError(null);
                 }}
-                placeholder="e.g. 175"
+                placeholder="e.g. 172"
                 className="w-full h-[46px] rounded-[18px] surface-soft px-4 pr-12 font-semibold tabular-nums outline-none"
                 style={{ fontSize: '16px', color: 'var(--text-primary)' }}
               />
@@ -364,10 +407,7 @@ export function BodyProfilePanel({
                   className="w-full h-[46px] rounded-[18px] surface-soft px-4 pr-10 font-semibold tabular-nums outline-none"
                   style={{ fontSize: '16px', color: 'var(--text-primary)' }}
                 />
-                <span
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[12.5px] font-semibold pointer-events-none"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
+                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[12.5px] font-semibold pointer-events-none" style={{ color: 'var(--text-secondary)' }}>
                   ft
                 </span>
               </div>
@@ -382,14 +422,11 @@ export function BodyProfilePanel({
                     setInInput(e.target.value);
                     if (error) setError(null);
                   }}
-                  placeholder="9"
+                  placeholder="8"
                   className="w-full h-[46px] rounded-[18px] surface-soft px-4 pr-10 font-semibold tabular-nums outline-none"
                   style={{ fontSize: '16px', color: 'var(--text-primary)' }}
                 />
-                <span
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[12.5px] font-semibold pointer-events-none"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
+                <span className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[12.5px] font-semibold pointer-events-none" style={{ color: 'var(--text-secondary)' }}>
                   in
                 </span>
               </div>
@@ -399,130 +436,146 @@ export function BodyProfilePanel({
 
         <div className="h-px" style={{ backgroundColor: 'var(--border)' }} />
 
-        {/* Collapsed Optional Section: Age & Sex */}
-        <div className="space-y-3">
+        {/* Age & Sex (always directly accessible for core profile completion) */}
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1.5">
+            <label htmlFor="body-age-input" className="text-[12.5px] font-semibold" style={{ color: 'var(--text-primary)' }}>
+              Age
+            </label>
+            <input
+              id="body-age-input"
+              type="number"
+              inputMode="numeric"
+              aria-label="Age in years"
+              value={ageInput}
+              onChange={(e) => {
+                setAgeInput(e.target.value);
+                if (error) setError(null);
+              }}
+              placeholder="e.g. 22"
+              className="w-full h-[44px] rounded-[18px] surface-soft px-4 font-semibold tabular-nums outline-none"
+              style={{ fontSize: '16px', color: 'var(--text-primary)' }}
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <span className="text-[12.5px] font-semibold block" style={{ color: 'var(--text-primary)' }}>
+              Sex (optional)
+            </span>
+            <div className="grid grid-cols-3 gap-0.5 p-1 h-[44px] rounded-[18px] surface-soft" role="group" aria-label="Sex">
+              {(
+                [
+                  { id: 'male', label: 'M' },
+                  { id: 'female', label: 'F' },
+                  { id: null, label: 'Skip' },
+                ] as Array<{ id: 'male' | 'female' | null; label: string }>
+              ).map((opt) => {
+                const active = sex === opt.id;
+                return (
+                  <button
+                    key={String(opt.id)}
+                    type="button"
+                    onClick={() => setSex(opt.id)}
+                    aria-label={opt.id === 'male' ? 'Male' : opt.id === 'female' ? 'Female' : 'Skip sex'}
+                    className="rounded-[13px] text-[11.5px] font-bold tap-bounce"
+                    style={
+                      active
+                        ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }
+                        : { color: 'var(--text-secondary)' }
+                    }
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        <div className="h-px" style={{ backgroundColor: 'var(--border)' }} />
+
+        {/* Optional Body Fat % (Katch-McArdle) */}
+        <div className="space-y-2">
           <button
             type="button"
             id="body-optional-toggle"
-            aria-expanded={showOptional}
-            onClick={() => setShowOptional((v) => !v)}
+            aria-expanded={showBodyFat}
+            onClick={() => setShowBodyFat((v) => !v)}
             className="w-full flex items-center justify-between text-[13px] font-semibold py-0.5 tap-bounce"
             style={{ color: 'var(--text-secondary)' }}
           >
-            <span>More accuracy — optional</span>
-            {showOptional ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+            <span>More accuracy · Body Fat % (optional)</span>
+            {showBodyFat ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
           </button>
 
-          {showOptional && (
-            <div className="grid grid-cols-1 gap-3 pt-1">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="body-age-input"
-                  className="text-[12px] font-semibold"
-                  style={{ color: 'var(--text-secondary)' }}
-                >
-                  Age
-                </label>
+          {showBodyFat && (
+            <div className="space-y-1">
+              <div className="relative">
                 <input
-                  id="body-age-input"
+                  id="body-fat-input"
                   type="number"
-                  inputMode="numeric"
-                  aria-label="Age in years"
-                  value={ageInput}
+                  inputMode="decimal"
+                  step="any"
+                  aria-label="Body fat percentage"
+                  value={bodyFatInput}
                   onChange={(e) => {
-                    setAgeInput(e.target.value);
+                    setBodyFatInput(e.target.value);
                     if (error) setError(null);
                   }}
-                  placeholder="e.g. 24"
-                  className="w-full h-[44px] rounded-[18px] surface-soft px-4 font-semibold tabular-nums outline-none"
+                  placeholder="e.g. 16"
+                  className="w-full h-[44px] rounded-[18px] surface-soft px-4 pr-10 font-semibold tabular-nums outline-none"
                   style={{ fontSize: '16px', color: 'var(--text-primary)' }}
                 />
-              </div>
-
-              <div className="space-y-1.5">
-                <span className="text-[12px] font-semibold block" style={{ color: 'var(--text-secondary)' }}>
-                  Sex (for resting BMR)
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-[12.5px] font-semibold pointer-events-none" style={{ color: 'var(--text-secondary)' }}>
+                  %
                 </span>
-                <div className="grid grid-cols-3 gap-1.5 p-1 rounded-full surface-soft" role="group" aria-label="Sex">
-                  {(
-                    [
-                      { id: null, label: 'Not set' },
-                      { id: 'male', label: 'Male' },
-                      { id: 'female', label: 'Female' },
-                    ] as Array<{ id: 'male' | 'female' | null; label: string }>
-                  ).map((opt) => {
-                    const active = sex === opt.id;
-                    return (
-                      <button
-                        key={String(opt.id)}
-                        type="button"
-                        onClick={() => setSex(opt.id)}
-                        className="h-8 rounded-full text-[12px] font-semibold tap-bounce"
-                        style={
-                          active
-                            ? { backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }
-                            : { color: 'var(--text-secondary)' }
-                        }
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
               </div>
+              <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                Switches to Katch-McArdle athletic formula (±12%).
+              </p>
             </div>
           )}
         </div>
       </section>
 
       {/* Live Flat Preview Card */}
-      {(bmi || bmr) && (
-        <section
-          className="rounded-[24px] p-4 space-y-2.5"
-          style={{
-            backgroundColor: isDark ? '#141821' : '#FFFFFF',
-            border: '1px solid var(--border)',
-          }}
-        >
-          <div className={`grid gap-3 ${bmr ? 'grid-cols-2' : 'grid-cols-1'}`}>
-            {bmi && (
-              <div className="rounded-[18px] surface-soft px-3.5 py-2.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-secondary)' }}>
-                  BMI
-                </p>
-                <p className="font-display text-[22px] font-bold tabular-nums leading-tight mt-0.5">
-                  {bmi.value.toFixed(1)}
-                </p>
-                <p className="text-[11px] font-medium mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                  {bmi.label}
-                </p>
-              </div>
-            )}
-            {bmr && (
-              <div className="rounded-[18px] surface-soft px-3.5 py-2.5">
-                <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-secondary)' }}>
-                  Baseline BMR
-                </p>
-                <p className="font-display text-[20px] font-bold tabular-nums leading-tight mt-0.5">
-                  ~{bmr} <span className="text-[12px] font-semibold">kcal/day</span>
-                </p>
-                <p className="text-[11px] font-medium mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                  at rest
-                </p>
-              </div>
-            )}
+      <section
+        className="rounded-[24px] p-4 space-y-2.5"
+        style={{
+          backgroundColor: isDark ? '#141821' : '#FFFFFF',
+          border: '1px solid var(--border)',
+        }}
+      >
+        <div className={`grid gap-3 ${bmi ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          {bmi && (
+            <div className="rounded-[18px] surface-soft px-3.5 py-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-secondary)' }}>
+                BMI
+              </p>
+              <p className="font-display text-[22px] font-bold tabular-nums leading-tight mt-0.5">
+                {bmi.value.toFixed(1)}
+              </p>
+              <p className="text-[11px] font-medium mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                {bmi.label}
+              </p>
+            </div>
+          )}
+          <div className="rounded-[18px] surface-soft px-3.5 py-2.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wide" style={{ color: 'var(--text-secondary)' }}>
+              Resting RMR
+            </p>
+            <p className="font-display text-[20px] font-bold tabular-nums leading-tight mt-0.5">
+              ~{rmr.rmrDay} <span className="text-[12px] font-semibold">kcal/day</span>
+            </p>
+            <p className="text-[11px] font-medium mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+              {rmr.confidenceLabel}
+            </p>
           </div>
-          <p className="text-[11.5px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-            Calorie burn depends mainly on your body weight, workout duration, and intensity. Height adds body/BMR context.
-          </p>
-        </section>
-      )}
-
-      {!bmi && !bmr && (
-        <p className="text-[11.5px] leading-snug px-1" style={{ color: 'var(--text-secondary)' }}>
-          Calorie burn depends mainly on your body weight, workout duration, and intensity. Height adds body/BMR context.
+        </div>
+        <p className="text-[11.5px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
+          Without a heart-rate wearable, calories remain a calibrated estimate (~±12–22%).
         </p>
-      )}
+      </section>
 
       {error && (
         <p

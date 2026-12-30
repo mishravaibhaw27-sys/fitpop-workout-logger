@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Check, Trash2, X } from 'lucide-react';
+import { Check, Trash2 } from 'lucide-react';
 import { ANIMATION_TEMPLATE_OPTIONS } from '../data/exercises';
 import { MUSCLE_ORDER, getDisplayMuscleGroup, getMuscleTheme } from '../data/muscleThemes';
 import type { AnimationKey, Exercise, MuscleGroup, ThemeMode } from '../types/workout';
 import { createId } from '../utils/date';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { AccessibleOverlay } from './AccessibleOverlay';
+import { BackButton } from './BackButton';
 
 interface ExerciseModalProps {
   isOpen: boolean;
@@ -112,23 +113,16 @@ export function ExerciseModal({
               <div className="w-11 h-1.5 rounded-full bg-slate-300/80 dark:bg-slate-600/80" />
             </div>
 
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-xl font-bold">
+            <div className="flex items-center justify-between gap-2">
+              <BackButton onClick={onClose} ariaLabel="Close exercise editor" />
+              <h2 className="font-display text-[17.5px] font-bold truncate flex-1 text-center">
                 {isBuiltInEdit
                   ? `Customize ${editingExercise?.name}`
                   : editingExercise
-                  ? 'Edit Custom Exercise'
-                  : 'New Custom Exercise'}
+                  ? 'Edit Exercise'
+                  : 'New Exercise'}
               </h2>
-              <motion.button
-                type="button"
-                whileTap={{ scale: 0.9 }}
-                onClick={onClose}
-                className="w-10 h-10 rounded-full surface-soft flex items-center justify-center"
-                aria-label="Close modal"
-              >
-                <X className="w-5 h-5" />
-              </motion.button>
+              <div className="min-w-[44px]" aria-hidden="true" />
             </div>
 
             <ExerciseStageBackdrop

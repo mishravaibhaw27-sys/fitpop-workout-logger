@@ -67,7 +67,8 @@ export function buildBackupPayload(
       (bodyProfile.weightKg !== null ||
         bodyProfile.heightCm !== null ||
         bodyProfile.age != null ||
-        bodyProfile.sex != null)
+        bodyProfile.sex != null ||
+        bodyProfile.bodyFatPct != null)
   );
   return {
     schemaVersion: 1,

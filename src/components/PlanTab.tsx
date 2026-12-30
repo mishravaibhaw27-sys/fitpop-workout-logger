@@ -18,7 +18,6 @@ import {
   Trash2,
   Utensils,
   Wind,
-  X,
 } from 'lucide-react';
 import { MUSCLE_ORDER, getMuscleTheme, resolveExerciseCategories } from '../data/muscleThemes';
 import {
@@ -42,6 +41,7 @@ import { createId } from '../utils/date';
 import { scoreExerciseMatch } from '../utils/search';
 import { ExerciseStageBackdrop } from './ExerciseStageBackdrop';
 import { AccessibleOverlay } from './AccessibleOverlay';
+import { BackButton } from './BackButton';
 
 interface PlanTabProps {
   exercises: Exercise[];
@@ -899,6 +899,9 @@ export function PlanTab({
           ) : (
             <>
               <div className="space-y-1.5">
+                <div className="-mt-1 -mb-0.5">
+                  <BackButton onClick={() => setResetStep(1)} label="Step 1" ariaLabel="Back to step 1" />
+                </div>
                 <span
                   className="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full"
                   style={{
@@ -959,9 +962,10 @@ export function PlanTab({
           style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--text-primary)' }}
           onClick={(e) => e.stopPropagation()}
         >
-          <div className="px-4 pt-4 pb-3 border-b flex items-center justify-between gap-2" style={{ borderColor: 'var(--border)' }}>
-            <div className="flex items-center gap-2 min-w-0">
-              <h2 id="plan-editor-title" className="font-display text-[18px] font-bold truncate">
+          <div className="px-4 pt-3 pb-2.5 border-b flex items-center justify-between gap-2" style={{ borderColor: 'var(--border)' }}>
+            <BackButton onClick={() => setEditorOpen(false)} ariaLabel="Close routine editor" />
+            <div className="flex items-center justify-center gap-1.5 min-w-0 flex-1">
+              <h2 id="plan-editor-title" className="font-display text-[17px] font-bold truncate">
                 {editingId
                   ? editingIsFixed
                     ? 'Customize Fixed Routine'
@@ -972,14 +976,7 @@ export function PlanTab({
                 <Lock className="w-3.5 h-3.5 shrink-0 opacity-65" style={{ color: 'var(--text-secondary)' }} aria-hidden="true" />
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => setEditorOpen(false)}
-              className="w-9 h-9 rounded-full surface-soft flex items-center justify-center tap-bounce shrink-0"
-              aria-label="Close routine editor"
-            >
-              <X className="w-4.5 h-4.5" aria-hidden="true" />
-            </button>
+            <div className="min-w-[44px]" aria-hidden="true" />
           </div>
 
           <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-3 space-y-3">
@@ -1292,18 +1289,12 @@ export function PlanTab({
           onClick={(e) => e.stopPropagation()}
         >
           <div className="px-4 pt-4 pb-2.5 space-y-2.5 border-b" style={{ borderColor: 'var(--border)' }}>
-            <div className="flex items-center justify-between">
-              <h3 id="plan-picker-title" className="font-display text-[17px] font-bold">
+            <div className="flex items-center justify-between gap-2">
+              <BackButton onClick={() => setPickerTarget(null)} ariaLabel="Close exercise picker" />
+              <h3 id="plan-picker-title" className="font-display text-[17px] font-bold flex-1 text-center truncate">
                 {pickerTarget?.kind.startsWith('swap') ? 'Swap Exercise' : 'Add Exercise'}
               </h3>
-              <button
-                type="button"
-                onClick={() => setPickerTarget(null)}
-                className="w-8 h-8 rounded-full surface-soft flex items-center justify-center"
-                aria-label="Close exercise picker"
-              >
-                <X className="w-4 h-4" aria-hidden="true" />
-              </button>
+              <div className="min-w-[44px]" aria-hidden="true" />
             </div>
 
             <div className="rounded-full surface-soft h-10 px-3 flex items-center gap-2">

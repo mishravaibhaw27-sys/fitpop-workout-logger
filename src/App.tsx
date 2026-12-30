@@ -56,6 +56,7 @@ import { buildMonthlyRecap, getMonthKey } from './utils/monthlyRecap';
 import {
   DEFAULT_BODY_PROFILE,
   createEmptyState,
+  hasCoreBodyProfile,
   loadActiveRoutineIdSync,
   loadActiveSessionDraft,
   loadBodyProfileSync,
@@ -63,6 +64,7 @@ import {
   loadSessionsSync,
   loadStateSync,
   loadWeeklyRoutinesSync,
+  markOnboardingDoneV2,
   readSessionsFromIDB,
   readStateFromIDB,
   saveActiveRoutineIdSync,
@@ -89,6 +91,7 @@ import {
   calculateWorkoutSummary,
   guideEntriesToSummaryInputs,
   planExercisesToSummaryInputs,
+  type WorkoutPace,
 } from './utils/workoutSummary';
 
 function computeUsageMap(logs: WorkoutLog[]): Map<string, { count: number; last: string }> {
@@ -140,8 +143,10 @@ export function App() {
 
   // Body Profile & Pre-Workout Summary Curtain state
   const [bodyProfile, setBodyProfile] = useState<BodyProfile>(() => loadBodyProfileSync());
+  const needsBodyProfileBadge = !hasCoreBodyProfile(bodyProfile);
   const [bodyProfileSheetOpen, setBodyProfileSheetOpen] = useState(false);
   const [backupInitialSubTab, setBackupInitialSubTab] = useState<'profile' | 'backup'>('backup');
+  const [overviewPace, setOverviewPace] = useState<WorkoutPace>('normal');
   const [overviewCurtain, setOverviewCurtain] = useState<
     | { kind: 'guide'; guide: SavedWorkoutGuide }
     | { kind: 'plan'; routine: WeeklyRoutine; day: WeeklyRoutineDay }
@@ -603,14 +608,19 @@ export function App() {
     }
     if (payload.bodyProfile) {
       const inc = payload.bodyProfile;
-      setBodyProfile((prev) => ({
-        weightKg: prev.weightKg ?? inc.weightKg ?? null,
-        weightUnit: prev.weightKg !== null ? prev.weightUnit : inc.weightUnit ?? prev.weightUnit,
-        heightCm: prev.heightCm ?? inc.heightCm ?? null,
-        heightUnit: prev.heightCm !== null ? prev.heightUnit : inc.heightUnit ?? prev.heightUnit,
-        age: prev.age ?? inc.age ?? null,
-        sex: prev.sex ?? inc.sex ?? null,
-      }));
+      setBodyProfile((prev) => {
+        const merged: BodyProfile = {
+          weightKg: prev.weightKg ?? inc.weightKg ?? null,
+          weightUnit: prev.weightKg !== null ? prev.weightUnit : inc.weightUnit ?? prev.weightUnit,
+          heightCm: prev.heightCm ?? inc.heightCm ?? null,
+          heightUnit: prev.heightCm !== null ? prev.heightUnit : inc.heightUnit ?? prev.heightUnit,
+          age: prev.age ?? inc.age ?? null,
+          sex: prev.sex ?? inc.sex ?? null,
+          bodyFatPct: prev.bodyFatPct ?? inc.bodyFatPct ?? null,
+        };
+        if (hasCoreBodyProfile(merged)) markOnboardingDoneV2();
+        return merged;
+      });
     }
   };
 
@@ -636,6 +646,7 @@ export function App() {
     }
     if (payload.bodyProfile) {
       setBodyProfile(payload.bodyProfile);
+      if (hasCoreBodyProfile(payload.bodyProfile)) markOnboardingDoneV2();
     }
   };
 
@@ -865,9 +876,12 @@ export function App() {
         {
           intensity: g.intensity,
           focus: g.focus,
+          level: g.level,
+          pace: overviewPace,
           circuitMeta: g.circuitMeta,
           mode: g.location,
           exerciseMap,
+          logs: state.logs,
         }
       );
       const eyebrowParts = [
@@ -886,7 +900,13 @@ export function App() {
     const summary = calculateWorkoutSummary(
       planExercisesToSummaryInputs(day.exercises, exerciseMap),
       bodyProfile,
-      { intensity: 'medium', mode: routine.mode, exerciseMap }
+      {
+        intensity: 'medium',
+        pace: overviewPace,
+        mode: routine.mode,
+        exerciseMap,
+        logs: state.logs,
+      }
     );
     return {
       eyebrow: `${routine.name} · ${day.shortLabel}`,
@@ -894,7 +914,7 @@ export function App() {
       actionLabel: 'Swipe up to start workout',
       summary,
     };
-  }, [overviewCurtain, exerciseMap, bodyProfile]);
+  }, [overviewCurtain, exerciseMap, bodyProfile, overviewPace, state.logs]);
 
   const handleRevealOverview = useCallback(() => {
     const current = overviewCurtain;
@@ -956,10 +976,11 @@ export function App() {
               }}
               onJumpToProgress={() => setActiveTab('progress')}
               onOpenBackup={() => {
-                setBackupInitialSubTab('backup');
+                setBackupInitialSubTab(needsBodyProfileBadge ? 'profile' : 'backup');
                 setActiveTab('backup');
               }}
               showBackupReminder={showBackupReminder}
+              needsBodyProfileBadge={needsBodyProfileBadge}
             />
           )}
 
@@ -968,6 +989,7 @@ export function App() {
               exercises={allExercises}
               sessions={workoutSessions}
               activeDraft={activeDraft}
+              bodyProfile={bodyProfile}
               theme={state.settings.theme}
               defaultUnit={state.settings.defaultUnit}
               onUpdateDraft={updateActiveDraft}
@@ -1257,6 +1279,8 @@ export function App() {
           actionLabel={overviewMeta.actionLabel}
           summary={overviewMeta.summary}
           bodyProfile={bodyProfile}
+          pace={overviewPace}
+          onChangePace={setOverviewPace}
           onEditBodyProfile={() => setBodyProfileSheetOpen(true)}
           onReveal={handleRevealOverview}
           onClose={() => setOverviewCurtain(null)}
@@ -1281,8 +1305,12 @@ export function App() {
       {introMounted && (
         <LaunchIntro
           savedName={state.settings.userName ?? null}
+          savedProfile={bodyProfile}
           appTheme={state.settings.theme}
-          onSaveName={saveUserName}
+          onSaveOnboarding={(name, nextProfile) => {
+            if (name) saveUserName(name);
+            setBodyProfile(nextProfile);
+          }}
           onStartAppReveal={() => setAppRevealed(true)}
           onComplete={() => {
             setAppRevealed(true);
