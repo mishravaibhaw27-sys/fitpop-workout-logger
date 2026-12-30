@@ -708,7 +708,7 @@ export function SessionTab({
 
                       {/* Column Headers */}
                       <div
-                        className="grid grid-cols-[34px_1fr_1fr_54px_26px] gap-2 px-1 text-[10.5px] font-bold uppercase"
+                        className="grid grid-cols-[38px_1fr_1fr_54px_26px] gap-2 px-1 text-[11px] font-bold uppercase"
                         style={{ color: 'var(--text-muted)' }}
                       >
                         <span className="text-center">Set</span>
@@ -733,7 +733,7 @@ export function SessionTab({
                                 : 'rgba(236, 239, 246, 0.7)',
                             }}
                             transition={{ duration: 0.2 }}
-                            className="grid grid-cols-[34px_1fr_1fr_54px_26px] gap-2 items-center rounded-2xl p-1.5"
+                            className="grid grid-cols-[38px_1fr_1fr_54px_26px] gap-2 items-center rounded-2xl p-1.5"
                           >
                             <div className="flex flex-col items-center justify-center gap-0.5">
                               <span
@@ -767,15 +767,15 @@ export function SessionTab({
                               </span>
                               {s.tag === 'top' && (
                                 <span
-                                  className="text-[8px] font-bold tracking-wider uppercase leading-none"
+                                  className="text-[11px] font-bold tracking-tight uppercase leading-none"
                                   style={{ color: isDark ? '#FCD34D' : '#B45309' }}
                                 >
-                                  TOP
+                                  Top
                                 </span>
                               )}
                               {s.tag === 'backoff' && (
                                 <span
-                                  className="text-[8px] font-bold tracking-wider uppercase leading-none"
+                                  className="text-[11px] font-bold tracking-tight uppercase leading-none"
                                   style={{ color: isDark ? '#93C5FD' : '#1D4ED8' }}
                                 >
                                   BO
@@ -783,11 +783,11 @@ export function SessionTab({
                               )}
                               {s.label && (
                                 <span
-                                  className="text-[7.5px] font-bold tracking-wider uppercase leading-none"
+                                  className="text-[11px] font-bold tracking-tight uppercase leading-none"
                                   style={{ color: '#E5484D' }}
                                   title={s.label}
                                 >
-                                  FAIL
+                                  Fail
                                 </span>
                               )}
                             </div>

@@ -385,7 +385,7 @@ export function QuickLoggerSheet({
                   <div className="flex items-center gap-1.5 flex-wrap">
                     <BackButton onClick={onClose} label="Back" ariaLabel="Close logger" />
                     <span
-                      className="px-2.5 py-0.5 rounded-full text-[10.5px] font-extrabold text-white"
+                      className="px-2.5 py-0.5 rounded-full text-[11.5px] font-extrabold text-white"
                       style={{ background: mTheme.gradient }}
                     >
                       {selectedExercise.muscleGroup}
@@ -394,7 +394,7 @@ export function QuickLoggerSheet({
                       <motion.span
                         initial={{ scale: 0.7 }}
                         animate={{ scale: 1 }}
-                        className="inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-amber-950 text-[10.5px] font-extrabold"
+                        className="inline-flex items-center gap-0.5 px-2.5 py-0.5 rounded-full bg-amber-400 text-amber-950 text-[11.5px] font-extrabold"
                       >
                         <Trophy className="w-3 h-3" /> NEW PR!
                       </motion.span>
@@ -556,7 +556,7 @@ export function QuickLoggerSheet({
               {/* 3-Pill Summary: Last · Best PR · Total Logged */}
               <div className="grid grid-cols-3 gap-2">
                 <div className="surface-soft rounded-2xl py-2 px-2.5 text-center">
-                  <p className="text-[10.5px] font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
+                  <p className="text-[11.5px] font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
                     Last
                   </p>
                   <p className="font-display text-[14.5px] font-bold tabular-nums truncate">
@@ -568,7 +568,7 @@ export function QuickLoggerSheet({
                   </p>
                 </div>
                 <div className="surface-soft rounded-2xl py-2 px-2.5 text-center">
-                  <p className="text-[10.5px] font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
+                  <p className="text-[11.5px] font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
                     Best PR
                   </p>
                   <p className="font-display text-[14.5px] font-bold tabular-nums truncate" style={{ color: mTheme.primary }}>
@@ -580,7 +580,7 @@ export function QuickLoggerSheet({
                   </p>
                 </div>
                 <div className="surface-soft rounded-2xl py-2 px-2.5 text-center">
-                  <p className="text-[10.5px] font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
+                  <p className="text-[11.5px] font-bold uppercase" style={{ color: 'var(--text-muted)' }}>
                     Logged
                   </p>
                   <p className="font-display text-[14.5px] font-bold tabular-nums">

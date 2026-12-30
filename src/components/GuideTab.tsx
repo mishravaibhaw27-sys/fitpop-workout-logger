@@ -51,6 +51,12 @@ import { BackButton } from './BackButton';
 import { MuscleIcon } from './MuscleIcon';
 import { SlidingSegmented, TactileNumber } from './motion';
 import { useBackHandler } from '../hooks/useBackHandler';
+import {
+  formatPlainGuideText,
+  formatRirPlain,
+  formatSetBreakdownPlain,
+  getPlainHowToDo,
+} from '../utils/guidePlainEnglish';
 import { hasCoreBodyProfile } from '../utils/storage';
 
 interface GuideTabProps {
@@ -415,7 +421,7 @@ export function GuideTab({
                           </h3>
                           {isCardioGuide && (
                             <span
-                              className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[9.5px] font-bold tabular-nums"
+                              className="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums"
                               style={{
                                 backgroundColor: isDark ? '#2B1F16' : '#FFEDD5',
                                 color: isDark ? '#FDBA74' : '#C2410C',
@@ -562,26 +568,30 @@ export function GuideTab({
 
               {(activeGuide.warmupNote || activeGuide.rirLegend || activeGuide.location === 'home_dumbbells') && (
                 <div
-                  className="rounded-[18px] p-2.5 space-y-1 text-[11.5px] leading-snug"
+                  className="rounded-[18px] p-3 space-y-1.5 text-[13px] leading-snug"
                   style={{
                     backgroundColor: 'var(--bg-subtle)',
                     color: 'var(--text-secondary)',
                   }}
                 >
                   {activeGuide.location === 'home_dumbbells' && (
-                    <p className="font-semibold" style={{ color: '#2563EB' }}>
+                    <p className="font-semibold" style={{ color: isDark ? '#93C5FD' : '#1D4ED8' }}>
                       Includes bodyweight finishers alongside dumbbell lifts for complete training.
                     </p>
                   )}
                   {activeGuide.warmupNote && (
                     <p className="font-medium" style={{ color: 'var(--text-primary)' }}>
-                      {activeGuide.warmupNote}
+                      {formatPlainGuideText(activeGuide.warmupNote)}
                     </p>
                   )}
                   {activeGuide.rirLegend && (
-                    <p className="flex items-center gap-1">
-                      <Info className="w-3 h-3 shrink-0" />
-                      {activeGuide.rirLegend}
+                    <p className="flex items-start gap-1.5">
+                      <Info className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>
+                        {activeGuide.rirLegend.includes('Reps In Reserve')
+                          ? 'Tip: keep clean posture and stop a couple clean reps short of failure.'
+                          : formatPlainGuideText(activeGuide.rirLegend)}
+                      </span>
                     </p>
                   )}
                 </div>
@@ -665,92 +675,107 @@ export function GuideTab({
                     return (
                       <div
                         key={`circuit-${entry.exerciseId}-${idx}`}
-                        className={`p-3 flex items-center gap-3 ${idx > 0 ? 'border-t' : ''}`}
+                        className={`p-3.5 space-y-2.5 ${idx > 0 ? 'border-t' : ''}`}
                         style={idx > 0 ? { borderColor: 'var(--border)' } : undefined}
                       >
-                        <span
-                          className="w-6 h-6 rounded-full text-[11px] font-bold flex items-center justify-center shrink-0 tabular-nums"
-                          style={{
-                            backgroundColor: isDark ? '#2B1F16' : '#FFEDD5',
-                            color: isDark ? '#FDBA74' : '#C2410C',
-                          }}
-                        >
-                          {idx + 1}
-                        </span>
-
-                        <button
-                          type="button"
-                          onClick={() => onOpenExerciseDetail(ex)}
-                          className="shrink-0 tap-bounce"
-                          aria-label={`View ${ex.name} form and animation`}
-                        >
-                          <ExerciseStageBackdrop
-                            animationKey={ex.animationKey}
-                            muscleGroup={ex.muscleGroup}
-                            isDark={isDark}
-                            variant="thumb"
-                            gifUrl={ex.gifUrl}
-                            alt={ex.name}
-                            className="w-12 h-12 rounded-[16px] p-1"
-                          />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => onOpenExerciseDetail(ex)}
-                          className="flex-1 min-w-0 text-left space-y-0.5 tap-bounce"
-                        >
-                          <p className="font-display text-[14.5px] font-semibold truncate">
-                            {ex.name}
-                          </p>
-                          <p
-                            className="text-[12px] font-semibold tabular-nums leading-snug"
-                            style={{ color: cTheme.primary }}
+                        <div className="flex items-center gap-3">
+                          <span
+                            className="w-6.5 h-6.5 rounded-full text-[12px] font-bold flex items-center justify-center shrink-0 tabular-nums"
+                            style={{
+                              backgroundColor: isDark ? '#2B1F16' : '#FFEDD5',
+                              color: isDark ? '#FDBA74' : '#C2410C',
+                            }}
                           >
-                            {rounds} rds × {workSec}s
-                            <span style={{ color: 'var(--text-secondary)' }}>
-                              {' '}· rest {entry.restSeconds}s
-                            </span>
-                          </p>
-                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                            {entry.subRegionLabel && (
-                              <span
-                                className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
-                                style={{
-                                  backgroundColor: isDark ? '#232936' : cTheme.softLight,
-                                  color: isDark ? cTheme.textDark : cTheme.textLight,
-                                }}
-                              >
-                                {entry.subRegionLabel}
-                              </span>
-                            )}
-                            {entry.repCue && (
-                              <span
-                                className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
-                                style={{
-                                  backgroundColor: isDark ? '#262118' : '#FEF3C7',
-                                  color: isDark ? '#FCD34D' : '#B45309',
-                                }}
-                              >
-                                {entry.repCue}
-                              </span>
-                            )}
-                          </div>
-                        </button>
+                            {idx + 1}
+                          </span>
 
-                        <button
-                          type="button"
-                          onClick={() => onQuickLogExercise(ex)}
-                          className="px-3 h-8 rounded-full text-[11.5px] font-semibold shrink-0 flex items-center gap-1 tap-bounce"
+                          <button
+                            type="button"
+                            onClick={() => onOpenExerciseDetail(ex)}
+                            className="shrink-0 tap-bounce"
+                            aria-label={`View ${ex.name} form and animation`}
+                          >
+                            <ExerciseStageBackdrop
+                              animationKey={ex.animationKey}
+                              muscleGroup={ex.muscleGroup}
+                              isDark={isDark}
+                              variant="thumb"
+                              gifUrl={ex.gifUrl}
+                              alt={ex.name}
+                              className="w-12 h-12 rounded-[16px] p-1"
+                            />
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => onOpenExerciseDetail(ex)}
+                            className="flex-1 min-w-0 text-left space-y-0.5 tap-bounce"
+                          >
+                            <p className="font-display text-[15.5px] font-semibold leading-snug">
+                              {ex.name}
+                            </p>
+                            <p
+                              className="text-[13.5px] font-semibold tabular-nums leading-snug"
+                              style={{ color: cTheme.primary }}
+                            >
+                              {rounds} rds × {workSec}s
+                              <span style={{ color: 'var(--text-secondary)' }}>
+                                {' '}· Rest {entry.restSeconds}s
+                              </span>
+                            </p>
+                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                              {entry.subRegionLabel && (
+                                <span
+                                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-semibold"
+                                  style={{
+                                    backgroundColor: isDark ? '#232936' : cTheme.softLight,
+                                    color: isDark ? cTheme.textDark : cTheme.textLight,
+                                  }}
+                                >
+                                  {entry.subRegionLabel}
+                                </span>
+                              )}
+                              {entry.repCue && (
+                                <span
+                                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-semibold"
+                                  style={{
+                                    backgroundColor: isDark ? '#262118' : '#FEF3C7',
+                                    color: isDark ? '#FCD34D' : '#B45309',
+                                  }}
+                                >
+                                  {formatPlainGuideText(entry.repCue)}
+                                </span>
+                              )}
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => onQuickLogExercise(ex)}
+                            className="px-3.5 h-9 rounded-full text-[12.5px] font-semibold shrink-0 flex items-center gap-1 tap-bounce"
+                            style={{
+                              backgroundColor: isDark ? '#232936' : cTheme.stageLight.bottom,
+                              color: cTheme.primary,
+                            }}
+                            aria-label={`Log ${ex.name}`}
+                          >
+                            <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
+                            Log
+                          </button>
+                        </div>
+
+                        <p
+                          className="pl-2.5 text-[13.5px] leading-[1.48]"
                           style={{
-                            backgroundColor: isDark ? '#232936' : cTheme.stageLight.bottom,
-                            color: cTheme.primary,
+                            borderLeft: `2px solid ${isDark ? 'rgba(249,115,22,0.5)' : 'rgba(249,115,22,0.45)'}`,
+                            color: isDark ? '#E2E8F0' : '#334155',
                           }}
-                          aria-label={`Log ${ex.name}`}
                         >
-                          <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
-                          Log
-                        </button>
+                          <span className="font-bold" style={{ color: isDark ? '#FDBA74' : '#C2410C' }}>
+                            How to do:{' '}
+                          </span>
+                          {getPlainHowToDo(ex)}
+                        </p>
                       </div>
                     );
                   })}
@@ -847,136 +872,154 @@ export function GuideTab({
                         activeGuide.location === 'home_dumbbells' &&
                         !ex.modes?.includes('home_dumbbells') &&
                         Boolean(ex.modes?.includes('home_bodyweight'));
+                      const plainRir = formatRirPlain(entry.rir);
+                      const plainBreakdown = formatSetBreakdownPlain(entry.setBreakdown);
                       return (
                         <div
                           key={`${muscle}-${entry.exerciseId}`}
-                          className={`p-3 flex items-center gap-3 ${idx > 0 ? 'border-t' : ''}`}
+                          className={`p-3.5 space-y-2.5 ${idx > 0 ? 'border-t' : ''}`}
                           style={idx > 0 ? { borderColor: 'var(--border)' } : undefined}
                         >
-                          <button
-                            type="button"
-                            onClick={() => onOpenExerciseDetail(ex)}
-                            className="shrink-0 tap-bounce"
-                            aria-label={`View ${ex.name} form and animation`}
-                          >
-                            <ExerciseStageBackdrop
-                              animationKey={ex.animationKey}
-                              muscleGroup={ex.muscleGroup}
-                              isDark={isDark}
-                              variant="thumb"
-                              gifUrl={ex.gifUrl}
-                              alt={ex.name}
-                              className="w-12 h-12 rounded-[16px] p-1"
-                            />
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => onOpenExerciseDetail(ex)}
-                            className="flex-1 min-w-0 text-left space-y-0.5 tap-bounce"
-                          >
-                            <p className="font-display text-[14.5px] font-semibold truncate">
-                              {ex.name}
-                            </p>
-
-                            <p
-                              className="text-[12px] font-semibold tabular-nums leading-snug"
-                              style={{ color: mTheme.primary }}
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => onOpenExerciseDetail(ex)}
+                              className="shrink-0 tap-bounce"
+                              aria-label={`View ${ex.name} form and animation`}
                             >
-                              {entry.setBreakdown
-                                ? entry.setBreakdown
-                                : `${entry.sets} sets × ${entry.reps}`}
-                              <span style={{ color: 'var(--text-secondary)' }}>
-                                {' '}· {entry.restSeconds}s rest
-                              </span>
-                            </p>
+                              <ExerciseStageBackdrop
+                                animationKey={ex.animationKey}
+                                muscleGroup={ex.muscleGroup}
+                                isDark={isDark}
+                                variant="thumb"
+                                gifUrl={ex.gifUrl}
+                                alt={ex.name}
+                                className="w-12 h-12 rounded-[16px] p-1"
+                              />
+                            </button>
 
-                            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                              {regionLabel && (
-                                <span
-                                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
-                                  style={{
-                                    backgroundColor: isDark ? '#232936' : mTheme.softLight,
-                                    color: isDark ? mTheme.textDark : mTheme.textLight,
-                                  }}
-                                >
-                                  {regionLabel}
-                                </span>
-                              )}
-                              {ex.isJugaad && (
-                                <span
-                                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold"
-                                  style={{
-                                    backgroundColor: isDark ? '#2B2212' : '#FEF3C7',
-                                    color: isDark ? '#FCD34D' : '#B45309',
-                                  }}
-                                >
-                                  Jugaad{ex.jugaadItem ? ` · ${ex.jugaadItem}` : ''}
-                                </span>
-                              )}
-                              {isBwInsideDb && (
-                                <span
-                                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-bold"
-                                  style={{
-                                    backgroundColor: isDark ? '#142B22' : '#ECFDF5',
-                                    color: isDark ? '#6EE7B7' : '#047857',
-                                  }}
-                                >
-                                  Bodyweight
-                                </span>
-                              )}
-                              {ex.requiresBar && (
-                                <span
-                                  className="inline-flex items-center px-2 py-0.5 rounded-full text-[10.5px] font-semibold"
-                                  style={{
-                                    backgroundColor: isDark ? '#262118' : '#FEF3C7',
-                                    color: isDark ? '#FCD34D' : '#B45309',
-                                  }}
-                                >
-                                  Pull-up bar
-                                </span>
-                              )}
-                              {equipLabel && !ex.requiresBar && !ex.isJugaad && !isBwInsideDb && (
-                                <span
-                                  className="text-[10.5px] font-medium"
-                                  style={{ color: 'var(--text-secondary)' }}
-                                >
-                                  {equipLabel}
-                                </span>
-                              )}
-                              {entry.rir && (
-                                <span
-                                  className="text-[10.5px] font-semibold tabular-nums"
-                                  style={{ color: 'var(--text-secondary)' }}
-                                >
-                                  · {entry.rir}
-                                </span>
-                              )}
-                            </div>
-
-                            {entry.coachNote && (
-                              <p
-                                className="text-[11px] font-medium pt-0.5"
-                                style={{ color: isDark ? '#FCD34D' : '#B45309' }}
-                              >
-                                {entry.coachNote}
+                            <button
+                              type="button"
+                              onClick={() => onOpenExerciseDetail(ex)}
+                              className="flex-1 min-w-0 text-left space-y-1 tap-bounce"
+                            >
+                              <p className="font-display text-[15.5px] font-semibold leading-snug">
+                                {ex.name}
                               </p>
-                            )}
-                          </button>
 
-                          <button
-                            type="button"
-                            onClick={() => onQuickLogExercise(ex)}
-                            className="px-3 h-8 rounded-full text-[11.5px] font-semibold shrink-0 flex items-center gap-1 tap-bounce"
+                              <p
+                                className="text-[13.5px] font-semibold tabular-nums leading-snug"
+                                style={{ color: mTheme.primary }}
+                              >
+                                {plainBreakdown
+                                  ? plainBreakdown
+                                  : `${entry.sets} sets × ${entry.reps}`}
+                                <span style={{ color: 'var(--text-secondary)' }}>
+                                  {' '}· Rest {entry.restSeconds}s
+                                </span>
+                              </p>
+
+                              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                {regionLabel && (
+                                  <span
+                                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-semibold"
+                                    style={{
+                                      backgroundColor: isDark ? '#232936' : mTheme.softLight,
+                                      color: isDark ? mTheme.textDark : mTheme.textLight,
+                                    }}
+                                  >
+                                    {regionLabel}
+                                  </span>
+                                )}
+                                {ex.isJugaad && (
+                                  <span
+                                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-bold"
+                                    style={{
+                                      backgroundColor: isDark ? '#2B2212' : '#FEF3C7',
+                                      color: isDark ? '#FCD34D' : '#B45309',
+                                    }}
+                                  >
+                                    Jugaad{ex.jugaadItem ? ` · ${ex.jugaadItem}` : ''}
+                                  </span>
+                                )}
+                                {isBwInsideDb && (
+                                  <span
+                                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-bold"
+                                    style={{
+                                      backgroundColor: isDark ? '#142B22' : '#ECFDF5',
+                                      color: isDark ? '#6EE7B7' : '#047857',
+                                    }}
+                                  >
+                                    Bodyweight
+                                  </span>
+                                )}
+                                {ex.requiresBar && (
+                                  <span
+                                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[11.5px] font-semibold"
+                                    style={{
+                                      backgroundColor: isDark ? '#262118' : '#FEF3C7',
+                                      color: isDark ? '#FCD34D' : '#B45309',
+                                    }}
+                                  >
+                                    Pull-up bar
+                                  </span>
+                                )}
+                                {equipLabel && !ex.requiresBar && !ex.isJugaad && !isBwInsideDb && (
+                                  <span
+                                    className="text-[11.5px] font-medium"
+                                    style={{ color: 'var(--text-secondary)' }}
+                                  >
+                                    {equipLabel}
+                                  </span>
+                                )}
+                              </div>
+
+                              {plainRir && (
+                                <p
+                                  className="text-[12px] font-semibold leading-snug"
+                                  style={{ color: 'var(--text-secondary)' }}
+                                >
+                                  {plainRir}
+                                </p>
+                              )}
+
+                              {entry.coachNote && (
+                                <p
+                                  className="text-[12.5px] font-medium leading-snug pt-0.5"
+                                  style={{ color: isDark ? '#FCD34D' : '#B45309' }}
+                                >
+                                  {formatPlainGuideText(entry.coachNote)}
+                                </p>
+                              )}
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => onQuickLogExercise(ex)}
+                              className="px-3.5 h-9 rounded-full text-[12.5px] font-semibold shrink-0 flex items-center gap-1 tap-bounce"
+                              style={{
+                                backgroundColor: isDark ? '#232936' : mTheme.stageLight.bottom,
+                                color: mTheme.primary,
+                              }}
+                              aria-label={`Log ${ex.name}`}
+                            >
+                              <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
+                              Log
+                            </button>
+                          </div>
+
+                          <p
+                            className="pl-2.5 text-[13.5px] leading-[1.48]"
                             style={{
-                              backgroundColor: isDark ? '#232936' : mTheme.stageLight.bottom,
-                              color: mTheme.primary,
+                              borderLeft: `2px solid ${isDark ? 'rgba(229,72,77,0.52)' : 'rgba(229,72,77,0.42)'}`,
+                              color: isDark ? '#E2E8F0' : '#334155',
                             }}
-                            aria-label={`Log ${ex.name}`}
                           >
-                            <Plus className="w-3.5 h-3.5" strokeWidth={2.5} />
-                            Log
-                          </button>
+                            <span className="font-bold" style={{ color: isDark ? '#FCA5A5' : '#C9373D' }}>
+                              How to do:{' '}
+                            </span>
+                            {getPlainHowToDo(ex)}
+                          </p>
                         </div>
                       );
                     })}
@@ -1039,8 +1082,8 @@ export function GuideTab({
                       <Icon className="w-4 h-4" />
                       <p className="text-[12.5px] font-semibold leading-tight">{opt.label}</p>
                       <p
-                        className="text-[9.5px] font-medium leading-tight"
-                        style={{ color: active ? 'rgba(255,255,255,0.88)' : 'var(--text-secondary)' }}
+                        className="text-[11px] font-medium leading-tight"
+                        style={{ color: active ? 'rgba(255,255,255,0.9)' : 'var(--text-secondary)' }}
                       >
                         {opt.sub}
                       </p>
@@ -1082,7 +1125,7 @@ export function GuideTab({
                       Include Desi Jugaad
                     </p>
                     <p
-                      className="text-[10.5px] font-medium truncate mt-0.5"
+                      className="text-[11.5px] font-medium truncate mt-0.5"
                       style={{
                         color: includeJugaad
                           ? isDark
@@ -1144,13 +1187,13 @@ export function GuideTab({
                       <p className="text-[12.5px] font-semibold leading-tight">{lv.label}</p>
                       {isFatLoss && (
                         <span
-                          className="text-[10px] font-bold tabular-nums leading-none"
+                          className="text-[11px] font-bold tabular-nums leading-none"
                           style={{
                             color: active
                               ? isDark
-                                ? 'rgba(20,23,31,0.72)'
-                                : 'rgba(255,255,255,0.82)'
-                              : '#F97316',
+                                ? 'rgba(20,23,31,0.78)'
+                                : 'rgba(255,255,255,0.88)'
+                              : '#EA580C',
                           }}
                         >
                           {lv.fatLossMin} min
@@ -1185,8 +1228,8 @@ export function GuideTab({
                     >
                       <p className="text-[13px] font-semibold leading-tight">{it.label}</p>
                       <p
-                        className="text-[10px] font-medium leading-tight"
-                        style={{ color: active ? 'rgba(255,255,255,0.86)' : 'var(--text-secondary)' }}
+                        className="text-[11px] font-medium leading-tight"
+                        style={{ color: active ? 'rgba(255,255,255,0.9)' : 'var(--text-secondary)' }}
                       >
                         {isFatLoss
                           ? it.id === 'low'
@@ -1201,7 +1244,7 @@ export function GuideTab({
                 })}
               </div>
               {isFatLoss && intensity && (
-                <p className="text-[11.5px] font-medium px-1" style={{ color: 'var(--text-secondary)' }}>
+                <p className="text-[12px] font-medium px-1" style={{ color: 'var(--text-secondary)' }}>
                   {FAT_LOSS_INTENSITY_HELP[intensity]}
                 </p>
               )}
@@ -1239,7 +1282,7 @@ export function GuideTab({
                     4 · Muscle Group(s)
                   </p>
                   {selectedMuscles.length > 0 && (
-                    <span className="text-[11px] font-semibold tabular-nums" style={{ color: '#E5484D' }}>
+                    <span className="text-[11.5px] font-semibold tabular-nums" style={{ color: '#E5484D' }}>
                       <TactileNumber value={selectedMuscles.length} /> selected
                     </span>
                   )}
@@ -1274,9 +1317,9 @@ export function GuideTab({
                             {meta.displayLabel}
                           </p>
                           <p
-                            className="text-[10px] font-medium leading-tight truncate mt-0.5"
+                            className="text-[11px] font-medium leading-tight truncate mt-0.5"
                             style={{
-                              color: active ? 'rgba(255,255,255,0.85)' : 'var(--text-secondary)',
+                              color: active ? 'rgba(255,255,255,0.9)' : 'var(--text-secondary)',
                             }}
                           >
                             {meta.subLabel}
@@ -1317,14 +1360,14 @@ export function GuideTab({
                         {fc.label}
                       </p>
                       <p
-                        className="text-[10px] font-medium leading-tight"
+                        className="text-[11px] font-medium leading-tight"
                         style={{
                           color: active
                             ? isBurn
-                              ? 'rgba(255,255,255,0.9)'
+                              ? 'rgba(255,255,255,0.92)'
                               : isDark
-                              ? 'rgba(20,23,31,0.72)'
-                              : 'rgba(255,255,255,0.82)'
+                              ? 'rgba(20,23,31,0.78)'
+                              : 'rgba(255,255,255,0.88)'
                             : 'var(--text-secondary)',
                         }}
                       >
@@ -1372,7 +1415,7 @@ export function GuideTab({
                           <MuscleIcon muscle={firstMuscle} isDark={isDark} size={18} />
                         ) : null}
                         <span>{guide.title}</span>
-                        <span className="text-[10.5px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+                        <span className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
                           {getGuideModeLabel(guide.location)}
                         </span>
                       </button>

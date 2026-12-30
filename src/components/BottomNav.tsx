@@ -78,7 +78,7 @@ export const BottomNav = memo(function BottomNav({
                   )}
                 </span>
                 <span
-                  className={`text-[9.5px] leading-none tracking-tight ${
+                  className={`text-[10.5px] whitespace-nowrap leading-none tracking-tight ${
                     active ? 'font-bold' : 'font-medium'
                   }`}
                 >

@@ -410,7 +410,7 @@ export function ProgressTab({
                       </h2>
                       {(isToday || isYesterday) && (
                         <span
-                          className="px-2 py-0.5 rounded-full text-[10.5px] font-semibold shrink-0"
+                          className="px-2 py-0.5 rounded-full text-[11.5px] font-semibold shrink-0"
                           style={{
                             backgroundColor: isDark ? '#2B1F23' : '#FCEAEA',
                             color: '#E5484D',
@@ -463,7 +463,7 @@ export function ProgressTab({
                               </p>
                               {cmp?.kind === 'pr' ? (
                                 <span
-                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-bold shrink-0"
+                                  className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded-full text-[11px] font-bold shrink-0"
                                   style={{
                                     backgroundColor: isDark ? '#3A2E14' : '#FEF3C7',
                                     color: isDark ? '#FCD34D' : '#B45309',
@@ -474,7 +474,7 @@ export function ProgressTab({
                                 </span>
                               ) : cmp?.kind === 'up' ? (
                                 <span
-                                  className="px-1.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0"
+                                  className="px-1.5 py-0.5 rounded-full text-[11px] font-semibold shrink-0"
                                   style={{
                                     backgroundColor: isDark ? '#142B22' : '#ECFDF5',
                                     color: isDark ? '#6EE7B7' : '#047857',

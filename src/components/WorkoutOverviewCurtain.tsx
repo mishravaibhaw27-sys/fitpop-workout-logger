@@ -386,7 +386,7 @@ export function WorkoutOverviewCurtain({
               </button>
 
               {summary.usedLoggedWeightsCount > 0 && (
-                <p className="text-[10.5px] font-semibold" style={{ color: isDark ? '#6EE7B7' : '#047857' }}>
+                <p className="text-[11.5px] font-semibold" style={{ color: isDark ? '#6EE7B7' : '#047857' }}>
                   Personalized from your logged weights
                 </p>
               )}
@@ -403,10 +403,10 @@ export function WorkoutOverviewCurtain({
               <p className="font-display text-[17px] font-bold tabular-nums leading-tight">
                 <TactileNumber value={formatDurationCompact(summary.totalDurationMin)} />
               </p>
-              <p className="text-[10.5px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+              <p className="text-[11.5px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
                 Total Time
               </p>
-              <p className="text-[10px] font-medium tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+              <p className="text-[11px] font-medium tabular-nums" style={{ color: 'var(--text-secondary)' }}>
                 Active ~{Math.max(1, summary.totalActiveMin)}m
               </p>
             </div>
@@ -419,10 +419,10 @@ export function WorkoutOverviewCurtain({
               <p className="font-display text-[17px] font-bold tabular-nums leading-tight">
                 <TactileNumber value={summary.totalSets} />
               </p>
-              <p className="text-[10.5px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+              <p className="text-[11.5px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
                 {summary.rounds ? `Sets (${summary.rounds} rds)` : 'Total Sets'}
               </p>
-              <p className="text-[10px] font-medium tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+              <p className="text-[11px] font-medium tabular-nums" style={{ color: 'var(--text-secondary)' }}>
                 {summary.exerciseCount} exercises
               </p>
             </div>
@@ -435,10 +435,10 @@ export function WorkoutOverviewCurtain({
               <p className="font-display text-[17px] font-bold tabular-nums leading-tight">
                 ~<TactileNumber value={Math.max(0, summary.totalRestMin)} /> min
               </p>
-              <p className="text-[10.5px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
+              <p className="text-[11.5px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
                 Total Rest
               </p>
-              <p className="text-[10px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+              <p className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
                 Between sets
               </p>
             </div>

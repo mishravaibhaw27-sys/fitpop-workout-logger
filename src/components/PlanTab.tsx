@@ -421,7 +421,7 @@ export function PlanTab({
                   {r.isFixed && <Lock className="w-3 h-3 opacity-80" />}
                   <span className="truncate max-w-[165px]">{r.name.replace(' Split', '')}</span>
                   <span
-                    className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
+                    className="text-[11px] font-semibold px-1.5 py-0.5 rounded-full"
                     style={
                       active
                         ? {
@@ -475,7 +475,7 @@ export function PlanTab({
                     aria-label="Today"
                   />
                 ) : (
-                  <span className="text-[9px] font-medium leading-none tabular-nums opacity-70">
+                  <span className="text-[11px] font-medium leading-none tabular-nums opacity-80">
                     {d.isRestDay ? 'Off' : `${getDayTotalSets(d)}`}
                   </span>
                 )}
@@ -490,14 +490,14 @@ export function PlanTab({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
-                  className="text-[11px] font-bold uppercase tracking-wider"
+                  className="text-[11.5px] font-bold uppercase tracking-wider"
                   style={{ color: '#E5484D' }}
                 >
                   {currentDay.dayLabel}
                 </span>
                 {selectedWeekday === todayWeekday && (
                   <span
-                    className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                    className="text-[11px] font-bold px-2 py-0.5 rounded-full"
                     style={{
                       backgroundColor: isDark ? '#2B1F23' : '#FCEAEA',
                       color: '#E5484D',
@@ -508,7 +508,7 @@ export function PlanTab({
                 )}
                 {activeRoutine.isFixed && (
                   <span
-                    className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full"
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full"
                     style={{
                       backgroundColor: 'var(--bg-subtle)',
                       color: 'var(--text-secondary)',
@@ -520,7 +520,7 @@ export function PlanTab({
                 {activeRoutine.isFixed && isFixedCustomized && (
                   <span
                     id="plan-customized-pill"
-                    className="text-[10px] font-bold px-2 py-0.5 rounded-full"
+                    className="text-[11px] font-bold px-2 py-0.5 rounded-full"
                     style={{
                       backgroundColor: isDark ? '#262118' : '#FEF3C7',
                       color: isDark ? '#FCD34D' : '#B45309',
@@ -715,7 +715,7 @@ export function PlanTab({
                         </p>
                         <div className="flex flex-wrap items-center gap-1">
                           <span
-                            className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
+                            className="text-[11px] font-semibold px-1.5 py-0.5 rounded-full"
                             style={{
                               backgroundColor: isDark ? '#232936' : mTheme.softLight,
                               color: isDark ? mTheme.textDark : mTheme.textLight,
@@ -725,7 +725,7 @@ export function PlanTab({
                           </span>
                           {ex.requiresBar ? (
                             <span
-                              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full"
+                              className="text-[11px] font-semibold px-1.5 py-0.5 rounded-full"
                               style={{
                                 backgroundColor: isDark ? '#262118' : '#FEF3C7',
                                 color: isDark ? '#FCD34D' : '#B45309',
@@ -734,13 +734,13 @@ export function PlanTab({
                               Pull-up bar
                             </span>
                           ) : eqLabel ? (
-                            <span className="text-[10px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+                            <span className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
                               {eqLabel}
                             </span>
                           ) : null}
                           {item.isFinisher && (
                             <span
-                              className="inline-flex items-center gap-0.5 text-[10px] font-bold px-2 py-0.5 rounded-full"
+                              className="inline-flex items-center gap-0.5 text-[11px] font-bold px-2 py-0.5 rounded-full"
                               style={{
                                 backgroundColor: isDark ? '#3B1E22' : '#FEE2E2',
                                 color: '#E5484D',
@@ -752,7 +752,7 @@ export function PlanTab({
                           )}
                           {item.repNote && !item.isFinisher && (
                             <span
-                              className="text-[10px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums"
+                              className="text-[11px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums"
                               style={{
                                 backgroundColor: 'var(--bg-subtle)',
                                 color: 'var(--text-primary)',
@@ -1227,7 +1227,7 @@ export function PlanTab({
                                 ),
                               }))
                             }
-                            className="h-7 px-2.5 rounded-full text-[10.5px] font-bold"
+                            className="h-7 px-2.5 rounded-full text-[11px] font-bold"
                             style={
                               item.isFinisher
                                 ? { backgroundColor: '#E5484D', color: '#FFFFFF' }
@@ -1341,7 +1341,7 @@ export function PlanTab({
                     key={m}
                     type="button"
                     onClick={() => setPickerMuscle(m)}
-                    className="shrink-0 h-7 px-2.5 rounded-full text-[11px] font-semibold"
+                    className="shrink-0 h-7 px-2.5 rounded-full text-[11.5px] font-semibold"
                     style={
                       pickerMuscle === m
                         ? { backgroundColor: isDark ? '#F3F4F6' : '#14171F', color: isDark ? '#14171F' : '#FFFFFF' }
@@ -1367,7 +1367,7 @@ export function PlanTab({
                       <p className="font-display text-[14px] font-semibold truncate">{ex.name}</p>
                       {ex.isCardio && (
                         <span
-                          className="shrink-0 text-[9.5px] font-bold px-1.5 py-0.5 rounded-full"
+                          className="shrink-0 text-[11px] font-bold px-1.5 py-0.5 rounded-full"
                           style={{
                             backgroundColor: isDark ? '#2B1F16' : '#FFEDD5',
                             color: isDark ? '#FDBA74' : '#C2410C',
@@ -1378,7 +1378,7 @@ export function PlanTab({
                       )}
                       {ex.isJugaad && (
                         <span
-                          className="shrink-0 text-[9.5px] font-bold px-1.5 py-0.5 rounded-full"
+                          className="shrink-0 text-[11px] font-bold px-1.5 py-0.5 rounded-full"
                           style={{
                             backgroundColor: isDark ? '#262118' : '#FEF3C7',
                             color: isDark ? '#FCD34D' : '#B45309',
@@ -1388,7 +1388,7 @@ export function PlanTab({
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                    <p className="text-[11.5px]" style={{ color: 'var(--text-secondary)' }}>
                       {ex.muscleGroup}
                       {ex.isJugaad && ex.jugaadItem
                         ? ` · ${ex.jugaadItem}`

@@ -80,10 +80,10 @@ export function SparklineChart({
         <>
           <line x1={padX} y1={padY} x2={vbW - padX} y2={padY} stroke="currentColor" strokeOpacity="0.08" strokeDasharray="3 3" />
           <line x1={padX} y1={vbH - padY} x2={vbW - padX} y2={vbH - padY} stroke="currentColor" strokeOpacity="0.1" />
-          <text x={2} y={padY + 4} fontSize="10" fill="currentColor" opacity="0.5" fontWeight="700">
+          <text x={2} y={padY + 4} fontSize="11" fill="currentColor" opacity="0.68" fontWeight="700">
             {maxVal}
           </text>
-          <text x={2} y={vbH - padY + 3} fontSize="10" fill="currentColor" opacity="0.5" fontWeight="700">
+          <text x={2} y={vbH - padY + 3} fontSize="11" fill="currentColor" opacity="0.68" fontWeight="700">
             {minVal}
           </text>
         </>
@@ -118,10 +118,10 @@ export function SparklineChart({
               <text
                 x={c.x}
                 y={vbH - 3}
-                fontSize="9.5"
+                fontSize="11"
                 textAnchor="middle"
                 fill="currentColor"
-                opacity="0.55"
+                opacity="0.72"
                 fontWeight="600"
               >
                 {c.label}
@@ -131,7 +131,7 @@ export function SparklineChart({
               <text
                 x={Math.min(vbW - 22, Math.max(22, c.x))}
                 y={Math.max(11, c.y - 10)}
-                fontSize="10.5"
+                fontSize="11.5"
                 textAnchor="middle"
                 fill={color}
                 fontWeight="800"

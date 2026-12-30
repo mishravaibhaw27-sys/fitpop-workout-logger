@@ -496,7 +496,7 @@ export function BackupTab({
 
           {lastThreeEntries.length > 0 && (
             <div className="space-y-1 pt-1">
-              <p className="text-[10.5px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-[11.5px] font-bold uppercase tracking-wide" style={{ color: 'var(--text-muted)' }}>
                 Last 3 Saved Entries
               </p>
               {lastThreeEntries.map((entry) => (
@@ -523,7 +523,7 @@ export function BackupTab({
         <section className="surface-card rounded-[28px] p-4 space-y-3.5">
           <div>
             <span
-              className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider text-white mb-1.5"
+              className="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-extrabold uppercase tracking-wider text-white mb-1.5"
               style={{ background: 'linear-gradient(135deg, #059669 0%, #10B981 100%)' }}
             >
               Fastest • Primary

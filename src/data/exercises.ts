@@ -201,7 +201,7 @@ const SPECS: ExSpec[] = [
   // ================= CHEST (15) =================
   ['bench-press', 'Bench Press', 'Chest', 'bench_press', 'gym', 'barbell', 'beginner', true, false,
     'mid', 'Mid Chest', 'primary',
-    'Plant feet, retract shoulder blades, lower bar to mid-chest.',
+    'Plant feet, pinch shoulder blades together, lower bar softly to mid-chest, then press up.',
     ['bench press', 'barbell bench', 'flat bench', 'chest press', 'bp', 'bench', 'बेंच प्रेस', 'बेंच', 'फ्लैट बेंच', 'चेस्ट प्रेस', 'chaati press']],
   ['incline-bench-press', 'Incline Bench Press', 'Chest', 'incline_bench', 'gym', 'barbell', 'intermediate', true, false,
     'upper', 'Upper Chest', 'primary',
@@ -449,7 +449,7 @@ const SPECS: ExSpec[] = [
     ['cable bicep curl', 'cable curl', 'rope curl', 'केबल बाइसेप कर्ल', 'केबल कर्ल']],
   ['reverse-curl', 'Reverse Curl', 'Biceps', 'hammer_curl', 'both', 'barbell', 'intermediate', false, false,
     'brachialis', 'Brachialis', 'isolation',
-    'Use an overhand grip to train brachialis and strong forearms.',
+    'Use an overhand grip with elbows pinned at your sides; curl up smoothly for stronger forearms.',
     ['reverse curl', 'overhand curl', 'forearm curl', 'रिवर्स कर्ल', 'फोरआर्म कर्ल']],
   ['spider-curl', 'Spider Curl', 'Biceps', 'concentration_curl', 'gym', 'dumbbell', 'advanced', false, false,
     'long-head', 'Long Head', 'isolation',
@@ -661,7 +661,7 @@ const SPECS: ExSpec[] = [
     ['leg extension', 'quad extension', 'leg extensions', 'लेग एक्सटेंशन', 'क्वाड एक्सटेंशन']],
   ['leg-curl', 'Leg Curl', 'Legs', 'leg_curl', 'gym', 'machine', 'beginner', true, false,
     'hamstrings', 'Hamstrings', 'isolation',
-    'Control the eccentric and pause briefly at peak hamstring squeeze.',
+    'Curl smoothly, squeeze the back of your thighs at the top, and lower back down slowly.',
     ['leg curl', 'hamstring curl', 'lying leg curl', 'seated leg curl', 'लेग कर्ल', 'हैमस्ट्रिंग कर्ल']],
 
   // ================= GLUTES (6) =================
@@ -697,7 +697,7 @@ const SPECS: ExSpec[] = [
     ['standing calf raise', 'calf raise', 'calf raises', 'स्टैंडिंग काफ रेज', 'काफ रेज', 'पिंडली एक्सरसाइज']],
   ['seated-calf-raise', 'Seated Calf Raise', 'Calves', 'leg_press', 'gym', 'machine', 'beginner', true, false,
     'soleus', 'Seated · Soleus', 'primary',
-    'Pause softly at bottom and top to train deeper soleus calf fibers.',
+    'Keep knees bent, drop heels gently for a stretch, then press up and pause on your toes.',
     ['seated calf raise', 'calf machine seated', 'सीटेड काफ रेज']],
   ['leg-press-calf-press', 'Leg Press Calf Press', 'Calves', 'leg_press', 'gym', 'machine', 'beginner', false, false,
     'gastrocnemius', 'Standing · Gastroc', 'secondary',
@@ -735,7 +735,7 @@ const SPECS: ExSpec[] = [
     ['prone ytw', 'ytw raises', 'y t w raises', 'प्रोन वाई टी डब्ल्यू']],
   ['scapular-wall-shrugs', 'Scapular Wall Shrugs', 'Traps', 'rdl', 'home', 'bodyweight', 'beginner', true, true,
     'upper-traps', 'Upper / Mid Traps', 'secondary',
-    'Stand tall against a wall and gently shrug and retract shoulder blades.',
+    'Stand tall against a wall, gently lift shoulders up and pull them back together, then relax.',
     ['scapular wall shrugs', 'wall shrugs', 'वॉल श्रग्स', 'स्कैपुलर श्रग्स']],
   ['prone-w-hold', 'Prone W-Hold', 'Traps', 'plank', 'home', 'bodyweight', 'beginner', true, true,
     'mid-traps', 'Mid Traps', 'isolation',
@@ -755,7 +755,7 @@ const SPECS: ExSpec[] = [
     ['towel squeeze hold', 'towel grip hold', 'टॉवेल स्क्वीज होल्ड']],
   ['bulgarian-split-squat-bw', 'Bulgarian Split Squat (Bodyweight)', 'Legs', 'lunges', 'home', 'chair-bench', 'intermediate', true, true,
     'quads', 'Quads / Glutes', 'primary',
-    'Back foot on chair, lower straight down with a calm 3-second eccentric.',
+    'Rest your back foot on a chair, keep chest tall, lower slowly for 3 seconds, then stand up.',
     ['bodyweight bulgarian split squat', 'bw split squat', 'chair split squat', 'बॉडीवेट स्प्लिट स्क्वाट']],
   ['wall-sit', 'Wall Sit', 'Legs', 'squat', 'home', 'bodyweight', 'beginner', true, true,
     'quads', 'Quads Isometric', 'isolation',
@@ -767,7 +767,7 @@ const SPECS: ExSpec[] = [
     ['single leg glute bridge', 'one leg bridge', 'सिंगल लेग ग्लूट ब्रिज']],
   ['bent-knee-calf-raise', 'Bent-Knee Calf Raise', 'Calves', 'squat', 'home', 'bodyweight', 'beginner', true, true,
     'soleus', 'Seated / Bent · Soleus', 'isolation',
-    'Hold a soft knee bend against a wall to isolate deeper soleus calf.',
+    'Keep knees softly bent with hands on a wall; rise high onto your toes and lower slowly.',
     ['bent knee calf raise', 'soleus calf raise bw', 'बेंट नी काफ रेज']],
 
   // ================= NEW HOME DUMBBELL EXERCISES =================

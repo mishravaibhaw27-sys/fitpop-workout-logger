@@ -1607,7 +1607,7 @@ export function buildDeterministicGuide(
     totalSets,
     estimatedMinutes,
     warmupNote,
-    rirLegend: 'RIR = Reps In Reserve (clean reps left before failure)',
+    rirLegend: 'Tip: keep clean posture and stop a couple clean reps short of failure.',
     createdAt: nowIso,
     lastViewedAt: nowIso,
   };
