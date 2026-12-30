@@ -15,7 +15,7 @@ function getSharedObserver(): IntersectionObserver | null {
           if (cb) cb(entry.isIntersecting);
         }
       },
-      { rootMargin: '120px 0px', threshold: 0.01 }
+      { rootMargin: '80px 0px', threshold: 0.01 }
     );
   }
   return sharedObserver;

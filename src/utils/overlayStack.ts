@@ -71,6 +71,7 @@ function syncAppShellLock(): void {
   const appShell = document.getElementById('app-shell');
   const shouldLock = stack.length > 0;
   setElementInert(appShell, shouldLock);
+  document.documentElement.classList.toggle('overlay-is-open', shouldLock);
 
   if (shouldLock) {
     if (savedBodyOverflow === null) {

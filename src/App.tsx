@@ -159,14 +159,6 @@ export function App() {
   // Ask-once name setup & fresh-open Swipe-Up Launch Curtain
   const [introMounted, setIntroMounted] = useState(true);
   const [appRevealed, setAppRevealed] = useState(false);
-  const [popDone, setPopDone] = useState(false);
-
-  // Safety fallback to clear transform class even if prefers-reduced-motion skips animationend
-  useEffect(() => {
-    if (!appRevealed || popDone) return;
-    const t = window.setTimeout(() => setPopDone(true), 320);
-    return () => window.clearTimeout(t);
-  }, [appRevealed, popDone]);
 
   // Subtle offline Web Audio sound effects (default ON, persisted separately)
   const [soundEnabled, setSoundEnabledState] = useState<boolean>(() =>
@@ -912,12 +904,7 @@ export function App() {
     <MotionConfig reducedMotion="user">
       <div id="app-shell">
       <div
-        className={`app-shell overflow-x-clip ${appRevealed && !popDone ? 'animate-app-pop-open' : ''}`}
-        onAnimationEnd={(e) => {
-          if (e.target === e.currentTarget && e.animationName === 'appPopOpen') {
-            setPopDone(true);
-          }
-        }}
+        className="app-shell overflow-x-clip"
         style={
           !appRevealed && introMounted
             ? { opacity: 0, pointerEvents: 'none' }

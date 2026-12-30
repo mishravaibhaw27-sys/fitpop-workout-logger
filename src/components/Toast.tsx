@@ -74,7 +74,7 @@ export const Toast = memo(function Toast({ toast, onUndo, onEdit, onDismiss }: T
             }}
           >
             {toast.isPR ? (
-              <Trophy className="w-4 h-4 animate-trophy-swing" strokeWidth={2.5} />
+              <Trophy className="w-4 h-4" strokeWidth={2.5} />
             ) : toast.tone === 'success' ? (
               <AnimatedCheck />
             ) : toast.tone === 'info' ? (

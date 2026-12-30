@@ -48,7 +48,7 @@ export const BottomNav = memo(function BottomNav({
               width: `${100 / TABS.length}%`,
               opacity: showActivePill ? 1 : 0,
               transform: `translate3d(${Math.max(0, activeIndex) * 100}%, 0, 0)`,
-              transition: 'transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out',
+              transition: 'transform 180ms ease-out, opacity 140ms ease-out',
             }}
           />
 
@@ -61,17 +61,13 @@ export const BottomNav = memo(function BottomNav({
                 id={`nav-tab-${tab.id}`}
                 type="button"
                 onClick={() => onChange(tab.id)}
-                className="relative z-10 flex flex-col items-center justify-center gap-0.5 h-[48px] min-w-[48px] rounded-full select-none tap-bounce"
+                className="relative z-10 flex flex-col items-center justify-center gap-0.5 h-[48px] min-w-[48px] rounded-full select-none"
                 style={{
                   color: active ? '#E5484D' : 'var(--text-secondary)',
                 }}
                 aria-current={active ? 'page' : undefined}
               >
-                <span
-                  className={`relative flex items-center justify-center ${
-                    active ? 'animate-nav-pop' : ''
-                  }`}
-                >
+                <span className="relative flex items-center justify-center">
                   <Icon className="w-[18.5px] h-[18.5px]" strokeWidth={active ? 2.4 : 1.85} />
                   {tab.id === 'session' && hasActiveSession && (
                     <span

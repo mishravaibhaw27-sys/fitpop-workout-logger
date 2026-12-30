@@ -674,7 +674,7 @@ export function PlanTab({
                   return (
                     <div
                       key={item.id}
-                      className="scroll-drum-item py-2.5 flex items-center gap-2"
+                      className="py-2.5 flex items-center gap-2"
                       style={idx > 0 ? { borderColor: 'var(--border)' } : undefined}
                     >
                       <span

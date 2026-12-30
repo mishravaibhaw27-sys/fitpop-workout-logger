@@ -180,10 +180,10 @@ export function CalendarTab({
           type="button"
           id="open-monthly-reward-btn"
           onClick={onOpenMonthlyReward}
-          className="w-full rounded-[26px] p-4 text-white flex items-center gap-3 text-left shadow-lg tap-bounce animate-pop-in shimmer-card"
+          className="w-full rounded-[26px] p-4 text-white flex items-center gap-3 text-left shadow-lg"
           style={{ background: monthlyRecap.tier.gradient }}
         >
-          <div className="w-12 h-12 rounded-full bg-white/25 flex items-center justify-center shrink-0 animate-trophy-swing">
+          <div className="w-12 h-12 rounded-full bg-white/25 flex items-center justify-center shrink-0">
             <Trophy className="w-6 h-6" strokeWidth={2.4} />
           </div>
           <div className="flex-1 min-w-0">
@@ -345,7 +345,7 @@ export function CalendarTab({
               return (
                 <div
                   key={exerciseId}
-                  className="scroll-drum-item surface-card rounded-[26px] p-3.5 space-y-2.5"
+                  className="surface-card gpu-card rounded-[26px] p-3.5 space-y-2.5"
                 >
                   <div className="flex items-center gap-3">
                     <ExerciseStageBackdrop

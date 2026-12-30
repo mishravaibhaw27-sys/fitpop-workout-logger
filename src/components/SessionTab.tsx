@@ -806,12 +806,6 @@ export function SessionTab({
                             />
 
                             <div className="relative">
-                              {s.completed && (
-                                <span
-                                  key={`burst-${s.id}`}
-                                  className="absolute inset-0 rounded-xl border-2 border-emerald-500 pointer-events-none animate-burst-ring"
-                                />
-                              )}
                               <motion.button
                                 type="button"
                                 id={`session-done-${idx}-${s.setNumber}`}

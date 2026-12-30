@@ -403,7 +403,7 @@ export function ProgressTab({
                   style={groupIndex > 0 ? { borderColor: 'var(--border)' } : undefined}
                 >
                   {/* Day & Date Header */}
-                  <div className="scroll-drum-micro flex items-center justify-between gap-2 px-0.5 mb-2">
+                  <div className="flex items-center justify-between gap-2 px-0.5 mb-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <h2 className="font-display text-[15.5px] font-bold truncate">
                         {headerDate}
@@ -429,7 +429,7 @@ export function ProgressTab({
                   </div>
 
                   {/* Flat Island Card containing that day's sets */}
-                  <div className="scroll-drum-item surface-card rounded-[26px] overflow-hidden">
+                  <div className="surface-card rounded-[26px] overflow-hidden">
                     {dayLogs.map((log, rowIndex) => {
                       const ex = exerciseMap.get(log.exerciseId);
                       const displayGroup = ex ? getDisplayMuscleGroup(ex) : 'Chest';
@@ -539,7 +539,7 @@ export function ProgressTab({
                   onClick={() => {
                     onOpenExerciseHistory(ex);
                   }}
-                  className="scroll-drum-item surface-card rounded-[26px] p-3 w-full text-left flex items-center gap-3 tap-bounce"
+                  className="surface-card rounded-[26px] p-3 w-full text-left flex items-center gap-3 tap-bounce"
                 >
                   <ExerciseStageBackdrop
                     animationKey={ex.animationKey}

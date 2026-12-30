@@ -321,7 +321,7 @@ export function GuideTab({
                 return (
                   <div
                     key={guide.key}
-                    className="scroll-drum-item surface-card rounded-[26px] p-3.5 flex items-center gap-3"
+                    className="surface-card rounded-[26px] p-3.5 flex items-center gap-3"
                   >
                     <button
                       type="button"
@@ -566,7 +566,7 @@ export function GuideTab({
                       return (
                         <div
                           key={`${muscle}-${entry.exerciseId}`}
-                          className={`scroll-drum-item p-3 flex items-center gap-3 ${idx > 0 ? 'border-t' : ''}`}
+                          className={`p-3 flex items-center gap-3 ${idx > 0 ? 'border-t' : ''}`}
                           style={idx > 0 ? { borderColor: 'var(--border)' } : undefined}
                         >
                           <button
@@ -902,55 +902,45 @@ export function GuideTab({
                   </span>
                 )}
               </div>
-              <div className="space-y-2">
-                {Array.from({ length: Math.ceil(GUIDE_MUSCLE_ORDER.length / 2) }, (_, rowIdx) => {
-                  const pair = GUIDE_MUSCLE_ORDER.slice(rowIdx * 2, rowIdx * 2 + 2);
+              <div className="grid grid-cols-2 gap-2">
+                {GUIDE_MUSCLE_ORDER.map((m) => {
+                  const active = selectedMuscles.includes(m);
+                  const meta = GUIDE_MUSCLE_META[m];
                   return (
-                    <div
-                      key={pair.join('-')}
-                      className="scroll-drum-row grid grid-cols-2 gap-2"
+                    <button
+                      key={m}
+                      id={`guide-muscle-${m.toLowerCase()}`}
+                      type="button"
+                      onClick={() => toggleMuscle(m)}
+                      className="rounded-[20px] p-2.5 text-left flex items-center gap-2.5 min-h-[54px]"
+                      style={
+                        active
+                          ? { backgroundColor: '#E5484D', color: '#FFFFFF' }
+                          : { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-primary)' }
+                      }
                     >
-                      {pair.map((m) => {
-                        const active = selectedMuscles.includes(m);
-                        const meta = GUIDE_MUSCLE_META[m];
-                        return (
-                          <button
-                            key={m}
-                            id={`guide-muscle-${m.toLowerCase()}`}
-                            type="button"
-                            onClick={() => toggleMuscle(m)}
-                            className="rounded-[20px] p-2.5 text-left flex items-center gap-2.5 tap-bounce min-h-[54px]"
-                            style={
-                              active
-                                ? { backgroundColor: '#E5484D', color: '#FFFFFF' }
-                                : { backgroundColor: 'var(--bg-subtle)', color: 'var(--text-primary)' }
-                            }
-                          >
-                            <div
-                              className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
-                              style={{
-                                backgroundColor: active ? 'rgba(255,255,255,0.18)' : 'var(--bg-surface)',
-                              }}
-                            >
-                              <MuscleIcon muscle={m} isDark={isDark} active={active} size={24} />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="text-[13px] font-semibold leading-tight truncate">
-                                {meta.displayLabel}
-                              </p>
-                              <p
-                                className="text-[10px] font-medium leading-tight truncate mt-0.5"
-                                style={{
-                                  color: active ? 'rgba(255,255,255,0.85)' : 'var(--text-secondary)',
-                                }}
-                              >
-                                {meta.subLabel}
-                              </p>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
+                      <div
+                        className="w-8 h-8 rounded-full flex items-center justify-center shrink-0"
+                        style={{
+                          backgroundColor: active ? 'rgba(255,255,255,0.18)' : 'var(--bg-surface)',
+                        }}
+                      >
+                        <MuscleIcon muscle={m} isDark={isDark} active={active} size={24} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[13px] font-semibold leading-tight truncate">
+                          {meta.displayLabel}
+                        </p>
+                        <p
+                          className="text-[10px] font-medium leading-tight truncate mt-0.5"
+                          style={{
+                            color: active ? 'rgba(255,255,255,0.85)' : 'var(--text-secondary)',
+                          }}
+                        >
+                          {meta.subLabel}
+                        </p>
+                      </div>
+                    </button>
                   );
                 })}
               </div>
