@@ -1,13 +1,16 @@
-const CACHE_NAME = 'grow-day-by-day-v26';
+const CACHE_NAME = 'grow-day-by-day-v27';
 const APP_SHELL = [
   './',
   './index.html',
-  './manifest.json',
-  './icon.svg',
-  './icon-192.png',
-  './icon-512.png',
-  './icon-maskable-512.png',
-  './apple-touch-icon.png',
+  './manifest.json?v=27',
+  './icon.svg?v=27',
+  './favicon.svg?v=27',
+  './favicon.png?v=27',
+  './icon-192.png?v=27',
+  './icon-512.png?v=27',
+  './icon-maskable-192.png?v=27',
+  './icon-maskable-512.png?v=27',
+  './apple-touch-icon.png?v=27',
 ];
 
 self.addEventListener('install', (event) => {
