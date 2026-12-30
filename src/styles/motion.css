@@ -71,6 +71,90 @@ a:active,
     animation: motionFadeOut 160ms ease-out both;
     pointer-events: none;
   }
+
+  /* App Guide 2D Flat SVG Animations (transform & opacity ONLY, active slide ONLY) */
+  @keyframes tourPulse {
+    0%, 100% { transform: scale(1); opacity: 0.92; }
+    50% { transform: scale(1.06); opacity: 1; }
+  }
+  @keyframes tourRing {
+    0% { transform: scale(0.84); opacity: 0.72; }
+    100% { transform: scale(1.18); opacity: 0; }
+  }
+  @keyframes tourLift {
+    0%, 100% { transform: translate3d(0, 8px, 0); }
+    50% { transform: translate3d(0, -10px, 0); }
+  }
+  @keyframes tourCheckPop {
+    0%, 28% { transform: scale(0.75); opacity: 0.45; }
+    52%, 85% { transform: scale(1.08); opacity: 1; }
+    100% { transform: scale(1); opacity: 0.9; }
+  }
+  @keyframes tourBarGrow1 {
+    0%, 100% { transform: scaleY(0.45); }
+    45%, 80% { transform: scaleY(1); }
+  }
+  @keyframes tourBarGrow2 {
+    0%, 10% { transform: scaleY(0.4); }
+    55%, 85% { transform: scaleY(1); }
+    100% { transform: scaleY(0.4); }
+  }
+  @keyframes tourBarGrow3 {
+    0%, 20% { transform: scaleY(0.38); }
+    65%, 90% { transform: scaleY(1); }
+    100% { transform: scaleY(0.38); }
+  }
+  @keyframes tourBarGrow4 {
+    0%, 30% { transform: scaleY(0.35); }
+    75%, 95% { transform: scaleY(1); }
+    100% { transform: scaleY(0.35); }
+  }
+  @keyframes tourArrowFloat {
+    0%, 100% { transform: translate3d(0, 4px, 0); opacity: 0.85; }
+    50% { transform: translate3d(0, -7px, 0); opacity: 1; }
+  }
+  @keyframes tourFillX {
+    0%, 100% { transform: scaleX(0.35); }
+    55%, 88% { transform: scaleX(0.92); }
+  }
+  @keyframes tourWaterRise {
+    0%, 100% { transform: scaleY(0.42); }
+    55%, 85% { transform: scaleY(0.9); }
+  }
+  @keyframes tourDotWave {
+    0%, 100% { transform: scale(1); opacity: 0.45; }
+    35%, 60% { transform: scale(1.22); opacity: 1; }
+  }
+  @keyframes tourFloatSoft {
+    0%, 100% { transform: translate3d(0, 2px, 0); }
+    50% { transform: translate3d(0, -5px, 0); }
+  }
+
+  .tour-anim-stage .ta-pulse { animation: tourPulse 2.4s ease-in-out infinite; }
+  .tour-anim-stage .ta-ring { animation: tourRing 2.6s ease-out infinite; }
+  .tour-anim-stage .ta-ring-d { animation: tourRing 2.6s ease-out 1.1s infinite; }
+  .tour-anim-stage .ta-lift { animation: tourLift 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+  .tour-anim-stage .ta-check { animation: tourCheckPop 2.4s ease-in-out infinite; }
+  .tour-anim-stage .ta-b1 { animation: tourBarGrow1 2.8s ease-in-out infinite; }
+  .tour-anim-stage .ta-b2 { animation: tourBarGrow2 2.8s ease-in-out infinite; }
+  .tour-anim-stage .ta-b3 { animation: tourBarGrow3 2.8s ease-in-out infinite; }
+  .tour-anim-stage .ta-b4 { animation: tourBarGrow4 2.8s ease-in-out infinite; }
+  .tour-anim-stage .ta-arrow { animation: tourArrowFloat 2.1s ease-in-out infinite; }
+  .tour-anim-stage .ta-fillx { animation: tourFillX 3s ease-in-out infinite; }
+  .tour-anim-stage .ta-water { animation: tourWaterRise 3s ease-in-out infinite; }
+  .tour-anim-stage .ta-float { animation: tourFloatSoft 2.6s ease-in-out infinite; }
+  .tour-anim-stage .ta-float-d { animation: tourFloatSoft 2.6s ease-in-out 0.9s infinite; }
+  .tour-anim-stage .ta-d0 { animation: tourDotWave 2.8s ease-in-out 0s infinite; }
+  .tour-anim-stage .ta-d1 { animation: tourDotWave 2.8s ease-in-out 0.25s infinite; }
+  .tour-anim-stage .ta-d2 { animation: tourDotWave 2.8s ease-in-out 0.5s infinite; }
+  .tour-anim-stage .ta-d3 { animation: tourDotWave 2.8s ease-in-out 0.75s infinite; }
+  .tour-anim-stage .ta-d4 { animation: tourDotWave 2.8s ease-in-out 1s infinite; }
+  .tour-anim-stage .ta-d5 { animation: tourDotWave 2.8s ease-in-out 1.25s infinite; }
+  .tour-anim-stage .ta-d6 { animation: tourDotWave 2.8s ease-in-out 1.5s infinite; }
+
+  .tour-anim-stage[data-active='false'] [class*='ta-'] {
+    animation-play-state: paused !important;
+  }
 }
 
 /* Reduced motion fallback */
@@ -78,7 +162,8 @@ a:active,
   .motion-sheet-enter,
   .motion-sheet-exit,
   .motion-backdrop-enter,
-  .motion-backdrop-exit {
+  .motion-backdrop-exit,
+  .tour-anim-stage [class*='ta-'] {
     animation: none !important;
     transform: none !important;
     opacity: 1 !important;

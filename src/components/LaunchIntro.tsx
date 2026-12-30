@@ -18,6 +18,7 @@ interface LaunchIntroProps {
   appTheme: 'light' | 'dark';
   onSaveOnboarding: (name: string | null, profile: BodyProfile) => void;
   onOpenBodyTypeGuide?: () => void;
+  onOpenAppGuide?: () => void;
   onStartAppReveal: () => void;
   onComplete: () => void;
 }
@@ -50,6 +51,7 @@ export function LaunchIntro({
   appTheme,
   onSaveOnboarding,
   onOpenBodyTypeGuide,
+  onOpenAppGuide,
   onStartAppReveal,
   onComplete,
 }: LaunchIntroProps) {
@@ -820,6 +822,17 @@ export function LaunchIntro({
               >
                 Skip for now
               </button>
+              {onOpenAppGuide && (
+                <button
+                  id="name-setup-tour-btn"
+                  type="button"
+                  onClick={onOpenAppGuide}
+                  className="w-full h-[40px] rounded-full text-[13px] font-semibold tap-bounce"
+                  style={{ color: '#7DD3FC' }}
+                >
+                  Quick App Tour (30 sec) →
+                </button>
+              )}
             </div>
           </form>
         </div>

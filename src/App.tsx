@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig } from 'framer-motion';
+import { AppTourOverlay } from './components/AppTourOverlay';
 import { BackupTab } from './components/BackupTab';
 import { BodyProfileSheet } from './components/BodyProfileSheet';
 import { BodyTypeReferenceOverlay } from './components/BodyTypeReferenceOverlay';
@@ -9,6 +10,7 @@ import { DietTrackerOverlay } from './components/DietTrackerOverlay';
 import { ExerciseLawsOverlay } from './components/ExerciseLawsOverlay';
 import { ExerciseModal } from './components/ExerciseModal';
 import { GuideTab } from './components/GuideTab';
+import { HeaderGuideProvider } from './components/HeaderMoreControls';
 import { HomeTab } from './components/HomeTab';
 import { LanguageOverlay } from './components/LanguageOverlay';
 import { LaunchIntro } from './components/LaunchIntro';
@@ -17,6 +19,7 @@ import { MoreMenuOverlay } from './components/MoreMenuOverlay';
 import { PlanTab } from './components/PlanTab';
 import { ProgressTab } from './components/ProgressTab';
 import { QuickLoggerSheet } from './components/QuickLoggerSheet';
+import { SafetyLawsOverlay } from './components/SafetyLawsOverlay';
 import { SessionTab } from './components/SessionTab';
 import { Toast } from './components/Toast';
 import { VoiceOverlay } from './components/VoiceOverlay';
@@ -171,6 +174,8 @@ export function App() {
   const [bodyTypeOpen, setBodyTypeOpen] = useState(false);
   const [languageOpen, setLanguageOpen] = useState(false);
   const [lawsOpen, setLawsOpen] = useState(false);
+  const [safetyLawsOpen, setSafetyLawsOpen] = useState(false);
+  const [appTourOpen, setAppTourOpen] = useState(false);
   const [backupInitialSubTab, setBackupInitialSubTab] = useState<'profile' | 'backup'>('backup');
   const [overviewPace, setOverviewPace] = useState<WorkoutPace>('normal');
   const [overviewCurtain, setOverviewCurtain] = useState<
@@ -996,6 +1001,8 @@ export function App() {
     bodyTypeOpen ||
     languageOpen ||
     lawsOpen ||
+    safetyLawsOpen ||
+    appTourOpen ||
     Boolean(overviewCurtain);
   useAutoHideBars(anyOverlayOpen);
 
@@ -1025,6 +1032,7 @@ export function App() {
 
   return (
     <I18nProvider externalLocale={appLanguage} onLocaleChange={setAppLanguage}>
+    <HeaderGuideProvider onOpenAppGuide={() => setAppTourOpen(true)}>
     <MotionConfig reducedMotion="user">
       <div id="app-shell">
       <div
@@ -1413,9 +1421,11 @@ export function App() {
         todayDietTargetKcal={todayDietSummary.targetKcal}
         hasDietItemsToday={todayDietSummary.hasItems}
         onClose={() => setMoreMenuOpen(false)}
+        onOpenAppGuide={() => setAppTourOpen(true)}
         onOpenDiet={() => setDietOpen(true)}
         onOpenBodyType={() => setBodyTypeOpen(true)}
         onOpenLaws={() => setLawsOpen(true)}
+        onOpenSafety={() => setSafetyLawsOpen(true)}
         onOpenLanguage={() => setLanguageOpen(true)}
         onOpenProfileBackup={() => {
           setBackupInitialSubTab(needsBodyProfileBadge ? 'profile' : 'backup');
@@ -1454,7 +1464,16 @@ export function App() {
 
       <LanguageOverlay isOpen={languageOpen} onClose={() => setLanguageOpen(false)} />
 
+      <AppTourOverlay
+        isOpen={appTourOpen}
+        onClose={() => setAppTourOpen(false)}
+        onOpenLaws={() => setLawsOpen(true)}
+        onOpenSafety={() => setSafetyLawsOpen(true)}
+      />
+
       <ExerciseLawsOverlay isOpen={lawsOpen} onClose={() => setLawsOpen(false)} />
+
+      <SafetyLawsOverlay isOpen={safetyLawsOpen} onClose={() => setSafetyLawsOpen(false)} />
 
       {introMounted && (
         <LaunchIntro
@@ -1466,6 +1485,7 @@ export function App() {
             setBodyProfile(nextProfile);
           }}
           onOpenBodyTypeGuide={() => setBodyTypeOpen(true)}
+          onOpenAppGuide={() => setAppTourOpen(true)}
           onStartAppReveal={() => setAppRevealed(true)}
           onComplete={() => {
             setAppRevealed(true);
@@ -1474,6 +1494,7 @@ export function App() {
         />
       )}
     </MotionConfig>
+    </HeaderGuideProvider>
     </I18nProvider>
   );
 }
