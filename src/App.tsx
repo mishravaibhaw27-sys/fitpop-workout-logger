@@ -21,7 +21,7 @@ import { SessionTab } from './components/SessionTab';
 import { Toast } from './components/Toast';
 import { VoiceOverlay } from './components/VoiceOverlay';
 import { WorkoutOverviewCurtain } from './components/WorkoutOverviewCurtain';
-import { computeDietTargets } from './data/dietFoods';
+import { computeDietTargets, resolveLoggedItemMacros } from './data/dietFoods';
 import { SEEDED_EXERCISES } from './data/exercises';
 import {
   BUILTIN_ROUTINE_ID,
@@ -1003,7 +1003,7 @@ export function App() {
     const todayKey = getTodayStr();
     const day = dietLogs[todayKey];
     const kcal = day
-      ? Math.round(day.items.reduce((sum, it) => sum + it.kcal * it.qty, 0))
+      ? Math.round(day.items.reduce((sum, it) => sum + resolveLoggedItemMacros(it).kcal, 0))
       : 0;
     const targets = computeDietTargets(bodyProfile, dietGoals);
     return {
@@ -1435,7 +1435,6 @@ export function App() {
         dietLogs={dietLogs}
         onChangeGoals={setDietGoals}
         onChangeLogs={setDietLogs}
-        onOpenBodyType={() => setBodyTypeOpen(true)}
         onOpenBodyProfile={() => setBodyProfileSheetOpen(true)}
         onClose={() => setDietOpen(false)}
       />

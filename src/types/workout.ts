@@ -100,8 +100,16 @@ export type AppLocale = 'en-US' | 'en-GB' | 'hi' | 'hi-Latn' | 'zh-CN' | 'ja';
 
 export type DietMealSlot = 'morning' | 'afternoon' | 'evening' | 'night';
 export type DietGoalType = 'fat_loss' | 'maintain' | 'muscle_gain';
-export type DietActivityLevel = 'low' | 'moderate' | 'active' | 'very_active';
+export type DietActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
 export type DietPreference = 'veg' | 'eggetarian' | 'non_veg';
+export type FoodStateLabel = 'cooked' | 'raw' | 'ready';
+
+export interface MacroPer100g {
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+}
 
 export interface DietGoals {
   goal: DietGoalType;
@@ -113,10 +121,15 @@ export interface DietGoals {
 export interface DietLogItem {
   id: string;
   foodId?: string;
-  mealSlot: DietMealSlot;
+  mealSlot?: DietMealSlot; // Legacy field kept optional for backward compatibility
   name: string;
   servingLabel: string;
   qty: number;
+  weightGrams?: number | null;
+  unitLabel?: string;
+  stateLabel?: FoodStateLabel;
+  defaultGramsPerUnit?: number;
+  per100g?: MacroPer100g;
   kcal: number;
   protein: number;
   carbs: number;

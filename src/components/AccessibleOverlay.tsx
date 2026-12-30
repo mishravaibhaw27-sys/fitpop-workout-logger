@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  getOverlayDepth,
   getOverlayPortalRoot,
   getOverlayTopId,
   registerOverlay,
@@ -304,13 +305,17 @@ export function AccessibleOverlay({
   if (!isOpen || typeof document === 'undefined') return null;
 
   const portalRoot = getOverlayPortalRoot();
+  const overlayDepth = getOverlayDepth(overlayId);
+  const stackZIndex = 1000 + overlayDepth * 20;
 
   if (bare) {
     return createPortal(
       <div
         ref={wrapperRef}
         data-overlay-id={overlayId}
-        className="fixed inset-0 z-[100]"
+        data-overlay-depth={overlayDepth}
+        className="fixed inset-0"
+        style={{ zIndex: stackZIndex, opacity: 1 }}
       >
         {children}
       </div>,
@@ -322,6 +327,7 @@ export function AccessibleOverlay({
     <div
       ref={wrapperRef}
       data-overlay-id={overlayId}
+      data-overlay-depth={overlayDepth}
       className={`${className} outline-none`}
       role={role}
       aria-modal="true"
@@ -329,7 +335,7 @@ export function AccessibleOverlay({
       aria-labelledby={ariaLabelledBy}
       aria-describedby={ariaDescribedBy}
       tabIndex={-1}
-      style={backdropStyle}
+      style={{ ...backdropStyle, zIndex: stackZIndex, opacity: 1 }}
       onPointerDown={handleEdgePointerDown}
       onPointerMove={handleEdgePointerMove}
       onPointerUp={handleEdgePointerEnd}

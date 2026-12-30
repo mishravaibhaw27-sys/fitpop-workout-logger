@@ -437,17 +437,20 @@ export const DEFAULT_DIET_GOALS: DietGoals = {
 
 export function normalizeDietGoals(raw: unknown): DietGoals {
   if (!raw || typeof raw !== 'object') return { ...DEFAULT_DIET_GOALS };
-  const obj = raw as Partial<DietGoals>;
+  const obj = raw as Record<string, unknown>;
   const goal =
     obj.goal === 'fat_loss' || obj.goal === 'maintain' || obj.goal === 'muscle_gain'
       ? obj.goal
       : 'maintain';
+  // Migrate legacy 'low' seamlessly to 'light'
+  const rawAct = obj.activity === 'low' ? 'light' : obj.activity;
   const activity =
-    obj.activity === 'low' ||
-    obj.activity === 'moderate' ||
-    obj.activity === 'active' ||
-    obj.activity === 'very_active'
-      ? obj.activity
+    rawAct === 'sedentary' ||
+    rawAct === 'light' ||
+    rawAct === 'moderate' ||
+    rawAct === 'active' ||
+    rawAct === 'very_active'
+      ? rawAct
       : 'moderate';
   const dietPref =
     obj.dietPref === 'veg' || obj.dietPref === 'eggetarian' || obj.dietPref === 'non_veg'
@@ -489,12 +492,13 @@ function getCutoffDateIso30(): string {
   return `${y}-${m}-${day}`;
 }
 
-export function normalizeDietLogsMap(raw: unknown): DietLogsMap {
+export function normalizeDietLogsMap(raw: unknown, pruneOld = true): DietLogsMap {
   if (!raw || typeof raw !== 'object') return {};
-  const cutoff = getCutoffDateIso30();
+  const cutoff = pruneOld ? getCutoffDateIso30() : '';
   const out: DietLogsMap = {};
   for (const [dateKey, val] of Object.entries(raw as Record<string, unknown>)) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey) || dateKey < cutoff) continue;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) continue;
+    if (pruneOld && dateKey < cutoff) continue;
     if (!val || typeof val !== 'object') continue;
     const dayObj = val as Partial<DietDayLog>;
     const rawItems = Array.isArray(dayObj.items) ? dayObj.items : [];
@@ -503,10 +507,30 @@ export function normalizeDietLogsMap(raw: unknown): DietLogsMap {
       if (!it || typeof it !== 'object') continue;
       const o = it as Partial<DietLogItem>;
       if (typeof o.id !== 'string' || typeof o.name !== 'string') continue;
-      const mealSlot: DietMealSlot =
+      const mealSlot: DietMealSlot | undefined =
         typeof o.mealSlot === 'string' && VALID_MEAL_SLOTS.has(o.mealSlot as DietMealSlot)
           ? (o.mealSlot as DietMealSlot)
-          : 'morning';
+          : undefined;
+      const rawWeight =
+        typeof o.weightGrams === 'number' && Number.isFinite(o.weightGrams) && o.weightGrams > 0
+          ? Math.round(o.weightGrams * 10) / 10
+          : null;
+      const validState =
+        o.stateLabel === 'cooked' || o.stateLabel === 'raw' || o.stateLabel === 'ready'
+          ? o.stateLabel
+          : undefined;
+      const p100 =
+        o.per100g &&
+        typeof o.per100g === 'object' &&
+        typeof o.per100g.kcal === 'number' &&
+        Number.isFinite(o.per100g.kcal)
+          ? {
+              kcal: Math.max(0, o.per100g.kcal),
+              protein: Math.max(0, Number(o.per100g.protein) || 0),
+              carbs: Math.max(0, Number(o.per100g.carbs) || 0),
+              fat: Math.max(0, Number(o.per100g.fat) || 0),
+            }
+          : undefined;
       items.push({
         id: o.id,
         foodId: typeof o.foodId === 'string' ? o.foodId : undefined,
@@ -514,6 +538,16 @@ export function normalizeDietLogsMap(raw: unknown): DietLogsMap {
         name: o.name,
         servingLabel: typeof o.servingLabel === 'string' ? o.servingLabel : '1 serving',
         qty: typeof o.qty === 'number' && Number.isFinite(o.qty) && o.qty > 0 ? o.qty : 1,
+        weightGrams: rawWeight,
+        unitLabel: typeof o.unitLabel === 'string' ? o.unitLabel : undefined,
+        stateLabel: validState,
+        defaultGramsPerUnit:
+          typeof o.defaultGramsPerUnit === 'number' &&
+          Number.isFinite(o.defaultGramsPerUnit) &&
+          o.defaultGramsPerUnit > 0
+            ? o.defaultGramsPerUnit
+            : undefined,
+        per100g: p100,
         kcal: typeof o.kcal === 'number' && Number.isFinite(o.kcal) && o.kcal >= 0 ? o.kcal : 0,
         protein: typeof o.protein === 'number' && Number.isFinite(o.protein) && o.protein >= 0 ? o.protein : 0,
         carbs: typeof o.carbs === 'number' && Number.isFinite(o.carbs) && o.carbs >= 0 ? o.carbs : 0,
@@ -536,7 +570,8 @@ export function loadDietLogsSync(): DietLogsMap {
   try {
     const raw = localStorage.getItem(DIET_LOGS_KEY);
     if (!raw) return {};
-    return normalizeDietLogsMap(JSON.parse(raw));
+    // Prune >30-day entries strictly on initial load/mount
+    return normalizeDietLogsMap(JSON.parse(raw), true);
   } catch {
     return {};
   }
@@ -544,8 +579,8 @@ export function loadDietLogsSync(): DietLogsMap {
 
 export function saveDietLogsSync(logs: DietLogsMap): void {
   try {
-    const pruned = normalizeDietLogsMap(logs);
-    localStorage.setItem(DIET_LOGS_KEY, JSON.stringify(pruned));
+    // Fast direct write without re-pruning on every tap
+    localStorage.setItem(DIET_LOGS_KEY, JSON.stringify(logs));
   } catch {
     // ignore storage errors
   }

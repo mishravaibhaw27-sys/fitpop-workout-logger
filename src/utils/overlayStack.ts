@@ -204,6 +204,11 @@ export function getOverlayStackLength(): number {
   return stack.length;
 }
 
+export function getOverlayDepth(id: string): number {
+  const idx = stack.findIndex((item) => item.id === id);
+  return idx >= 0 ? idx : stack.length;
+}
+
 export function registerOverlay(reg: OverlayRegistration): void {
   initOverlayStack();
   const existingIdx = stack.findIndex((item) => item.id === reg.id);
