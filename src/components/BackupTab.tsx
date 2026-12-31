@@ -40,7 +40,7 @@ import { BodyProfilePanel } from './BodyProfilePanel';
 import { HeaderMoreControls } from './HeaderMoreControls';
 import { SlidingSegmented } from './motion';
 import { useTranslation } from '../i18n';
-import type { AppLocale, DietGoals, DietLogsMap } from '../types/workout';
+import type { AppLocale, DietFavorites, DietGoals, DietLogsMap } from '../types/workout';
 
 interface BackupTabProps {
   state: PersistedState;
@@ -51,6 +51,7 @@ interface BackupTabProps {
   bodyProfile: BodyProfile;
   dietGoals: DietGoals;
   dietLogs: DietLogsMap;
+  dietFavorites?: DietFavorites;
   appLanguage: AppLocale;
   initialSubTab?: 'profile' | 'backup';
   allExercises: Exercise[];
@@ -83,6 +84,7 @@ export function BackupTab({
   bodyProfile,
   dietGoals,
   dietLogs,
+  dietFavorites,
   appLanguage,
   initialSubTab = 'backup',
   allExercises,
@@ -157,7 +159,8 @@ export function BackupTab({
       bodyProfile,
       dietGoals,
       dietLogs,
-      appLanguage
+      appLanguage,
+      dietFavorites
     );
     setGeneratedCode(code);
     try {
@@ -221,7 +224,8 @@ export function BackupTab({
       bodyProfile,
       dietGoals,
       dietLogs,
-      appLanguage
+      appLanguage,
+      dietFavorites
     );
     const filename = `grow-day-by-day-backup-${getTodayStr()}.json`;
     triggerFileDownload(filename, JSON.stringify(payload, null, 2), 'application/json');

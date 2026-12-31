@@ -44,6 +44,7 @@ import type {
   AppTab,
   BackupPayload,
   BodyProfile,
+  DietFavorites,
   DietGoals,
   DietLogsMap,
   Exercise,
@@ -76,6 +77,7 @@ import {
   loadActiveSessionDraft,
   loadAppLanguageSync,
   loadBodyProfileSync,
+  loadDietFavoritesSync,
   loadDietGoalsSync,
   loadDietLogsSync,
   loadSavedGuidesSync,
@@ -83,12 +85,14 @@ import {
   loadStateSync,
   loadWeeklyRoutinesSync,
   markOnboardingDoneV2,
+  mergeDietFavorites,
   readSessionsFromIDB,
   readStateFromIDB,
   saveActiveRoutineIdSync,
   saveActiveSessionDraft,
   saveAppLanguageSync,
   saveBodyProfileSync,
+  saveDietFavoritesSync,
   saveDietGoalsSync,
   saveDietLogsSync,
   saveFixedRoutineOverrideSync,
@@ -166,6 +170,7 @@ export function App() {
   const [bodyProfile, setBodyProfile] = useState<BodyProfile>(() => loadBodyProfileSync());
   const [dietGoals, setDietGoals] = useState<DietGoals>(() => loadDietGoalsSync());
   const [dietLogs, setDietLogs] = useState<DietLogsMap>(() => loadDietLogsSync());
+  const [dietFavorites, setDietFavorites] = useState<DietFavorites>(() => loadDietFavoritesSync());
   const [appLanguage, setAppLanguage] = useState<AppLocale>(() => loadAppLanguageSync());
   const needsBodyProfileBadge = !hasCoreBodyProfile(bodyProfile);
   const [bodyProfileSheetOpen, setBodyProfileSheetOpen] = useState(false);
@@ -280,6 +285,10 @@ export function App() {
   useEffect(() => {
     saveDietLogsSync(dietLogs);
   }, [dietLogs]);
+
+  useEffect(() => {
+    saveDietFavoritesSync(dietFavorites);
+  }, [dietFavorites]);
 
   useEffect(() => {
     saveAppLanguageSync(appLanguage);
@@ -676,6 +685,9 @@ export function App() {
     if (payload.dietLogs) {
       setDietLogs((prev) => mergeDietLogs(prev, payload.dietLogs ?? {}));
     }
+    if (payload.dietFavorites) {
+      setDietFavorites((prev) => mergeDietFavorites(prev, payload.dietFavorites!));
+    }
     if (payload.appLanguage) {
       setAppLanguage(payload.appLanguage);
     }
@@ -707,6 +719,7 @@ export function App() {
     }
     if (payload.dietGoals) setDietGoals(payload.dietGoals);
     if (payload.dietLogs) setDietLogs(payload.dietLogs);
+    if (payload.dietFavorites) setDietFavorites(payload.dietFavorites);
     if (payload.appLanguage) setAppLanguage(payload.appLanguage);
   };
 
@@ -1214,6 +1227,7 @@ export function App() {
               bodyProfile={bodyProfile}
               dietGoals={dietGoals}
               dietLogs={dietLogs}
+              dietFavorites={dietFavorites}
               appLanguage={appLanguage}
               initialSubTab={backupInitialSubTab}
               allExercises={allExercises}
@@ -1253,6 +1267,7 @@ export function App() {
                 setBodyProfile({ ...DEFAULT_BODY_PROFILE });
                 setDietGoals({ ...DEFAULT_DIET_GOALS });
                 setDietLogs({});
+                setDietFavorites({ foodIds: [], customFoods: [] });
                 updateActiveDraft(null, true);
               }}
               onNotify={(title, subtitle, tone) => showToast({ title, subtitle, tone })}
@@ -1443,8 +1458,10 @@ export function App() {
         bodyProfile={bodyProfile}
         dietGoals={dietGoals}
         dietLogs={dietLogs}
+        dietFavorites={dietFavorites}
         onChangeGoals={setDietGoals}
         onChangeLogs={setDietLogs}
+        onChangeFavorites={setDietFavorites}
         onOpenBodyProfile={() => setBodyProfileSheetOpen(true)}
         onClose={() => setDietOpen(false)}
       />

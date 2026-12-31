@@ -297,9 +297,11 @@ import type {
   AppLocale,
   BodyTypeId,
   DietDayLog,
+  DietFavorites,
   DietGoals,
   DietLogItem,
   DietLogsMap,
+  FavoriteCustomFood,
   DietMealSlot,
 } from '../types/workout';
 
@@ -539,6 +541,7 @@ export function normalizeDietLogsMap(raw: unknown, pruneOld = true): DietLogsMap
         servingLabel: typeof o.servingLabel === 'string' ? o.servingLabel : '1 serving',
         qty: typeof o.qty === 'number' && Number.isFinite(o.qty) && o.qty > 0 ? o.qty : 1,
         weightGrams: rawWeight,
+        measureUnit: o.measureUnit === 'ml' ? 'ml' : o.measureUnit === 'g' ? 'g' : undefined,
         unitLabel: typeof o.unitLabel === 'string' ? o.unitLabel : undefined,
         stateLabel: validState,
         defaultGramsPerUnit:
@@ -548,6 +551,7 @@ export function normalizeDietLogsMap(raw: unknown, pruneOld = true): DietLogsMap
             ? o.defaultGramsPerUnit
             : undefined,
         per100g: p100,
+        iconKey: typeof o.iconKey === 'string' ? o.iconKey : undefined,
         kcal: typeof o.kcal === 'number' && Number.isFinite(o.kcal) && o.kcal >= 0 ? o.kcal : 0,
         protein: typeof o.protein === 'number' && Number.isFinite(o.protein) && o.protein >= 0 ? o.protein : 0,
         carbs: typeof o.carbs === 'number' && Number.isFinite(o.carbs) && o.carbs >= 0 ? o.carbs : 0,
@@ -581,6 +585,121 @@ export function saveDietLogsSync(logs: DietLogsMap): void {
   try {
     // Fast direct write without re-pruning on every tap
     localStorage.setItem(DIET_LOGS_KEY, JSON.stringify(logs));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+/* =========================================================
+   Diet Favorites / Pinned Foods (dietFavorites_v1)
+   ========================================================= */
+export const DIET_FAVORITES_KEY = 'dietFavorites_v1';
+
+export const DEFAULT_DIET_FAVORITES: DietFavorites = {
+  foodIds: [],
+  customFoods: [],
+};
+
+export function normalizeDietFavorites(raw: unknown): DietFavorites {
+  if (!raw || typeof raw !== 'object') {
+    return { foodIds: [], customFoods: [] };
+  }
+  const obj = raw as Record<string, unknown>;
+  const seenIds = new Set<string>();
+  const foodIds: string[] = [];
+  if (Array.isArray(obj.foodIds)) {
+    for (const id of obj.foodIds) {
+      if (typeof id === 'string' && id.trim() && !seenIds.has(id)) {
+        seenIds.add(id);
+        foodIds.push(id);
+      }
+    }
+  }
+  const seenCustom = new Set<string>();
+  const customFoods: FavoriteCustomFood[] = [];
+  if (Array.isArray(obj.customFoods)) {
+    for (const cf of obj.customFoods) {
+      if (!cf || typeof cf !== 'object') continue;
+      const c = cf as Record<string, unknown>;
+      if (typeof c.id !== 'string' || !c.id.trim() || seenCustom.has(c.id)) continue;
+      if (typeof c.name !== 'string' || !c.name.trim()) continue;
+      seenCustom.add(c.id);
+      const validState =
+        c.stateLabel === 'cooked' || c.stateLabel === 'raw' || c.stateLabel === 'ready'
+          ? c.stateLabel
+          : 'ready';
+      const validType =
+        c.foodType === 'egg' || c.foodType === 'non_veg' ? c.foodType : 'veg';
+      const p100 =
+        c.per100g &&
+        typeof c.per100g === 'object' &&
+        typeof (c.per100g as Record<string, unknown>).kcal === 'number' &&
+        Number.isFinite((c.per100g as Record<string, unknown>).kcal)
+          ? {
+              kcal: Math.max(0, Number((c.per100g as Record<string, unknown>).kcal) || 0),
+              protein: Math.max(0, Number((c.per100g as Record<string, unknown>).protein) || 0),
+              carbs: Math.max(0, Number((c.per100g as Record<string, unknown>).carbs) || 0),
+              fat: Math.max(0, Number((c.per100g as Record<string, unknown>).fat) || 0),
+            }
+          : undefined;
+      customFoods.push({
+        id: c.id,
+        name: c.name.trim(),
+        unitLabel: typeof c.unitLabel === 'string' && c.unitLabel.trim() ? c.unitLabel : 'serving',
+        defaultGramsPerUnit:
+          typeof c.defaultGramsPerUnit === 'number' &&
+          Number.isFinite(c.defaultGramsPerUnit) &&
+          c.defaultGramsPerUnit > 0
+            ? c.defaultGramsPerUnit
+            : 100,
+        measureUnit: c.measureUnit === 'ml' ? 'ml' : 'g',
+        stateLabel: validState,
+        per100g: p100,
+        kcal: typeof c.kcal === 'number' && Number.isFinite(c.kcal) && c.kcal >= 0 ? c.kcal : 0,
+        protein: typeof c.protein === 'number' && Number.isFinite(c.protein) && c.protein >= 0 ? c.protein : 0,
+        carbs: typeof c.carbs === 'number' && Number.isFinite(c.carbs) && c.carbs >= 0 ? c.carbs : 0,
+        fat: typeof c.fat === 'number' && Number.isFinite(c.fat) && c.fat >= 0 ? c.fat : 0,
+        foodType: validType,
+        iconKey: typeof c.iconKey === 'string' ? c.iconKey : 'custom_plate',
+      });
+    }
+  }
+  return { foodIds, customFoods };
+}
+
+export function mergeDietFavorites(base: DietFavorites, incoming: DietFavorites): DietFavorites {
+  const seenIds = new Set<string>(base.foodIds);
+  const foodIds = [...base.foodIds];
+  for (const id of incoming.foodIds) {
+    if (!seenIds.has(id)) {
+      seenIds.add(id);
+      foodIds.push(id);
+    }
+  }
+  const seenCustom = new Set<string>(base.customFoods.map((c) => c.id));
+  const customFoods = [...base.customFoods];
+  for (const cf of incoming.customFoods) {
+    if (!seenCustom.has(cf.id)) {
+      seenCustom.add(cf.id);
+      customFoods.push(cf);
+    }
+  }
+  return { foodIds, customFoods };
+}
+
+export function loadDietFavoritesSync(): DietFavorites {
+  try {
+    const raw = localStorage.getItem(DIET_FAVORITES_KEY);
+    if (!raw) return { foodIds: [], customFoods: [] };
+    return normalizeDietFavorites(JSON.parse(raw));
+  } catch {
+    return { foodIds: [], customFoods: [] };
+  }
+}
+
+export function saveDietFavoritesSync(favs: DietFavorites): void {
+  try {
+    localStorage.setItem(DIET_FAVORITES_KEY, JSON.stringify(favs));
   } catch {
     // ignore storage errors
   }

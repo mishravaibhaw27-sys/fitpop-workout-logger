@@ -103,6 +103,7 @@ export type DietGoalType = 'fat_loss' | 'maintain' | 'muscle_gain';
 export type DietActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
 export type DietPreference = 'veg' | 'eggetarian' | 'non_veg';
 export type FoodStateLabel = 'cooked' | 'raw' | 'ready';
+export type FoodMeasureUnit = 'g' | 'ml';
 
 export interface MacroPer100g {
   kcal: number;
@@ -126,15 +127,38 @@ export interface DietLogItem {
   servingLabel: string;
   qty: number;
   weightGrams?: number | null;
+  measureUnit?: FoodMeasureUnit;
   unitLabel?: string;
   stateLabel?: FoodStateLabel;
   defaultGramsPerUnit?: number;
   per100g?: MacroPer100g;
+  iconKey?: string;
   kcal: number;
   protein: number;
   carbs: number;
   fat: number;
   isCustom?: boolean;
+}
+
+export interface FavoriteCustomFood {
+  id: string;
+  name: string;
+  unitLabel: string;
+  defaultGramsPerUnit: number;
+  measureUnit?: FoodMeasureUnit;
+  stateLabel: FoodStateLabel;
+  per100g?: MacroPer100g;
+  kcal: number;
+  protein: number;
+  carbs: number;
+  fat: number;
+  foodType: 'veg' | 'egg' | 'non_veg';
+  iconKey?: string;
+}
+
+export interface DietFavorites {
+  foodIds: string[];
+  customFoods: FavoriteCustomFood[];
 }
 
 export interface DietDayLog {
@@ -372,6 +396,7 @@ export interface BackupPayload {
   bodyProfile?: BodyProfile | null;
   dietGoals?: DietGoals | null;
   dietLogs?: DietLogsMap | null;
+  dietFavorites?: DietFavorites | null;
   appLanguage?: AppLocale | null;
   settings: AppSettings;
 }

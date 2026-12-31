@@ -2,6 +2,7 @@ import type {
   AppLocale,
   BackupPayload,
   BodyProfile,
+  DietFavorites,
   DietGoals,
   DietLogsMap,
   Exercise,
@@ -21,6 +22,7 @@ import {
   createEmptyState,
   normalizeAppLocale,
   normalizeBodyProfile,
+  normalizeDietFavorites,
   normalizeDietGoals,
   normalizeDietLogsMap,
   type PersistedState,
@@ -70,7 +72,8 @@ export function buildBackupPayload(
   bodyProfile?: BodyProfile | null,
   dietGoals?: DietGoals | null,
   dietLogs?: DietLogsMap | null,
-  appLanguage?: AppLocale | null
+  appLanguage?: AppLocale | null,
+  dietFavorites?: DietFavorites | null
 ): BackupPayload {
   const fixed = weeklyRoutines.find((r) => r.id === BUILTIN_ROUTINE_ID) ?? null;
   const fixedOverride = fixed && isFixedRoutineCustomized(fixed) ? fixed : null;
@@ -86,6 +89,8 @@ export function buildBackupPayload(
   );
   const prunedDietLogs = dietLogs ? normalizeDietLogsMap(dietLogs) : {};
   const hasDietLogs = Object.keys(prunedDietLogs).length > 0;
+  const normFavs = dietFavorites ? normalizeDietFavorites(dietFavorites) : null;
+  const hasFavs = Boolean(normFavs && (normFavs.foodIds.length > 0 || normFavs.customFoods.length > 0));
   return {
     schemaVersion: 1,
     app: 'Grow Day By Day',
@@ -101,6 +106,7 @@ export function buildBackupPayload(
     bodyProfile: hasBodyProfile ? bodyProfile : undefined,
     dietGoals: dietGoals ? normalizeDietGoals(dietGoals) : undefined,
     dietLogs: hasDietLogs ? prunedDietLogs : undefined,
+    dietFavorites: hasFavs ? normFavs : undefined,
     appLanguage: appLanguage ? normalizeAppLocale(appLanguage) : undefined,
     settings: state.settings,
   };
@@ -115,7 +121,8 @@ export function encodeTransferCode(
   bodyProfile?: BodyProfile | null,
   dietGoals?: DietGoals | null,
   dietLogs?: DietLogsMap | null,
-  appLanguage?: AppLocale | null
+  appLanguage?: AppLocale | null,
+  dietFavorites?: DietFavorites | null
 ): string {
   const payload = buildBackupPayload(
     state,
@@ -126,7 +133,8 @@ export function encodeTransferCode(
     bodyProfile,
     dietGoals,
     dietLogs,
-    appLanguage
+    appLanguage,
+    dietFavorites
   );
   const json = JSON.stringify(payload);
   return `${TRANSFER_PREFIX}${utf8ToBase64(json)}`;
@@ -278,6 +286,11 @@ export function parseBackupInput(rawInput: string): {
       ? normalizeDietLogsMap(obj.dietLogs)
       : undefined;
 
+  const validDietFavorites =
+    obj.dietFavorites && typeof obj.dietFavorites === 'object'
+      ? normalizeDietFavorites(obj.dietFavorites)
+      : undefined;
+
   const validAppLanguage =
     typeof obj.appLanguage === 'string'
       ? normalizeAppLocale(obj.appLanguage)
@@ -300,6 +313,11 @@ export function parseBackupInput(rawInput: string): {
     bodyProfile: validBodyProfile,
     dietGoals: validDietGoals,
     dietLogs: validDietLogs && Object.keys(validDietLogs).length > 0 ? validDietLogs : undefined,
+    dietFavorites:
+      validDietFavorites &&
+      (validDietFavorites.foodIds.length > 0 || validDietFavorites.customFoods.length > 0)
+        ? validDietFavorites
+        : undefined,
     appLanguage: validAppLanguage,
     settings: {
       ...fallback,
